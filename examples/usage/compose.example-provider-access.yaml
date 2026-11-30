@@ -1,0 +1,9 @@
+# Explicit development-only origin exemption for the synthetic local provider.
+# Does not start the provider, discover/grant tools, or permit other private URLs.
+services:
+  backend:
+    environment:
+      TIERX_V2_LOCAL_CONNECTOR_ORIGINS: http://context-provider:8090
+  pipeline:
+    environment:
+      TIERX_V2_LOCAL_CONNECTOR_ORIGINS: http://context-provider:8090

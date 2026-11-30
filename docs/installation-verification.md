@@ -1,7 +1,10 @@
-# Installation PR verification
+# Installation acceptance checklist and historical evidence
 
-All identities and screenshots here are synthetic. No remote deployment was
-modified. The implementation is on `feature/installation-and-compose-examples`.
+Use this checklist against the exact released images you intend to deploy.
+The installer is included in current releases; select a reviewed release tag,
+not a development branch or `latest`. The local result counts and dated records
+below are historical implementation evidence, not a claim that every later
+release has been re-accepted on your hardware. All test identities are synthetic.
 
 ## Reproduction / acceptance workflow
 
@@ -49,11 +52,13 @@ modified. The implementation is on `feature/installation-and-compose-examples`.
 - Production npm audit reports zero vulnerabilities; the existing bounded
   development-tool advisory exception remains unchanged.
 
-## Remaining release verification
+## Released-image verification
 
-The current released images do not contain this PR. Released-image startup must
-be verified after this branch is merged and its version is published. Local
-candidate images were used to test the new behavior without publishing images.
+Repeat the checklist after upgrades using the selected published images.
+The original local results used candidate images before the installation feature
+was released; they do not replace released-image startup and recovery checks.
+For isolated Python tools, also complete the separate
+[Linux runner preflight and synthetic workflow checks](../examples/usage/python-runner/README.md).
 
 ## Isolated all-in-one verification — 2026-10-07
 

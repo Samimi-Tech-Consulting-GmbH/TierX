@@ -51,6 +51,12 @@ such as v0.2.0 do not. The all-in-one variant wants at least 4 CPU cores,
 environment-only bootstrap, model digest pinning, HTTPS, backups and upgrades
 are covered in [`examples/usage/README.md`](examples/usage/README.md).
 
+Python tools need additional **Linux-only dedicated rootless runtime** setup.
+The all-in-one command alone does not enable them. Follow the self-contained
+[Python runner installation and smoke check](examples/usage/python-runner/README.md)
+for account/cgroup provisioning, pinned images, private credentials, the runner
+Compose overlay and verification. Do not mount the application Docker socket.
+
 ### First-run setup
 
 A fresh deployment starts uninstalled: normal APIs answer

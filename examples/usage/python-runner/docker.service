@@ -1,0 +1,17 @@
+[Unit]
+Description=TierX dedicated rootless Python runtime
+
+[Service]
+# Docker CE places the launcher in /usr/bin; distro docker.io may use contrib.
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/share/docker.io/contrib
+ExecStart=/usr/bin/env dockerd-rootless.sh
+Restart=on-failure
+RestartSec=3
+Delegate=yes
+KillMode=mixed
+LimitNOFILE=1048576
+LimitNPROC=infinity
+TasksMax=infinity
+
+[Install]
+WantedBy=default.target

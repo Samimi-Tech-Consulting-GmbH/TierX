@@ -1,3 +1,5 @@
 .env
+.env.python-runner
+.env.python-runner.*.tmp
 .env.*.tmp
 backups/

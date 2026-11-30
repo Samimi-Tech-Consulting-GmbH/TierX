@@ -1,0 +1,17 @@
+{
+  "format_version": "2.0",
+  "input_capabilities": ["raw"],
+  "nodes": [
+    {"id": "entry", "type": "entry", "config": {"input_mode": "raw", "source_system": "TEST", "alert_type": "synthetic.python_isolation", "timestamp_path": "time"}},
+    {"id": "mapping", "type": "normalization", "config": {"field_mapping": {"host.name": "host"}}},
+    {"id": "python", "type": "python_tool", "config": {"python_tool_code": "example-isolation-probe"}},
+    {"id": "persist", "type": "persist_analysis", "config": {"input_path": "nodes.python.output.result.data"}},
+    {"id": "done", "type": "complete", "config": {"output_path": "nodes.python.output.result.data"}}
+  ],
+  "edges": [
+    {"id": "entry-mapping", "source": "entry", "target": "mapping"},
+    {"id": "mapping-python", "source": "mapping", "target": "python"},
+    {"id": "python-persist", "source": "python", "target": "persist"},
+    {"id": "persist-done", "source": "persist", "target": "done"}
+  ]
+}
