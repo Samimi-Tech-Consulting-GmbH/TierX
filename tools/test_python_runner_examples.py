@@ -155,6 +155,15 @@ class RunnerExampleTests(unittest.TestCase):
                 patch.object(Path, "exists", filesystem_exists),
                 redirect_stdout(captured),
             ):
+                with patch.object(sys, "argv", args[:-1]):
+                    prepare.main()
+                self.assertFalse(output.exists())
+                self.assertFalse(
+                    any(
+                        call[:2] in {("docker", "run"), ("docker", "pull")}
+                        for call in calls
+                    )
+                )
                 prepare.main()
                 first = output.read_bytes()
                 token = prepare.read_env(output)["TIERX_PYTHON_BROKER_TOKEN"]
@@ -241,6 +250,10 @@ class RunnerExampleTests(unittest.TestCase):
             alias.symlink_to(path)
             with self.assertRaises(ValueError):
                 prepare.read_env(alias)
+            path.chmod(0o600)
+            path.write_text("TIERX_PYTHON_BROKER_TOKEN='\n")
+            with self.assertRaisesRegex(ValueError, "Unclosed quote"):
+                prepare.read_env(path)
 
     def test_denylist_covers_host_docker_transport_and_extra_infrastructure(self):
         addresses = [

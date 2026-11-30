@@ -128,6 +128,10 @@ default is read-only planning; it does not provision accounts or start Compose.
 Review the host/service inventory and include any remote database, orchestration,
 VPN or other protected infrastructure that is not represented by local interfaces
 and Docker networks. Repeat `--deny-cidr` for each remote address/CIDR.
+The generated interface entries are the host's own `/32` and `/128` addresses,
+not every attached LAN/VPN subnet or routed prefix. **LAN/VPN peers and remote
+service hosts/ranges must be added explicitly**, even when they are reachable
+through a host interface. The helper does not discover your infrastructure from DNS.
 
 ```sh
 python3 python-runner/prepare.py \
@@ -202,6 +206,9 @@ an unhealthy container. Do not publish port 8095 to make monitoring easier.
 This copied directory contains `example-tool.py`, `example-workflow.json` and
 `example-alert.json` in `python-runner/`. These do not infer a threat verdict and
 do not make a model call or approved outbound request.
+The fixture has a flat `host` field, so its mapping uses `host` → `host.name`;
+it is not a Splunk-shaped `result.host` sample. Keep entry/mapping paths matched
+to the actual synthetic payload rather than copying them into another source.
 
 1. Sign in as a platform administrator. Create a **synthetic test tenant** whose
    allowed sources include `TEST`, or use an existing synthetic tenant that already

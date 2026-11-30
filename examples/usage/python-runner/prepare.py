@@ -57,7 +57,9 @@ def read_env(path):
         key, separator, value = line.partition("=")
         if not separator or not re.fullmatch(r"[A-Z][A-Z0-9_]*", key):
             raise ValueError("Unsupported environment file syntax")
-        if value.startswith("'") and value.endswith("'"):
+        if value.startswith("'"):
+            if len(value) < 2 or not value.endswith("'"):
+                raise ValueError("Unclosed quote in environment file")
             value = value[1:-1]
         elif value.startswith('"'):
             value = json.loads(value)
