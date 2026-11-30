@@ -89,8 +89,8 @@ sudo install -m 0600 -o 2101 -g 2101 python-runner/daemon.json \
 sudo install -d -m 0755 /etc/systemd/system/user@2101.service.d
 sudo install -m 0644 python-runner/delegate.conf \
   /etc/systemd/system/user@2101.service.d/tierx-python.conf
-sudo loginctl enable-linger tierx-python
 sudo systemctl daemon-reload
+sudo loginctl enable-linger tierx-python
 sudo systemctl start user@2101.service
 sudo -u tierx-python env XDG_RUNTIME_DIR=/run/user/2101 \
   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/2101/bus \
