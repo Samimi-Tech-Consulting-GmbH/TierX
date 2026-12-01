@@ -38,7 +38,7 @@ def test_concurrent_cancellation_has_one_winner_on_mongodb44(monkeypatch):
         client.close()
 
 
-def prepare(setup, monkeypatch):
+def prepare(setup, monkeypatch, trigger=None):
     client, mongo, user = setup
     monkeypatch.setattr(entrypoints, "Tenant", workflows.Tenant)
     user.role = "PLATFORM_ADMIN"
@@ -48,6 +48,8 @@ def prepare(setup, monkeypatch):
     graph = minimal()
     graph["format_version"] = "2.0"
     graph["nodes"][0]["config"] = {"input_mode": "raw", "source_system": "SPLUNK", "alert_type": "synthetic", "timestamp_path": "result._time"}
+    if trigger:
+        graph["nodes"][0]["config"]["trigger"] = trigger
     path = "/api/v2/admin/workflow-definitions/workflow/raw"
     assert client.put(path, json={"name": "Raw", "tenant_ids": ["one"], "configuration": graph}).status_code == 200
     assert client.post(path + "/publish").status_code == 200
@@ -56,6 +58,28 @@ def prepare(setup, monkeypatch):
     assert client.post(path + "/entry-credentials", json={"tenant_id": "one", "jira_connection_ids": ["jira-one"]}).status_code == 200
     client.app.dependency_overrides[require_jira_integration] = lambda: integration
     return client, mongo, user
+
+
+@pytest.mark.parametrize("trigger", ["rest", "jira"])
+def test_published_trigger_rejects_wrong_transport_before_accepting_input(setup, monkeypatch, trigger):
+    client, mongo, _ = prepare(setup, monkeypatch, trigger)
+    credential = client.post("/api/v2/admin/workflow-definitions/workflow/raw/entry-credentials",
+        json={"tenant_id": "one", "jira_connection_ids": ["jira-one"]}).json()
+    base = "/api/v2/workflows/raw/tenants/one"
+    headers = {"Authorization": "Bearer " + credential["token"]}
+    assert client.get(base + "/connection", headers=headers).status_code == (200 if trigger == "rest" else 409)
+    assert client.get(base + "/jira/connection").status_code == (200 if trigger == "jira" else 409)
+    raw = {"result": {"_time": "2026-01-01T00:00:00Z", "host": "synthetic"}}
+    rest = client.post(base + "/ingest", headers=headers, json=raw)
+    assert rest.status_code == (202 if trigger == "rest" else 409)
+    body = {"jira_cloud_id": "cloud-one", "jira_site_url": "https://example.atlassian.net", "project_key": "TEST",
+        "issue_id": "1", "issue_key": "TEST-1", "issue_created_at": "2026-01-01T00:00:00Z",
+        "issue_updated_at": "2026-01-01T00:00:00Z", "submitted_by": {"account_id": "synthetic"},
+        "raw_alert": raw, "raw_alert_source": {"kind": "DESCRIPTION", "sha256": "a" * 64}}
+    jira = client.post(base + "/jira/submissions", json=body)
+    assert jira.status_code == (202 if trigger == "jira" else 409)
+    assert mongo.tenant_one.v2_runs.count_documents({}) == 1
+    assert mongo.tierx_platform.workflow_jira_submissions.count_documents({}) == int(trigger == "jira")
 
 
 def test_jira_workflow_identity_idempotency_and_explicit_delivery(setup, monkeypatch):
@@ -80,9 +104,13 @@ def test_jira_workflow_identity_idempotency_and_explicit_delivery(setup, monkeyp
     assert client.get(endpoint).json()["state"] == "COMPLETED"
     assert client.get(endpoint).json()["trace_path"] == f"/dashboard/one/debug/runs/{row['run_id']}"
     assert client.post(endpoint + "/comments", json={"kind": "FINAL", "jira_comment_id": "2"}).status_code == 409
-    mongo.tierx_platform.workflow_jira_deliveries.insert_one({"_id": "d", "submission_id": row["submission_id"], "integration_id": "jira-one", "state": "PENDING", "analysis": {"headline": "Synthetic analysis"}})
+    mongo.tierx_platform.workflow_jira_deliveries.insert_one({"_id": "d", "submission_id": row["submission_id"], "integration_id": "jira-one", "tenant_id": "one", "state": "PENDING", "analysis": {"headline": "Synthetic analysis"}})
     assert client.get(endpoint).json()["result"]["headline"] == "Synthetic analysis"
-    assert client.post(endpoint + "/comments", json={"kind": "FINAL", "jira_comment_id": "2", "delivery_id": "d"}).json()["state"] == "COMPLETED"
+    receipt = {"kind": "FINAL", "jira_comment_id": "2", "delivery_id": "d"}
+    assert client.post(endpoint + "/comments", json=receipt).json()["state"] == "DELIVERED"
+    assert client.post(endpoint + "/comments", json=receipt).json()["comments"]["FINAL"] == "2"
+    assert client.post(endpoint + "/comments", json={**receipt, "jira_comment_id": "3"}).status_code == 409
+    assert client.get(endpoint).json()["comments"]["FINAL"] == "2"
     assert client.post(path + "/submissions", json={**body, "jira_cloud_id": "another-cloud"}).status_code == 403
     assert client.get("/api/v2/workflows/raw/tenants/two/jira/connection").status_code == 403
 

@@ -1,4 +1,6 @@
 from copy import deepcopy
+import json
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
@@ -343,6 +345,95 @@ async def test_empty_router_candidates_skip_model(environment,monkeypatch,mode):
         {"job_id":"empty"},{"alert_type":"synthetic","normalized_payload":{}},{"references":{"pick:playbook:generic":"playbook:generic@1"}})
     assert result["reason"]=="NO_MODEL_CANDIDATES" and result["fallback"]
     tools.profile.assert_not_awaited(); tools.model_call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("codes,confidence,fail_child,expected,reason", [
+    (["endpoint-evidence", "correlation-evidence"], .9, False, 2, "MODEL_ACCEPTED"),
+    (["correlation-evidence"], .9, False, 1, "MODEL_ACCEPTED"),
+    ([], .9, False, 1, "MODEL_NO_MATCH"),
+    (["outside-catalogue"], .9, False, 1, "MODEL_SELECTION_FAILED"),
+    (["endpoint-evidence", "endpoint-evidence"], .9, False, 1, "MODEL_SELECTION_FAILED"),
+    (["endpoint-evidence", "correlation-evidence"], .3, False, 1, "MODEL_BELOW_THRESHOLD"),
+    (["endpoint-evidence", "correlation-evidence"], .9, True, 2, "MODEL_ACCEPTED"),
+])
+async def test_drawn_jira_workflow_runs_selected_children_then_queues_one_report(
+    environment, monkeypatch, codes, confidence, fail_child, expected, reason,
+):
+    from app.workflows import runtime
+    from tierx_workflows.definitions import compile_bundle
+    mongo, db = environment
+    example = json.loads((Path(__file__).resolve().parents[2] / "examples/jira-workflow/multi-playbook.json").read_text())
+    root = {**example["workflow"], "code": "root", "tenant_ids": ["one"], "revision": 1}
+    children = {item["code"]: {**item, "tenant_ids": ["one"], "revision": 1} for item in example["playbooks"]}
+    for row in children.values():
+        mongo.platform.workflow_definitions.insert_one({**row, "enabled": True})
+    bundle = compile_bundle(root, lambda kind, code, rev: children[code], "one", lambda _: {})
+    parent = run(root["configuration"])
+    parent.update(bundle=bundle, input={**parent["input"], "raw_payload": example["fixture"]},
+                  source_reference={"type": "JIRA", "submission_id": "submission", "integration_id": "jira", "issue_key": "TEST-1"})
+    mongo.platform.workflow_jira_submissions.insert_one({"submission_id": "submission", "tenant_id": "one", "integration_id": "jira"})
+    monkeypatch.setattr(WorkflowTools, "profile", AsyncMock(return_value=({
+        "revision": 1, "profile_code": "local-analysis", "model": "protocol-fixture"
+    }, None)))
+    report = {"headline": "Synthetic report", "narrative": "Evidence was reviewed.",
+              "findings": ["Synthetic endpoint evidence"], "confidence": "LOW", "recommended_actions": ["Review evidence"]}
+    async def infer_fixture(_profile, messages, *, api_key, schema, tools):
+        if "codes" in schema["properties"]:
+            return {"result": {"codes": codes, "confidence": confidence, "reason": "Synthetic router fixture"}}
+        if "finding" in schema["properties"]:
+            if fail_child and "related alerts" in messages[0]["content"]:
+                raise NodeFailure("SYNTHETIC_CHILD_FAILURE")
+            return {"result": {"finding": "Evidence reviewed"}}
+        assert '"selected_playbooks"' in messages[1]["content"]
+        return {"result": report}
+    model = AsyncMock(side_effect=infer_fixture)
+    monkeypatch.setattr(runtime, "infer", model)
+    result = await drive(mongo, db, parent)
+    assert result["state"] == ("FAILED" if fail_child else "SUCCEEDED"), result.get("error")
+    router = mongo.tenant.v2_jobs.find_one({"node_id": "route"})
+    assert router["selection"]["reason"] == reason
+    assert router["attempt_count"] > 1
+    assert mongo.tenant.v2_runs.count_documents({"parent_job_id": router["job_id"]}) == expected
+    assert mongo.tenant.v2_model_calls.count_documents({"job_id": router["job_id"]}) == 1
+    if fail_child:
+        assert router["error"]["type"] == "SUBFLOW_FAILED"
+        assert mongo.platform.workflow_jira_deliveries.count_documents({}) == 0
+        assert mongo.tenant.v2_alert_analyses.count_documents({}) == 0
+    else:
+        assert mongo.tenant.v2_alert_analyses.count_documents({}) == 1
+        assert mongo.platform.workflow_jira_deliveries.count_documents({}) == 1
+        delivery = mongo.platform.workflow_jira_deliveries.find_one()
+        assert delivery["state"] == "PENDING" and delivery["analysis"]["narrative"] == report["narrative"]
+
+
+def test_multi_selector_refuses_notification_inside_a_selected_playbook():
+    from tierx_workflows.definitions import compile_bundle
+    from tierx_workflows.graph import GraphError
+    example = json.loads((Path(__file__).resolve().parents[2] / "examples/jira-workflow/multi-playbook.json").read_text())
+    root = {**example["workflow"], "tenant_ids": ["one"], "revision": 1}
+    children = {item["code"]: {**item, "tenant_ids": ["one"], "revision": 1} for item in example["playbooks"]}
+    child = children["endpoint-evidence"]
+    child["configuration"]["nodes"][1] = node("evidence", "notify_jira")
+    child["configuration"]["nodes"][2]["config"] = {}
+    with pytest.raises(GraphError, match="without shared-state writes or notification"):
+        compile_bundle(root, lambda kind, code, rev: children[code], "one", lambda _: {})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("effect", [
+    node("bad", "persist_analysis", input_path="alert"),
+    node("bad", "notify_jira"),
+    node("bad", "llm_tools", tools=["connector:one:write"]),
+    node("bad", "llm_tools", tools=["action:legacy"]),
+])
+async def test_selected_child_runtime_refuses_effectful_nodes(environment, effect):
+    mongo, db = environment
+    parent = run(linear([node("entry", "entry"), effect]))
+    parent["evidence_only"] = True
+    with pytest.raises(NodeFailure, match="EVIDENCE_NODE_NOT_ALLOWED"):
+        await WorkflowTools().execute(db, parent, effect, {"job_id": "child"})
+    assert mongo.tenant.alerts.count_documents({}) == 0
 
 
 @pytest.mark.asyncio

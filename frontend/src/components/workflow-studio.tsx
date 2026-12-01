@@ -86,7 +86,7 @@ const blank = (kind: Kind): Record<string, unknown> =>
         format_version: "2.0",
         input_capabilities: [kind === "workflow" ? "raw" : "normalization"],
         nodes: [
-          { id: "entry", type: "entry", config: {}, position: { x: 0, y: 80 } },
+          { id: "entry", type: "entry", config: kind === "workflow" ? { trigger: "rest" } : {}, position: { x: 0, y: 80 } },
           {
             id: "done",
             type: "complete",
@@ -142,8 +142,12 @@ function Tile({ data, selected }: NodeProps<StudioNode>) {
         {typeof definition.config.definition_code === "string"
           ? `↳ ${definition.config.definition_code}`
           : definition.type === "playbook_selector"
-            ? `Fallback: ${definition.config.fallback || "not configured"}`
-            : design?.description || definition.id}
+            ? Number(definition.config.max_selected ?? 1) > 1
+              ? `Select up to ${definition.config.max_selected} · fallback: ${definition.config.fallback || "not configured"}`
+              : `Fallback: ${definition.config.fallback || "not configured"}`
+            : definition.type === "entry" && definition.config.trigger
+              ? definition.config.trigger === "jira" ? "Jira trigger" : "REST / webhook trigger"
+              : design?.description || definition.id}
       </div>
       {data.state && (
         <p role="status" className="px-3.5 pb-2 text-xs font-semibold">
@@ -876,6 +880,7 @@ export function WorkflowStudio({
       ? draft.configuration
       : null;
   const node = graph?.nodes.find((n) => n.id === selected);
+  const entryTrigger = graph?.nodes.find((n) => n.type === "entry")?.config.trigger;
   const field =
     "mt-1 block min-h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm";
   const setGraph = (value: FlowGraph) =>
@@ -1303,6 +1308,7 @@ export function WorkflowStudio({
                     />
                   </label>
                   <NodeFields
+                    workflowEntry={draft.kind === "workflow"}
                     node={node}
                     value={node.config}
                     profiles={profiles}
@@ -1476,6 +1482,7 @@ export function WorkflowStudio({
               ) : (
                 entryTenant && (
                   <>
+                    {entryTrigger !== "jira" && <>
                     <p className="text-xs text-muted-foreground">
                       Fixed REST entry
                     </p>
@@ -1483,7 +1490,8 @@ export function WorkflowStudio({
                       /api/v2/workflows/{draft.code}/tenants/{entryTenant}
                       /ingest
                     </code>
-                    <details>
+                    </>}
+                    {entryTrigger !== "rest" && <details open={entryTrigger === "jira" || undefined}>
                       <summary className="text-sm">
                         Jira connection restrictions
                       </summary>
@@ -1496,7 +1504,7 @@ export function WorkflowStudio({
                           onChange={(e) => setJiraConnections(e.target.value)}
                         />
                       </label>
-                    </details>
+                    </details>}
                     <button
                       className={studioButton}
                       disabled={busy || readOnly || unsaved}
@@ -1515,7 +1523,7 @@ export function WorkflowStudio({
                                 "POST",
                                 {
                                   tenant_id: entryTenant,
-                                  jira_connection_ids: jiraConnections
+                                  jira_connection_ids: (entryTrigger === "rest" ? "" : jiraConnections)
                                     .split(",")
                                     .map((s) => s.trim())
                                     .filter(Boolean),
@@ -1556,9 +1564,9 @@ export function WorkflowStudio({
                       Hide token
                     </button>
                   </div>
-                  <p className="break-all text-xs">
+                  {entryTrigger !== "rest" && <p className="break-all text-xs">
                     Jira workflow URL: {credential.jira_path}
-                  </p>
+                  </p>}
                 </section>
               )}
             </>

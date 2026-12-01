@@ -1,0 +1,398 @@
+{
+  "profile_code": "local-analysis",
+  "fixture": {
+    "result": {
+      "host": "SYNTHETIC-ENDPOINT",
+      "_time": "2026-12-01T10:00:00Z",
+      "event_id": "synthetic-01"
+    }
+  },
+  "playbooks": [
+    {
+      "kind": "playbook",
+      "code": "endpoint-evidence",
+      "name": "Endpoint evidence",
+      "description": "Assess what the normalized endpoint alert supports.",
+      "configuration": {
+        "format_version": "2.0",
+        "input_capabilities": [
+          "normalization"
+        ],
+        "nodes": [
+          {
+            "id": "entry",
+            "type": "entry",
+            "config": {},
+            "position": {
+              "x": 80,
+              "y": 80
+            }
+          },
+          {
+            "id": "evidence",
+            "type": "llm_analysis",
+            "config": {
+              "profile_code": "local-analysis",
+              "input_scope": "alert",
+              "prompt": "Summarize what the normalized endpoint alert actually supports. State any missing evidence.",
+              "output_schema": {
+                "type": "object",
+                "required": [
+                  "finding"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "finding": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                }
+              }
+            },
+            "position": {
+              "x": 380,
+              "y": 80
+            }
+          },
+          {
+            "id": "done",
+            "type": "complete",
+            "config": {
+              "output_path": "nodes.evidence.output.result"
+            },
+            "position": {
+              "x": 680,
+              "y": 80
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "step-0",
+            "source": "entry",
+            "target": "evidence"
+          },
+          {
+            "id": "step-1",
+            "source": "evidence",
+            "target": "done"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "playbook",
+      "code": "correlation-evidence",
+      "name": "Correlation evidence",
+      "description": "Assess what the related alert evidence supports.",
+      "configuration": {
+        "format_version": "2.0",
+        "input_capabilities": [
+          "normalization"
+        ],
+        "nodes": [
+          {
+            "id": "entry",
+            "type": "entry",
+            "config": {},
+            "position": {
+              "x": 80,
+              "y": 80
+            }
+          },
+          {
+            "id": "evidence",
+            "type": "llm_analysis",
+            "config": {
+              "profile_code": "local-analysis",
+              "input_scope": "correlated",
+              "prompt": "Summarize what the related alerts actually support. State any missing evidence.",
+              "output_schema": {
+                "type": "object",
+                "required": [
+                  "finding"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "finding": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                }
+              }
+            },
+            "position": {
+              "x": 380,
+              "y": 80
+            }
+          },
+          {
+            "id": "done",
+            "type": "complete",
+            "config": {
+              "output_path": "nodes.evidence.output.result"
+            },
+            "position": {
+              "x": 680,
+              "y": 80
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "step-0",
+            "source": "entry",
+            "target": "evidence"
+          },
+          {
+            "id": "step-1",
+            "source": "evidence",
+            "target": "done"
+          }
+        ]
+      }
+    }
+  ],
+  "workflow": {
+    "kind": "workflow",
+    "code": "jira-multi-investigation",
+    "name": "Jira · multi-playbook investigation",
+    "configuration": {
+      "format_version": "2.0",
+      "input_capabilities": [
+        "raw"
+      ],
+      "nodes": [
+        {
+          "id": "entry",
+          "type": "entry",
+          "config": {
+            "trigger": "jira",
+            "input_mode": "raw",
+            "source_system": "SPLUNK",
+            "alert_type": "synthetic.endpoint",
+            "timestamp_path": "result._time"
+          },
+          "position": {
+            "x": 80,
+            "y": 80
+          }
+        },
+        {
+          "id": "validate",
+          "type": "validation",
+          "config": {
+            "critical_fields": [
+              "host.hostname"
+            ],
+            "field_mapping": {
+              "host.hostname": "result.host"
+            }
+          },
+          "position": {
+            "x": 380,
+            "y": 80
+          }
+        },
+        {
+          "id": "mapping",
+          "type": "normalization",
+          "config": {
+            "field_mapping": {
+              "host.hostname": "result.host",
+              "event.id": "result.event_id"
+            }
+          },
+          "position": {
+            "x": 680,
+            "y": 80
+          }
+        },
+        {
+          "id": "dedup",
+          "type": "fingerprint",
+          "config": {
+            "fields": [
+              "host.hostname",
+              "event.id"
+            ]
+          },
+          "position": {
+            "x": 980,
+            "y": 80
+          }
+        },
+        {
+          "id": "correlate",
+          "type": "correlation",
+          "config": {
+            "group": null
+          },
+          "position": {
+            "x": 80,
+            "y": 285
+          }
+        },
+        {
+          "id": "route",
+          "type": "playbook_selector",
+          "config": {
+            "mode": "model_only",
+            "profile_code": "local-analysis",
+            "max_selected": 2,
+            "threshold": 0.7,
+            "candidates": [
+              "endpoint-evidence",
+              "correlation-evidence"
+            ],
+            "fallback": "endpoint-evidence"
+          },
+          "position": {
+            "x": 380,
+            "y": 285
+          }
+        },
+        {
+          "id": "report",
+          "type": "llm_analysis",
+          "config": {
+            "profile_code": "local-analysis",
+            "prompt": "Write one concise analyst-facing report using only the supplied evidence for the initiating alert. Do not invent findings, mark a verdict, or claim any action was taken.",
+            "output_schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "headline",
+                "narrative",
+                "confidence",
+                "findings",
+                "recommended_actions"
+              ],
+              "properties": {
+                "headline": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 96
+                },
+                "narrative": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "confidence": {
+                  "enum": [
+                    "LOW",
+                    "MEDIUM",
+                    "HIGH"
+                  ]
+                },
+                "findings": {
+                  "type": "array",
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                },
+                "recommended_actions": {
+                  "type": "array",
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 680,
+            "y": 285
+          }
+        },
+        {
+          "id": "persist",
+          "type": "persist_analysis",
+          "config": {
+            "input_path": "nodes.report.output"
+          },
+          "position": {
+            "x": 980,
+            "y": 285
+          }
+        },
+        {
+          "id": "notify",
+          "type": "notify_jira",
+          "config": {
+            "missing_origin": "error"
+          },
+          "position": {
+            "x": 80,
+            "y": 490
+          }
+        },
+        {
+          "id": "done",
+          "type": "complete",
+          "config": {
+            "output_path": "nodes.report.output.result"
+          },
+          "position": {
+            "x": 380,
+            "y": 490
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "step-0",
+          "source": "entry",
+          "target": "validate"
+        },
+        {
+          "id": "step-1",
+          "source": "validate",
+          "target": "mapping"
+        },
+        {
+          "id": "step-2",
+          "source": "mapping",
+          "target": "dedup"
+        },
+        {
+          "id": "step-3",
+          "source": "dedup",
+          "target": "correlate"
+        },
+        {
+          "id": "step-4",
+          "source": "correlate",
+          "target": "route"
+        },
+        {
+          "id": "step-5",
+          "source": "route",
+          "target": "report"
+        },
+        {
+          "id": "step-6",
+          "source": "report",
+          "target": "persist"
+        },
+        {
+          "id": "step-7",
+          "source": "persist",
+          "target": "notify"
+        },
+        {
+          "id": "step-8",
+          "source": "notify",
+          "target": "done"
+        }
+      ]
+    }
+  }
+}

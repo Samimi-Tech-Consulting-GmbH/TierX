@@ -18,6 +18,8 @@ import { NodeGallery, NodeFields } from "./workflow-node-kit";
 import { ReactFlow } from "@xyflow/react";
 import * as workflows from "@/lib/workflows";
 import type { FlowGraph } from "@/lib/workflows";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 const auth = vi.hoisted(() => ({ user: null as { role: string } | null }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
 vi.mock("@xyflow/react", async () => ({
@@ -35,6 +37,28 @@ const graph: FlowGraph = {
   ],
   edges: [],
 };
+it("draws the complete Jira fixture on the workflow canvas", () => {
+  const example = JSON.parse(readFileSync(resolve(process.cwd(), "../examples/jira-workflow/multi-playbook.json"), "utf8"));
+  const graph = example.workflow.configuration as FlowGraph;
+  expect(isFlowGraph(graph)).toBe(true);
+  render(<WorkflowCanvas graph={graph} />);
+  const canvas = vi.mocked(ReactFlow).mock.calls.at(-1)![0];
+  expect(canvas.nodes?.map((node) => node.id)).toEqual([
+    "entry", "validate", "mapping", "dedup", "correlate", "route", "report",
+    "persist", "notify", "done",
+  ]);
+  expect(canvas.edges?.map(({ source, target }) => [source, target])).toEqual(
+    graph.nodes.slice(1).map(({ id }, index) => [graph.nodes[index].id, id]),
+  );
+  expect(graph.nodes.find(({ id }) => id === "route")?.config.max_selected).toBe(2);
+});
+
+it("switches the top-level entry to Jira raw input atomically", () => {
+  const change = vi.fn();
+  render(<NodeFields node={graph.nodes[0]} value={{ trigger: "rest" }} profiles={[]} onChange={change} workflowEntry />);
+  fireEvent.change(screen.getByLabelText("Entry trigger"), { target: { value: "jira" } });
+  expect(change).toHaveBeenCalledWith({ trigger: "jira", input_mode: "raw" });
+});
 afterEach(() => {
   cleanup();
   auth.user = null;
