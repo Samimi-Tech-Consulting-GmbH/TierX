@@ -550,7 +550,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `convert-source-map` | `1.9.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `convert-source-map` | `2.0.0` | MIT | `frontend/package-lock.json` |
 | `cosmiconfig` | `7.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `cross-spawn` | `7.0.6` | MIT | `frontend/package-lock.json` |
+| `cross-spawn` | `7.1.2` | MIT | `frontend/package-lock.json` |
 | `cryptography` | `Not resolved` | Apache-2.0 OR BSD-3-Clause | `backend/requirements.txt` |
 | `cryptography` | `Not resolved` | Apache-2.0 OR BSD-3-Clause | `pipeline/requirements.txt` |
 | `css-box-model` | `1.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
@@ -678,7 +678,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `get-proto` | `1.0.1` | MIT | `frontend/package-lock.json` |
 | `get-symbol-description` | `1.1.0` | MIT | `frontend/package-lock.json` |
 | `get-tsconfig` | `4.14.3` | MIT | `frontend/package-lock.json` |
-| `glob` | `14.0.3` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `glob` | `14.0.7` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `glob-parent` | `5.1.2` | ISC | `frontend/package-lock.json` |
 | `glob-parent` | `6.0.2` | ISC | `frontend/package-lock.json` |
 | `globals` | `14.0.0` | MIT | `frontend/package-lock.json` |

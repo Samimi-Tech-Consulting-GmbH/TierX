@@ -9,6 +9,19 @@ CODE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 KINDS = {"workflow", "playbook", "agent"}
 
 
+def is_evidence_node(node):
+    return node["type"] in {
+        "entry", "llm_analysis", "llm_tools", "agent", "playbook_call",
+        "playbook_selector", "decision", "fork", "join", "catch", "complete"
+    } and all(
+        isinstance(tool, str) and (
+            tool in {"alert_evidence", "cluster_evidence", "knowledge_base"}
+            or tool.startswith(("agent:", "playbook:"))
+        )
+        for tool in (node.get("config", {}).get("tools") or [])
+    )
+
+
 def validate_definition(kind, configuration):
     if kind not in KINDS or not isinstance(configuration, dict):
         raise GraphError("Invalid definition kind or configuration")
@@ -139,14 +152,8 @@ def validate_parallel_effects(bundle):
             return
         seen.add(ref)
         child = bundle[ref]
-        if any(node["type"] not in {
-            "entry", "llm_analysis", "llm_tools", "agent", "playbook_call",
-            "playbook_selector", "decision", "fork", "join", "catch", "complete"
-        } for node in child["graph"]["nodes"]):
-            raise GraphError("Multi-playbook children must return evidence without shared-state writes or notification nodes")
-        if any(str(tool).startswith(("connector:", "python:"))
-               for node in child["graph"]["nodes"] for tool in node.get("config", {}).get("tools", [])):
-            raise GraphError("Multi-playbook children cannot call external connector or Python tools")
+        if not all(is_evidence_node(node) for node in child["graph"]["nodes"]):
+            raise GraphError("Multi-playbook children must return evidence without shared-state writes or notification nodes; only read-only evidence tools are allowed")
         for nested in child["references"].values():
             evidence_only(nested, seen)
     for item in bundle.values():

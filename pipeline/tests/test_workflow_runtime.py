@@ -397,6 +397,7 @@ async def test_drawn_jira_workflow_runs_selected_children_then_queues_one_report
     assert mongo.tenant.v2_runs.count_documents({"parent_job_id": router["job_id"]}) == expected
     assert mongo.tenant.v2_model_calls.count_documents({"job_id": router["job_id"]}) == 1
     if fail_child:
+        assert router["error"]["type"] == "SUBFLOW_FAILED"
         assert mongo.platform.workflow_jira_deliveries.count_documents({}) == 0
         assert mongo.tenant.v2_alert_analyses.count_documents({}) == 0
     else:
@@ -417,6 +418,22 @@ def test_multi_selector_refuses_notification_inside_a_selected_playbook():
     child["configuration"]["nodes"][2]["config"] = {}
     with pytest.raises(GraphError, match="without shared-state writes or notification"):
         compile_bundle(root, lambda kind, code, rev: children[code], "one", lambda _: {})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("effect", [
+    node("bad", "persist_analysis", input_path="alert"),
+    node("bad", "notify_jira"),
+    node("bad", "llm_tools", tools=["connector:one:write"]),
+    node("bad", "llm_tools", tools=["action:legacy"]),
+])
+async def test_selected_child_runtime_refuses_effectful_nodes(environment, effect):
+    mongo, db = environment
+    parent = run(linear([node("entry", "entry"), effect]))
+    parent["evidence_only"] = True
+    with pytest.raises(NodeFailure, match="EVIDENCE_NODE_NOT_ALLOWED"):
+        await WorkflowTools().execute(db, parent, effect, {"job_id": "child"})
+    assert mongo.tenant.alerts.count_documents({}) == 0
 
 
 @pytest.mark.asyncio

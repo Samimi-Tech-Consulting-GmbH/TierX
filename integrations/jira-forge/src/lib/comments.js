@@ -58,6 +58,7 @@ export function finalComment(submission, config) {
   ];
   const findings = Array.isArray(result.findings)
     ? result.findings.filter((item) => typeof item === "string" && item.trim())
+      .slice(0, 16).map((item) => item.slice(0, 500))
     : [];
   if (findings.length) {
     content.push(paragraph(text("Findings:")));
@@ -113,7 +114,9 @@ async function findExistingComment(issueKey, marker) {
         route`/rest/api/3/issue/${issueKey}/comment?startAt=${startAt}&maxResults=100`,
         { headers: { Accept: "application/json" } },
       );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      throw new Error(`Jira comment lookup failed with HTTP ${response.status}.`);
+    }
     const page = await response.json();
     const found = (page.comments || []).find((comment) =>
       JSON.stringify(comment.body || {}).includes(marker),

@@ -145,14 +145,22 @@ def jira_record(code, tenant_id, submission_id, integration):
         raise HTTPException(404, "Submission not found")
     run = db_for(tenant_id).v2_runs.find_one({"run_id": row["run_id"]})
     state = row["state"]
-    delivery = platform().workflow_jira_deliveries.find_one({"submission_id": submission_id, "state": "PENDING"}, sort=[("created_at", 1), ("_id", 1)])
+    deliveries = platform().workflow_jira_deliveries
+    delivery_scope = {"submission_id": submission_id, "integration_id": integration["integration_id"], "tenant_id": tenant_id}
+    delivery = deliveries.find_one({**delivery_scope, "state": "PENDING"}, sort=[("created_at", 1), ("_id", 1)])
     if delivery:
         state = "DELIVERY_REQUESTED"
         row["analysis"], row["delivery_id"] = delivery["analysis"], str(delivery["_id"])
         row["comments"] = {key: value for key, value in row.get("comments", {}).items() if key != "FINAL"}
-    elif row.get("alert_id"):
-        alert = db_for(tenant_id).alerts.find_one({"alert_id": row["alert_id"]}, {"alert_analysis": 1})
-        row["analysis"] = (alert or {}).get("alert_analysis")
+    else:
+        delivered = deliveries.find_one({**delivery_scope, "state": "DELIVERED"}, sort=[("created_at", -1), ("_id", -1)])
+        if delivered:
+            state = "DELIVERED"
+            row["analysis"], row["delivery_id"] = delivered["analysis"], str(delivered["_id"])
+            row["comments"] = {**row.get("comments", {}), "FINAL": delivered["jira_comment_id"]}
+        elif row.get("alert_id"):
+            alert = db_for(tenant_id).alerts.find_one({"alert_id": row["alert_id"]}, {"alert_analysis": 1})
+            row["analysis"] = (alert or {}).get("alert_analysis")
     if state not in {"DELIVERY_REQUESTED", "DELIVERED", "FAILED"} and run:
         if run["state"] in {"FAILED", "CANCELLED"}:
             state = "FAILED"
@@ -222,11 +230,17 @@ def jira_receipt(code: str, tenant_id: str, submission_id: str, body: WorkflowJi
     if kind == "FINAL":
         if not body.delivery_id:
             raise HTTPException(422, "Explicit notification delivery ID required")
-        changed = platform().workflow_jira_deliveries.update_one({"_id": body.delivery_id,
-            "submission_id": submission_id, "integration_id": integration["integration_id"]},
+        deliveries = platform().workflow_jira_deliveries
+        scope = {"_id": body.delivery_id, "submission_id": submission_id,
+                 "integration_id": integration["integration_id"], "tenant_id": tenant_id}
+        changed = deliveries.update_one({**scope, "state": "PENDING"},
             {"$set": {"state": "DELIVERED", "jira_comment_id": body.jira_comment_id}})
         if not changed.matched_count:
-            raise HTTPException(404, "Notification delivery not found")
+            previous = deliveries.find_one(scope)
+            if not previous:
+                raise HTTPException(404, "Notification delivery not found")
+            if previous["state"] != "DELIVERED" or previous.get("jira_comment_id") != body.jira_comment_id:
+                raise HTTPException(409, "Notification delivery already has a different receipt")
     else:
         platform().workflow_jira_submissions.update_one({"submission_id": submission_id}, {"$set": {f"comments.{kind}": body.jira_comment_id}})
     return jira_record(code, tenant_id, submission_id, integration)

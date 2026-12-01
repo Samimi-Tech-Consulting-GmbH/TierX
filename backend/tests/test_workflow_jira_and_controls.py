@@ -104,9 +104,13 @@ def test_jira_workflow_identity_idempotency_and_explicit_delivery(setup, monkeyp
     assert client.get(endpoint).json()["state"] == "COMPLETED"
     assert client.get(endpoint).json()["trace_path"] == f"/dashboard/one/debug/runs/{row['run_id']}"
     assert client.post(endpoint + "/comments", json={"kind": "FINAL", "jira_comment_id": "2"}).status_code == 409
-    mongo.tierx_platform.workflow_jira_deliveries.insert_one({"_id": "d", "submission_id": row["submission_id"], "integration_id": "jira-one", "state": "PENDING", "analysis": {"headline": "Synthetic analysis"}})
+    mongo.tierx_platform.workflow_jira_deliveries.insert_one({"_id": "d", "submission_id": row["submission_id"], "integration_id": "jira-one", "tenant_id": "one", "state": "PENDING", "analysis": {"headline": "Synthetic analysis"}})
     assert client.get(endpoint).json()["result"]["headline"] == "Synthetic analysis"
-    assert client.post(endpoint + "/comments", json={"kind": "FINAL", "jira_comment_id": "2", "delivery_id": "d"}).json()["state"] == "COMPLETED"
+    receipt = {"kind": "FINAL", "jira_comment_id": "2", "delivery_id": "d"}
+    assert client.post(endpoint + "/comments", json=receipt).json()["state"] == "DELIVERED"
+    assert client.post(endpoint + "/comments", json=receipt).json()["comments"]["FINAL"] == "2"
+    assert client.post(endpoint + "/comments", json={**receipt, "jira_comment_id": "3"}).status_code == 409
+    assert client.get(endpoint).json()["comments"]["FINAL"] == "2"
     assert client.post(path + "/submissions", json={**body, "jira_cloud_id": "another-cloud"}).status_code == 403
     assert client.get("/api/v2/workflows/raw/tenants/two/jira/connection").status_code == 403
 

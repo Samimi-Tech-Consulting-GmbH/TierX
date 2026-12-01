@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from tierx_workflows.graph import canonical, checksum, value_at
+from tierx_workflows.definitions import is_evidence_node
 from tierx_workflows.llm import infer, validate_output
 from tierx_workflows.connectors import ConnectorClient, ConnectorError
 from tierx_workflows.safety import sanitize
@@ -220,6 +221,8 @@ class WorkflowTools(Tools):
         if run["graph"].get("format_version") != "2.0":
             return await super().execute(db, run, node, job)
         kind, cfg = node["type"], node.get("config", {})
+        if run.get("evidence_only") and not is_evidence_node(node):
+            raise NodeFailure("EVIDENCE_NODE_NOT_ALLOWED")
         alert = await db.v2_alerts.find_one({"alert_id": run["alert_id"]})
         context = await self.context(db, run, job, alert)
         definition = run["bundle"]["definitions"][run["definition_ref"]]
@@ -360,7 +363,7 @@ class WorkflowTools(Tools):
                 code = selection["selected_playbook"]
                 result = await invoke(db, run, job, definition["references"][f"{node['id']}:playbook:{code}"], "selected")
                 return {**selection, **result}
-            children, waiting, failed = [], False, False
+            children, waiting, failures = [], False, []
             for code in selection["selected_playbooks"]:
                 try:
                     child = await invoke(db, run, job, definition["references"][f"{node['id']}:playbook:{code}"],
@@ -368,12 +371,13 @@ class WorkflowTools(Tools):
                     children.append({"code": code, **child})
                 except NodeWaiting:
                     waiting = True
-                except NodeFailure:
-                    failed = True
+                except NodeFailure as error:
+                    failures.append(error)
             if waiting:
                 raise NodeWaiting("SUBFLOWS_RUNNING")
-            if failed:
-                raise NodeFailure("SELECTED_PLAYBOOK_FAILED")
+            if failures:
+                # Selection is sorted and durable, so the first cause is stable.
+                raise failures[0]
             return {**selection, "result": children}
 
         saved = await db.v2_jobs.find_one({"job_id": job["job_id"]}) or {}
