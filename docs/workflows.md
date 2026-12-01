@@ -199,6 +199,16 @@ release, not changing an execution-mode flag. Preserve databases, volumes and
 encryption keys. Use immutable semantic releases; never build an unpinned branch
 on a server.
 
+## Jira and REST triggers; multi-playbook routing
+
+The [Jira multi-playbook workflow example](../examples/jira-workflow/README.md)
+shows both the explicit entry configuration and bounded dynamic selection.
+Entry trigger settings constrain the authenticated ingress transport; omitted
+settings preserve existing published workflow behavior. Multi-selection is
+opt-in, can select up to four distinct candidates, and keeps publishing,
+notification and alert-state writes in the parent workflow. The router uses
+stable child identities and waits for every selected result before continuing.
+
 ## Debug execution index
 
 The Debug landing page lists recorded root workflow executions, not historical

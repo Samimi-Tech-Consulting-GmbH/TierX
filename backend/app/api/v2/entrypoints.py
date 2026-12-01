@@ -64,10 +64,18 @@ def envelope(revision, body):
     return payload
 
 
+def check_trigger(revision, transport):
+    entry = next(node for node in revision["graph"]["nodes"] if node["type"] == "entry")
+    trigger = entry.get("config", {}).get("trigger")
+    if trigger is not None and trigger != transport:
+        raise HTTPException(409, "Workflow is configured for a different entry trigger")
+
+
 def enqueue(code, tenant_id, body, *, identity, idempotency_key=None, source_reference=None, expected_revision=None):
     db, revision = active(code, tenant_id)
     if expected_revision is not None and expected_revision != revision["revision"]:
         raise HTTPException(409, "Workflow changed during submission; retry")
+    check_trigger(revision, "jira" if (source_reference or {}).get("type") == "JIRA" else "rest")
     payload = envelope(revision, body)
     tenant = Tenant.objects(tenant_id=tenant_id).first()
     if payload["source_system"] not in tenant.allowed_source_systems:
@@ -109,6 +117,7 @@ def enqueue(code, tenant_id, body, *, identity, idempotency_key=None, source_ref
 def connection(code: str, tenant_id: str, authorization: str = Header(default="")):
     authorize(code, tenant_id, authorization)
     _, row = active(code, tenant_id)
+    check_trigger(row, "rest")
     return {"workflow_code": code, "tenant_id": tenant_id, "revision": row["revision"], "configured": True}
 
 
@@ -160,6 +169,7 @@ def jira_record(code, tenant_id, submission_id, integration):
 @router.get("/{code}/tenants/{tenant_id}/jira/connection")
 def jira_connection(code: str, tenant_id: str, integration=Depends(require_jira_integration)):
     _, revision = jira_entry(code, tenant_id, integration)
+    check_trigger(revision, "jira")
     return {"jira_cloud_id": integration["jira_cloud_id"], "name": integration["name"],
             "workflow_code": code, "revision": revision["revision"], "tenant_id": tenant_id}
 
@@ -167,6 +177,7 @@ def jira_connection(code: str, tenant_id: str, integration=Depends(require_jira_
 @router.post("/{code}/tenants/{tenant_id}/jira/submissions", status_code=202)
 def jira_submit(code: str, tenant_id: str, body: JiraSubmissionCreate, integration=Depends(require_jira_integration)):
     _, revision = jira_entry(code, tenant_id, integration)
+    check_trigger(revision, "jira")
     if body.jira_cloud_id != integration["jira_cloud_id"] or str(body.jira_site_url).rstrip("/") != str(integration.get("jira_site_url", "")).rstrip("/"):
         raise HTTPException(403, "Jira site does not match connection")
     cfg = next(node["config"] for node in revision["graph"]["nodes"] if node["type"] == "entry")

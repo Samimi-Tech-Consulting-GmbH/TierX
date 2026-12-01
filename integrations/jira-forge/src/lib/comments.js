@@ -53,9 +53,16 @@ export function finalComment(submission, config) {
   const content = [
     paragraph(text("TierX analysis completed")),
     paragraph(text(result.headline || "Analysis completed without a headline.")),
-    paragraph(text(result.narrative || "No narrative was returned.")),
+    ...(result.narrative ? [paragraph(text(result.narrative))] : []),
     paragraph(text(`Confidence: ${result.confidence || "UNKNOWN"}`)),
   ];
+  const findings = Array.isArray(result.findings)
+    ? result.findings.filter((item) => typeof item === "string" && item.trim())
+    : [];
+  if (findings.length) {
+    content.push(paragraph(text("Findings:")));
+    content.push(bulletList(findings));
+  }
   if (Array.isArray(result.recommended_actions) && result.recommended_actions.length) {
     content.push(paragraph(text("Recommended actions:")));
     content.push(bulletList(result.recommended_actions));
