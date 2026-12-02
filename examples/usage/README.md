@@ -118,8 +118,10 @@ Do not expose this HTTP proxy directly on `0.0.0.0`: the proxy accepts valid
 forwarded scheme values from its upstream and does not authenticate that header.
 
 MongoDB, Kafka, Ollama, ingestion and optional vector services remain unpublished.
-Send alerts through authenticated TierX integrations/debug APIs, not a public
-ingestion-proxy port. Internal API requests use same-origin `/api` and require no
+Send alerts through a published workflow's fixed authenticated ingestion URL or
+configured Jira integration, not retired debug/legacy ingestion endpoints or a
+public ingestion-proxy port. See [workflow ingestion](../../docs/workflows.md).
+Internal API requests use same-origin `/api` and require no
 frontend image rebuild. The public URL does not change DNS or proxy routing.
 
 ## Operations
@@ -159,6 +161,21 @@ when embeddings use an external host. Semantic flags default to false; merely
 starting Qdrant does not enable retrieval. Model digest and resource checks are
 required before enabling semantic features. The installer exposes deterministic
 Knowledge Base switches only.
+
+## Optional isolated Python tools (Linux)
+
+The base Compose examples do **not** start a Python execution daemon. Follow
+[the dedicated runner guide](python-runner/README.md) to provision a separate
+UID-owned rootless daemon with cgroup v2/systemd enforcement, prepare approved
+image digests and private environment, then add this directory's
+`compose.python-runner.yaml`. The complete guide, templates and synthetic
+workflow fixture remain available when this entire folder is copied.
+
+Never use Docker Desktop/rootful execution or the application's Docker socket
+as a shortcut. Once enabled, include both `.env` and `.env.python-runner` plus
+the same runner overlay in all normal `pull`, `up`, `ps`, `logs` and `down`
+commands. Omitting it with `--remove-orphans` can stop the broker. Back up the
+broker's private state along with MongoDB and deployment secrets.
 
 ## Troubleshooting
 

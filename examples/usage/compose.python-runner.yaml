@@ -1,0 +1,60 @@
+# Linux-only optional infrastructure. Read python-runner/README.md first.
+# Keep using this overlay for pull/up/ps/logs/down after enabling the runner.
+services:
+  python-broker:
+    image: ${TIERX_PYTHON_BROKER_IMAGE:?Prepare immutable runner images first}
+    restart: unless-stopped
+    user: "2101:2101"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    environment:
+      DOCKER_HOST: unix:///run/python-docker.sock
+      TIERX_PYTHON_IMAGE: ${TIERX_PYTHON_IMAGE:?Prepare the pinned job image first}
+      TIERX_PYTHON_BROKER_TOKEN: ${TIERX_PYTHON_BROKER_TOKEN:?Generate a private broker token}
+      TIERX_PYTHON_DENIED_NETWORKS: ${TIERX_PYTHON_DENIED_NETWORKS:?Inventory infrastructure networks first}
+    volumes:
+      - type: bind
+        source: ${TIERX_PYTHON_ROOTLESS_SOCKET:?Set the dedicated rootless socket}
+        target: /run/python-docker.sock
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${TIERX_PYTHON_CGROUP_PATH:?Set the delegated user cgroup}
+        target: /runner-cgroup
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${TIERX_PYTHON_STATE_DIR:?Create private broker state owned by UID 2101}
+        target: /data
+        bind: {create_host_path: false}
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+    networks: [python-runner]
+    healthcheck:
+      test: [CMD, python, -c, "import os,urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8095/health',headers={'Authorization':'Bearer '+os.environ['TIERX_PYTHON_BROKER_TOKEN']}),timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+  backend:
+    networks: [private, outbound, python-runner]
+    environment:
+      TIERX_PYTHON_BROKER_URL: http://python-broker:8095
+      TIERX_PYTHON_BROKER_TOKEN: ${TIERX_PYTHON_BROKER_TOKEN:?Generate a private broker token}
+    depends_on:
+      python-broker: {condition: service_healthy}
+  pipeline:
+    networks: [private, outbound, python-runner]
+    environment:
+      TIERX_PYTHON_BROKER_URL: http://python-broker:8095
+      TIERX_PYTHON_BROKER_TOKEN: ${TIERX_PYTHON_BROKER_TOKEN:?Generate a private broker token}
+    depends_on:
+      python-broker: {condition: service_healthy}
+networks:
+  python-runner:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${TIERX_PYTHON_NETWORK_SUBNET:?Choose an unused broker transport subnet}
