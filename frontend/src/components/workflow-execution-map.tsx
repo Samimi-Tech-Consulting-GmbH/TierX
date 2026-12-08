@@ -208,6 +208,20 @@ function Inspector({
                   </p>
                 )}
                 <section className="space-y-2">
+                  <h3 className="font-semibold">Run context</h3>
+                  <p className="text-xs text-muted-foreground">Trigger fields, values visible at this step, and any writes made here.</p>
+                  <Json value={{
+                    trigger: data.run.run_context?.trigger ?? {},
+                    ...(data.job?.run_context ? { step: data.job.run_context } : { variables: {} }),
+                  }} />
+                </section>
+                {data.job?.node_type === "jira_add_comment" && (
+                  <section className="space-y-2">
+                    <h3 className="font-semibold">Direct Jira delivery</h3>
+                    <Json value={data.run.jira_comment_deliveries?.find((row) => row.job_id === data.job?.job_id)} />
+                  </section>
+                )}
+                <section className="space-y-2">
                   <h3 className="font-semibold">Safe input snapshot</h3>
                   <Json value={data.job?.input_snapshot} />
                 </section>

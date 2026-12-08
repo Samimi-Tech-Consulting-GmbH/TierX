@@ -31,6 +31,7 @@ import {
   NodeGallery,
   NodeFields,
   type AvailableConnector,
+  type JiraDirectConnection,
 } from "@/components/workflow-node-kit";
 import {
   Workflow,
@@ -545,6 +546,25 @@ const libraryCopy = {
   },
 };
 type StudioTab = "editor" | "settings" | "entry" | "history" | "versions";
+
+function upstreamFieldPaths(graph: FlowGraph, nodeId: string): string[] {
+  const upstream = new Set<string>();
+  const pending = [nodeId];
+  while (pending.length) {
+    const target = pending.pop();
+    for (const edge of graph.edges) {
+      if (edge.target !== target || edge.sourceHandle === "tool" ||
+          edge.source === nodeId || upstream.has(edge.source)) continue;
+      upstream.add(edge.source);
+      pending.push(edge.source);
+    }
+  }
+  return graph.nodes.filter((step) => upstream.has(step.id)).flatMap((step) => [
+    `nodes.${step.id}.output`, `nodes.${step.id}.output.result`,
+    ...Object.keys((step.config.assignments ?? {}) as object).map((name) => `vars.${name}`),
+    ...Object.keys((step.config.field_mapping ?? {}) as object).map((name) => `alert.normalized_payload.${name}`),
+  ]);
+}
 type RunRow = {
   run_id: string;
   alert_id: string;
@@ -579,6 +599,7 @@ export function WorkflowStudio({
   const [pythonTools, setPythonTools] = useState<
     { code: string; name: string }[]
   >([]);
+  const [jiraDirect, setJiraDirect] = useState<JiraDirectConnection[]>([]);
   const [versions, setVersions] = useState<Definition[]>([]),
     [readOnly, setReadOnly] = useState(false),
     [breadcrumbs, setBreadcrumbs] = useState<Definition[]>([]);
@@ -629,6 +650,9 @@ export function WorkflowStudio({
   useEffect(() => {
     if (user?.role !== UserRole.PLATFORM_ADMIN) return;
     let active = true;
+    workflowRequest<{ items: JiraDirectConnection[] }>("/admin/jira-direct-connections")
+      .then(({ items }) => { if (active) setJiraDirect(items); })
+      .catch(() => { if (active) setJiraDirect([]); });
     Promise.all([
       workflowRequest<{ items: typeof profiles }>("/admin/llm-profiles"),
       workflowRequest<{ items: AvailableConnector[] }>("/admin/connectors"),
@@ -1228,7 +1252,7 @@ export function WorkflowStudio({
                 aria-label="Add steps"
               >
                 <NodeGallery
-                  catalog={catalog}
+                  catalog={catalog.filter((type) => type !== "jira_add_comment" || draft.kind === "workflow")}
                   hasEntry={graph.nodes.some((n) => n.type === "entry")}
                   onAdd={(type) => {
                     const id = type + "-" + crypto.randomUUID().slice(0, 8);
@@ -1314,6 +1338,8 @@ export function WorkflowStudio({
                     tenantIds={draft.tenant_ids}
                     connectors={connectors}
                     pythonTools={pythonTools}
+                    jiraDirect={jiraDirect}
+                    fieldPaths={upstreamFieldPaths(graph, node.id)}
                     definitions={items}
                     onChange={(config) => {
                       setGraph({

@@ -1,0 +1,25 @@
+{
+  "kind": "workflow",
+  "code": "jira-direct-comment-demo",
+  "name": "Jira · Direct comment demo",
+  "description": "Synthetic Jira alert; TierX posts one report directly to the triggering issue.",
+  "configuration": {
+    "format_version": "2.0",
+    "input_capabilities": ["raw"],
+    "nodes": [
+      {"id": "entry", "type": "entry", "config": {"trigger": "jira", "input_mode": "raw", "source_system": "SPLUNK", "alert_type": "synthetic.endpoint", "timestamp_path": "result._time"}},
+      {"id": "variables", "type": "set_variables", "config": {"assignments": {"jira_issue_id": {"path": "trigger.jira.issue_id"}}}},
+      {"id": "normalize", "type": "normalization", "config": {"field_mapping": {"host.name": "result.host"}}},
+      {"id": "report", "type": "llm_analysis", "config": {"profile_code": "approved-analysis", "prompt": "Describe this synthetic alert in a short plain-text Jira comment. Distinguish observed facts from unknowns. Do not claim any action was taken.", "output_schema": {"type": "object", "properties": {"comment": {"type": "string"}}, "required": ["comment"], "additionalProperties": false}}},
+      {"id": "comment", "type": "jira_add_comment", "config": {"connection_code": "jira-synthetic", "issue_path": "vars.jira_issue_id", "comment_path": "nodes.report.output.result.comment"}},
+      {"id": "done", "type": "complete", "config": {"output_path": "nodes.comment.output"}}
+    ],
+    "edges": [
+      {"id": "e1", "source": "entry", "target": "variables"},
+      {"id": "e2", "source": "variables", "target": "normalize"},
+      {"id": "e3", "source": "normalize", "target": "report"},
+      {"id": "e4", "source": "report", "target": "comment"},
+      {"id": "e5", "source": "comment", "target": "done"}
+    ]
+  }
+}
