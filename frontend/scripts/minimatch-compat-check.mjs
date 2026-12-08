@@ -19,5 +19,5 @@ test("compatibility patch is idempotent and preserves legacy/named/ESM APIs", as
   const esm = await import("minimatch");
   assert.equal(esm.default("a.ts", "*.ts"), true);
   assert.equal(esm.minimatch("a.ts", "*.ts"), true);
-  assert.equal(load("minimatch/package.json").version, "11.0.4");
+  assert.equal(load("minimatch/package.json").version, "11.0.11");
 });
