@@ -125,12 +125,14 @@ library can contain hundreds of playbooks; each routing model call is bounded to
 candidates. Existing unavailable selections remain visible and removable.
 
 The candidate multi-select configures the **pool**, not a list of subflows to
-execute. Each router invocation selects and invokes exactly **one** playbook (or
-the required fallback). To invoke multiple playbooks, use explicit playbook-call
-nodes/branches and paired fork/join nodes when parallel execution is desired.
-Dynamic one-or-more/multi-playbook model selection is not implemented.
+execute. The default **Maximum selected playbooks** (`max_selected`) is one.
+For model selection, increase it to allow multiple distinct playbooks in one
+invocation. Multi-selection uses evidence-only playbooks and waits for their
+results before the parent continues. A static match or fallback still invokes
+one playbook. For an explicit parallel layout, use playbook-call nodes on paired
+fork/join branches. See the [Jira multi-playbook example](../examples/jira-workflow/README.md).
 
-Code validates the model's candidate code and confidence against the configured
+TierX validates the model's candidate codes and confidence against the configured
 threshold (default 0.70). Low-confidence, failed or invalid model selection invokes
 the required fallback **playbook**, not the outer workflow. This is selection
 fallback, not recovery from errors inside a selected playbook. Inactive mappings,
