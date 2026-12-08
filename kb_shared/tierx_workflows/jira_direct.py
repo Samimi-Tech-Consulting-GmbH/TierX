@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 PROJECT = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 ISSUE = re.compile(r"(?:[0-9]{1,32}|[A-Z][A-Z0-9_]{0,63}-[0-9]{1,32})")
+ISSUE_ID = re.compile(r"[0-9]{1,32}")
 CLOUD = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
@@ -49,7 +50,10 @@ def comment_request(pinned, current, origin, tenant, issue, text):
         project not in pinned["project_keys"] or project not in current["project_keys"]
     ):
         raise ValueError("JIRA_DIRECT_ORIGIN_NOT_ALLOWED")
-    if not isinstance(issue, str) or not ISSUE.fullmatch(issue) or issue not in (origin.get("issue_id"), origin.get("issue_key")):
+    issue_id = origin.get("issue_id")
+    if not isinstance(issue_id, str) or not ISSUE_ID.fullmatch(issue_id) or not isinstance(issue, str) or (
+        not ISSUE.fullmatch(issue) or issue not in (issue_id, origin.get("issue_key"))
+    ):
         raise ValueError("JIRA_DIRECT_ISSUE_MISMATCH")
     if not isinstance(text, str) or not text.strip() or len(text.encode()) > 8192:
         raise ValueError("JIRA_DIRECT_INVALID_COMMENT")
@@ -57,4 +61,6 @@ def comment_request(pinned, current, origin, tenant, issue, text):
         {"type": "paragraph", "content": [{"type": "text", "text": line}] if line else []}
         for line in text.split("\n")
     ]}
-    return f"{gateway(pinned['cloud_id'])}/issue/{quote(issue, safe='')}/comment", {"body": body}
+    # A configured key is only a way to verify the binding; dispatch always
+    # uses the immutable ID so a renamed or historical key is not the target.
+    return f"{gateway(pinned['cloud_id'])}/issue/{quote(issue_id, safe='')}/comment", {"body": body}

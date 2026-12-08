@@ -82,6 +82,38 @@ def test_published_trigger_rejects_wrong_transport_before_accepting_input(setup,
     assert mongo.tierx_platform.workflow_jira_submissions.count_documents({}) == int(trigger == "jira")
 
 
+def test_direct_jira_submission_pins_policy_and_keeps_workflow_identity(setup, monkeypatch):
+    client, mongo, _ = prepare(setup, monkeypatch, "jira")
+    connection = {"_id": "comment-connection", "enabled": True, "cloud_id": "cloud-one",
+                  "project_keys": ["TEST", "REMOVED"], "tenant_ids": ["one"], "revision": 1}
+    mongo.tierx_platform.workflow_jira_direct_connections.insert_one(connection)
+    graph = mongo.tenant_one.v2_revisions.find_one({"flow_id": "workflow:raw"})["graph"]
+    graph["nodes"].insert(1, {"id": "post", "type": "jira_add_comment", "config": {
+        "connection_code": "comment-connection", "issue_path": "trigger.jira.issue_id", "comment": "Synthetic fixture",
+    }})
+    graph["edges"][0]["target"] = "post"
+    graph["edges"].append({"id": "after-post", "source": "post", "target": "done"})
+    definition_path = "/api/v2/admin/workflow-definitions/workflow/direct-demo"
+    assert client.put(definition_path, json={"name": "Direct fixture", "tenant_ids": ["one"],
+                                          "configuration": graph}).status_code == 200
+    assert client.post(definition_path + "/publish").status_code == 200
+    assert client.post(definition_path + "/entry-credentials",
+                       json={"tenant_id": "one", "jira_connection_ids": ["jira-one"]}).status_code == 200
+    mongo.tierx_platform.workflow_jira_direct_connections.update_one(
+        {"_id": "comment-connection"}, {"$set": {"project_keys": ["TEST", "ADDED"]}})
+    body = {"jira_cloud_id": "cloud-one", "jira_site_url": "https://example.atlassian.net", "project_key": "TEST",
+        "issue_id": "1", "issue_key": "TEST-1", "issue_created_at": "2026-01-01T00:00:00Z",
+        "issue_updated_at": "2026-01-01T00:00:00Z", "submitted_by": {"account_id": "synthetic"},
+        "raw_alert": {"result": {"_time": "2026-01-01T00:00:00Z", "host": "synthetic"}},
+        "raw_alert_source": {"kind": "DESCRIPTION", "sha256": "a" * 64}}
+    response = client.post("/api/v2/workflows/direct-demo/tenants/one/jira/submissions", json=body)
+    assert response.status_code == 202, response.text
+    run = mongo.tenant_one.v2_runs.find_one({"run_id": response.json()["run_id"]})
+    assert run["definition_code"] == "direct-demo"
+    assert run["definition_ref"] == "workflow:direct-demo@1"
+    assert run["resources"]["jira_direct"]["comment-connection"]["project_keys"] == ["TEST"]
+
+
 def test_jira_workflow_identity_idempotency_and_explicit_delivery(setup, monkeypatch):
     client, mongo, _ = prepare(setup, monkeypatch)
     path = "/api/v2/workflows/raw/tenants/one/jira"

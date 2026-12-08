@@ -8,7 +8,7 @@ import httpx
 import pytest
 from tierx_workflows.definitions import compile_bundle, validate_definition
 from tierx_workflows.graph import GraphError
-from tierx_workflows.jira_direct import encrypt
+from tierx_workflows.jira_direct import comment_request, encrypt
 from tierx_workflows.run_context import ContextError, assign, merge, trigger_context
 
 from app.workflows import jira_direct, runtime
@@ -21,6 +21,14 @@ from test_workflow_runtime import drive, environment, linear, node, run
 CLOUD = "00000000-0000-0000-0000-000000000001"
 ORIGIN = {"type": "JIRA", "cloud_id": CLOUD, "project_key": "LAB", "issue_id": "51",
           "issue_key": "LAB-1", "submission_id": "synthetic"}
+
+
+def test_direct_comment_uses_verified_immutable_id_even_for_key_input():
+    policy = {"cloud_id": CLOUD, "project_keys": ["LAB"], "enabled": True, "tenant_ids": ["one"]}
+    url, _ = comment_request(policy, policy, ORIGIN, "one", "LAB-1", "Fixture")
+    assert url.endswith("/issue/51/comment")
+    with pytest.raises(ValueError, match="ISSUE_MISMATCH"):
+        comment_request(policy, policy, {**ORIGIN, "issue_id": "invalid"}, "one", "LAB-1", "Fixture")
 
 
 def test_missing_null_limits_and_no_partial_assignment():

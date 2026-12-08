@@ -585,21 +585,23 @@ def run_detail(
             "created_at", 1
         )
     )
-    observed = {job["node_id"] for job in run["nodes"]}
-    for node in run["graph"]["nodes"]:
-        for job in run["nodes"]:
-            before = job.pop("run_variables", {})
-            writes = job.pop("variable_writes", {})
-            if job["state"] not in {"NOT_REACHED", "CAPABILITY_ONLY"}:
-                def named(records):
-                    return [{"name": name, **record} for name, record in sorted(records.items())]
+    def named(records):
+        return [{"name": name, **record} for name, record in sorted(records.items())]
 
-                job["run_context"] = debug_snapshot({
-                    "variables": named(before),
-                    **({"writes": named(writes)} if writes else {}),
-                }, maximum=96 * 1024)
-            if job["node_id"] == node["id"]:
-                job["node_type"], job["label"] = node["type"], node.get("label", node["id"])
+    nodes_by_id = {node["id"]: node for node in run["graph"]["nodes"]}
+    observed = set()
+    for job in run["nodes"]:
+        before = job.pop("run_variables", {})
+        writes = job.pop("variable_writes", {})
+        job["run_context"] = debug_snapshot({
+            "variables": named(before),
+            **({"writes": named(writes)} if writes else {}),
+        }, maximum=96 * 1024)
+        node_id = job["node_id"]
+        observed.add(node_id)
+        if node := nodes_by_id.get(node_id):
+            job["node_type"], job["label"] = node["type"], node.get("label", node_id)
+    for node in nodes_by_id.values():
         if node["id"] not in observed:
             capability = any(edge["source"] == node["id"] and edge.get("sourceHandle") == "tool" for edge in run["graph"]["edges"])
             run["nodes"].append({"job_id": "not-executed:" + node["id"], "node_id": node["id"], "node_type": node["type"],

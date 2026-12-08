@@ -73,12 +73,18 @@ def test_debug_context_shows_provenance_without_internal_fields(setup):
     db.v2_runs.insert_one({
         "run_id": "r", "alert_id": "a", "resources": {}, "inherited_variables": {"never_return_directly": True},
         "source_reference": {"type": "JIRA", "issue_id": "8", "issue_key": "LAB-8", "project_key": "LAB"},
-        "graph": {"format_version": "2.0", "nodes": [{"id": "set", "type": "set_variables",
-            "config": {"assignments": {"literal": {"value": "graph-literal-not-in-debug"}}}}]},
+        "graph": {"format_version": "2.0", "nodes": [
+            {"id": "set", "type": "set_variables",
+             "config": {"assignments": {"literal": {"value": "graph-literal-not-in-debug"}}}},
+            {"id": "comment", "type": "jira_add_comment", "config": {}},
+        ]},
     })
     db.v2_jobs.insert_one({"job_id": "job", "run_id": "r", "node_id": "set", "state": "SUCCEEDED",
         "run_variables": {"issue": {"value": "8", "node_id": "entry"}},
         "variable_writes": {"result": {"value": {"api_key": "hidden", "code": "sample"}, "node_id": "set"}}})
+    db.v2_jobs.insert_one({"job_id": "feedback", "run_id": "r", "node_id": "comment", "state": "SUCCEEDED",
+        "run_variables": {"issue": {"value": "8", "node_id": "entry"},
+                          "result": {"value": {"code": "sample"}, "node_id": "set"}}})
     db.v2_jira_comment_deliveries.insert_one({"run_id": "r", "job_id": "comment",
         "issue": "8", "state": "DELIVERED", "comment_id": "12", "duration_ms": 38})
     response = client.get("/api/v2/tenants/one/runs/r")
@@ -88,6 +94,10 @@ def test_debug_context_shows_provenance_without_internal_fields(setup):
     snapshot = run["nodes"][0]["run_context"]["value"]
     assert snapshot["variables"] == [{"name": "issue", "value": "8", "node_id": "entry"}]
     assert snapshot["writes"][0]["value"] == {"api_key": "[REDACTED]", "code": "sample"}
+    receiver = next(job for job in run["nodes"] if job["node_id"] == "comment")
+    assert receiver["run_context"]["value"]["variables"][1] == {
+        "name": "result", "value": {"code": "sample"}, "node_id": "set",
+    }
     for private in ("inherited_variables", "variable_writes", "graph-literal-not-in-debug", "hidden"):
         assert private not in response.text
     assert run["jira_comment_deliveries"][0]["comment_id"] == "12"
