@@ -141,6 +141,13 @@ def resources(db, graph, tenant_id):
     platform = DatabaseManager.get_tenant_database("tierx_platform")
     for node in graph["nodes"]:
         cfg, kind = node.get("config", {}), node["type"]
+        if kind == "jira_add_comment":
+            code = cfg["connection_code"]
+            row = found(platform.workflow_jira_direct_connections,
+                        {"_id": code, "enabled": True, "tenant_ids": tenant_id})
+            result.setdefault("jira_direct", {})[code] = {
+                key: row[key] for key in ("cloud_id", "project_keys", "revision")
+            }
         python_codes = [cfg["python_tool_code"]] if kind == "python_tool" else []
         python_codes += [tool[7:] for tool in cfg.get("tools", []) if tool.startswith("python:")]
         for code in python_codes:
@@ -562,6 +569,10 @@ def run_detail(
 ):
     db = db_for(tenant_id)
     run = found(db.v2_runs, {"run_id": run_id})
+    from tierx_workflows.run_context import trigger_context
+
+    run["run_context"] = {"trigger": trigger_context(run)}
+    run.pop("inherited_variables", None)
     root = db.v2_runs.find_one({"run_id": run.get("root_run_id", run_id)}) or run
     root_definition = (root.get("bundle") or {}).get("definitions", {}).get(root.get("definition_ref"), {})
     run["workflow_version"] = {"code": root.get("definition_code"), "revision": root.get("revision"),
@@ -577,6 +588,16 @@ def run_detail(
     observed = {job["node_id"] for job in run["nodes"]}
     for node in run["graph"]["nodes"]:
         for job in run["nodes"]:
+            before = job.pop("run_variables", {})
+            writes = job.pop("variable_writes", {})
+            if job["state"] not in {"NOT_REACHED", "CAPABILITY_ONLY"}:
+                def named(records):
+                    return [{"name": name, **record} for name, record in sorted(records.items())]
+
+                job["run_context"] = debug_snapshot({
+                    "variables": named(before),
+                    **({"writes": named(writes)} if writes else {}),
+                }, maximum=96 * 1024)
             if job["node_id"] == node["id"]:
                 job["node_type"], job["label"] = node["type"], node.get("label", node["id"])
         if node["id"] not in observed:
@@ -596,10 +617,16 @@ def run_detail(
             job["output_snapshot"] = job.get("output_snapshot") or debug_snapshot(output)
         run["alert"] = db.alerts.find_one({"alert_id": run["alert_id"]}, {"_id": 0, "raw_payload": 0, "playbook_snapshot": 0})
         run["children"] = list(db.v2_runs.find({"parent_run_id": run_id},
-            {"_id": 0, "input": 0, "resources": 0, "bundle": 0, "graph": 0, "output": 0}).sort("created_at", 1))
+            {"_id": 0, "input": 0, "resources": 0, "bundle": 0, "graph": 0, "output": 0, "inherited_variables": 0}).sort("created_at", 1))
         run["graph"] = __import__("copy").deepcopy(run["graph"])
         for node in run["graph"]["nodes"]:
             node.get("config", {}).pop("prompt", None)
+            if node["type"] in {"set_variables", "jira_add_comment"}:
+                node["config"] = {}
+        run["jira_comment_deliveries"] = list(db.v2_jira_comment_deliveries.find(
+            {"run_id": run_id}, {"_id": 0, "job_id": 1, "state": 1, "issue": 1,
+                "connection_code": 1, "connection_revision": 1, "comment_id": 1,
+                "duration_ms": 1, "error": 1, "started_at": 1, "completed_at": 1}).limit(100))
     run.pop("bundle", None)
     run["tool_calls"] = list(db.v2_tool_calls.find({"run_id": run_id}, {"output": 0}).sort("started_at", 1))
     for call in run["tool_calls"]:

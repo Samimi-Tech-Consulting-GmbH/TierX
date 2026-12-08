@@ -10,7 +10,8 @@ from uuid import NAMESPACE_URL, uuid5
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
-from tierx_workflows.graph import canonical, checksum, value_at
+from tierx_workflows.graph import canonical, checksum, decide, value_at
+from tierx_workflows.run_context import ContextError, MISSING, assign, lookup, trigger_context, values
 from tierx_workflows.definitions import is_evidence_node
 from tierx_workflows.llm import (EMULATION_ENVELOPE, EMULATION_INSTRUCTION, OFFICIAL_ENDPOINTS,
                                 ModelError, decode_emulation, infer, require_approval, validate_output)
@@ -68,6 +69,7 @@ async def invoke(db, run, job, reference, slot, *, evidence_only=False):
             "definition_code": definition["code"], "revision": definition["revision"],
             "graph": definition["graph"], "resources": resources, "state": "PENDING",
             "created_at": now(), "depth": run.get("depth", 0) + 1}
+        child["inherited_variables"] = deepcopy(job.get("run_variables", {}))
         if evidence_only:
             child["evidence_only"] = True
         await db.v2_runs.update_one({"run_id": identity}, {"$setOnInsert": child}, upsert=True)
@@ -168,7 +170,8 @@ class WorkflowTools(Tools):
         nodes = await self.materialize(db, job.get("ancestors", {}))
         return {"alert": {key: value for key, value in sanitize(alert).items()
                           if key not in {"_id", "raw_payload", "playbook_snapshot", "source_reference"}},
-                "nodes": nodes}
+                "nodes": nodes, "trigger": trigger_context(run),
+                "vars": values(job.get("run_variables", {}))}
 
     async def connector(self, db, run, job, code, tool_name, arguments, identity):
         pinned = run["resources"].get("connectors", {}).get(code)
@@ -230,6 +233,15 @@ class WorkflowTools(Tools):
         current = await get_database().workflow_definitions.find_one({"kind": definition["kind"], "code": definition["code"], "enabled": True, "deleted_at": None})
         if not current or run["tenant_id"] not in current["tenant_ids"]:
             raise NodeFailure("DEFINITION_REVOKED")
+        if kind == "set_variables":
+            try:
+                writes = assign(context, job.get("run_variables", {}), cfg["assignments"], node["id"], job["job_id"])
+            except ContextError as exc:
+                raise NodeFailure(str(exc)) from exc
+            return {"variable_writes": writes}, "success"
+        if kind == "decision" and cfg["path"].split(".")[0] in {"vars", "trigger"}:
+            matched = decide(context, cfg)
+            return {"matched": matched, "path": cfg["path"]}, "true" if matched else "false"
         if kind in {"agent", "playbook_call"}:
             return await invoke(db, run, job, definition["references"][node["id"]], node["id"]), "success"
         if kind == "python_tool":
@@ -238,8 +250,13 @@ class WorkflowTools(Tools):
             return await self.select(db, run, node, job, alert, definition), "success"
         if kind in {"tool_call", "webhook"}:
             if kind == "webhook":
+                data = value_at(context, cfg.get("input_path", "alert.alert_analysis"))
+                if "data_paths" in cfg:
+                    data = {name: lookup(context, path) for name, path in cfg["data_paths"].items()}
+                    if any(value is MISSING for value in data.values()):
+                        raise NodeFailure("WEBHOOK_SOURCE_MISSING")
                 arguments = {"alert_id": alert["alert_id"], "tenant_id": run["tenant_id"],
-                             "data": value_at(context, cfg.get("input_path", "alert.alert_analysis"))}
+                             "data": data}
             else:
                 arguments = {**cfg.get("arguments", {}), **{
                     key: value_at(context, path) for key, path in cfg.get("argument_paths", {}).items()}}
@@ -308,6 +325,13 @@ class WorkflowTools(Tools):
                 "submission_id": origin["submission_id"], "tenant_id": run["tenant_id"], "integration_id": origin["integration_id"],
                 "state": "PENDING", "analysis": sanitize(value), "created_at": now(), "job_id": job["job_id"]}}, upsert=True)
             return {"state": "QUEUED", "issue_key": origin["issue_key"]}, "success"
+        if kind == "jira_add_comment":
+            from app.workflows.jira_direct import deliver
+
+            await reserve(db, run, checksum([job["job_id"], "jira-direct"]))
+            issue = value_at(context, cfg["issue_path"])
+            text = value_at(context, cfg["comment_path"]) if "comment_path" in cfg else cfg["comment"]
+            return await deliver(db, get_database(), run, job, cfg["connection_code"], issue, text), "success"
         if kind == "complete":
             output = value_at(context, cfg["output_path"]) if cfg.get("output_path") else {
                 "alert_id": alert["alert_id"], "analysis_id": (alert.get("alert_analysis") or {}).get("analysis_id")}

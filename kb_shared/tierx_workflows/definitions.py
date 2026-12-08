@@ -12,7 +12,7 @@ KINDS = {"workflow", "playbook", "agent"}
 def is_evidence_node(node):
     return node["type"] in {
         "entry", "llm_analysis", "llm_tools", "agent", "playbook_call",
-        "playbook_selector", "decision", "fork", "join", "catch", "complete"
+        "playbook_selector", "decision", "fork", "join", "catch", "complete", "set_variables"
     } and all(
         isinstance(tool, str) and (
             tool in {"alert_evidence", "cluster_evidence", "knowledge_base"}
@@ -36,6 +36,12 @@ def validate_definition(kind, configuration):
         if kind == "playbook" and any(node["type"] == "entry" and "trigger" in node.get("config", {})
                                       for node in graph["nodes"]):
             raise GraphError("Only a top-level workflow can configure an entry trigger")
+        if kind == "playbook" and any(node["type"] == "jira_add_comment" for node in graph["nodes"]):
+            raise GraphError("Direct Jira comments require a top-level workflow")
+        if kind == "workflow" and any(node["type"] == "jira_add_comment" for node in graph["nodes"]):
+            entry = next(node for node in graph["nodes"] if node["type"] == "entry")
+            if entry["config"].get("trigger") != "jira":
+                raise GraphError("Direct Jira comments require a Jira entry trigger")
         return graph
     allowed = {"profile_code", "prompt", "output_schema", "tools", "max_rounds", "max_calls", "input_scope"}
     if set(configuration) - allowed or not str(configuration.get("prompt", "")).strip():

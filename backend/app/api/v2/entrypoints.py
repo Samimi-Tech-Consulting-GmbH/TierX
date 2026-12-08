@@ -88,6 +88,10 @@ def enqueue(code, tenant_id, body, *, identity, idempotency_key=None, source_ref
     identity_key = hashlib.sha256(canonical([code, tenant_id, identity, idempotency_key])).hexdigest() if idempotency_key else str(uuid4())
     run_id, alert_id = str(uuid5(NAMESPACE_URL, "tierx:run:" + identity_key)), str(uuid5(NAMESPACE_URL, "tierx:alert:" + identity_key))
     snapshots = deepcopy(revision["resources"])
+    for code, policy in snapshots.get("jira_direct", {}).items():
+        current = platform().workflow_jira_direct_connections.find_one(
+            {"_id": code, "enabled": True, "tenant_ids": tenant_id, "cloud_id": policy["cloud_id"]})
+        policy["project_keys"] = sorted(set(policy["project_keys"]) & set((current or {}).get("project_keys", [])))
     snapshots["active_schema"] = db.alert_type_schemas.find_one(
         {"alert_type": payload["alert_type"], "is_active": True, "deleted_at": None}, {"_id": 0}, sort=[("version", -1)])
     snapshots["tenant_settings"] = dict(getattr(tenant, "settings", {}) or {})

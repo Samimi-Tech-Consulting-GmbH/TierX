@@ -25,8 +25,9 @@ NODE_TYPES = {
     "dead_letter",
     "playbook_call", "playbook_selector", "agent", "tool_call",
     "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool",
+    "set_variables", "jira_add_comment",
 }
-MODERN_NODE_TYPES = {"playbook_call", "playbook_selector", "agent", "tool_call", "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool"}
+MODERN_NODE_TYPES = {"playbook_call", "playbook_selector", "agent", "tool_call", "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool", "set_variables", "jira_add_comment"}
 MUTATIONS = {
     "kb_deterministic", "kb_semantic", "persist_analysis",
     "normalization",
@@ -88,7 +89,9 @@ CONFIG = {
     "kb_semantic": {"top_k"},
     "persist_analysis": {"input_path"},
     "notify_jira": {"input_path", "missing_origin"},
-    "webhook": {"connector_code", "tool_name", "input_path"},
+    "webhook": {"connector_code", "tool_name", "input_path", "data_paths"},
+    "set_variables": {"assignments"},
+    "jira_add_comment": {"connection_code", "issue_path", "comment", "comment_path"},
 }
 
 
@@ -281,6 +284,24 @@ def validate_graph(graph):
                 raise GraphError("Registered connector and tool required")
             if not isinstance(cfg.get("arguments", {}), dict) or not isinstance(cfg.get("argument_paths", {}), dict):
                 raise GraphError("Invalid tool arguments")
+        if kind in {"set_variables", "jira_add_comment", "webhook"}:
+            from tierx_workflows.run_context import ContextError, valid_path, validate_assignments
+            if kind == "set_variables":
+                try:
+                    validate_assignments(cfg.get("assignments"))
+                except ContextError as exc:
+                    raise GraphError(str(exc)) from exc
+            if kind == "jira_add_comment":
+                if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", str(cfg.get("connection_code", ""))) or not valid_path(cfg.get("issue_path")):
+                    raise GraphError("Jira connection and issue field path required")
+                if ("comment" in cfg) == ("comment_path" in cfg) or (
+                    "comment" in cfg and (not isinstance(cfg["comment"], str) or not cfg["comment"].strip() or len(cfg["comment"].encode()) > 8192)
+                ) or ("comment_path" in cfg and not valid_path(cfg["comment_path"])):
+                    raise GraphError("Use one nonempty Jira comment literal or field path")
+            if kind == "webhook" and "data_paths" in cfg:
+                paths = cfg["data_paths"]
+                if "input_path" in cfg or not isinstance(paths, dict) or not 1 <= len(paths) <= 64 or not all(valid_path(path) for path in paths.values()):
+                    raise GraphError("Use webhook data mappings or a single input path")
         if kind == "playbook_selector":
             mode = cfg.get("mode", "static")
             # Hidden settings are inactive, not publication dependencies.

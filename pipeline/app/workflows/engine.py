@@ -31,7 +31,8 @@ class Engine:
         self.tools = WorkflowTools()
         self.tenant_cursor = 0
 
-    async def enqueue(self, db, run, node_id, path=(), ancestors=None, error=None):
+    async def enqueue(self, db, run, node_id, path=(), ancestors=None, error=None,
+                      variables=None, variable_error=None):
         job_id = checksum([run["run_id"], node_id, list(path)])
         row = {
             "job_id": job_id,
@@ -44,6 +45,10 @@ class Engine:
             "created_at": now(),
             "routed": False,
         }
+        if variables:
+            row["run_variables"] = variables
+        if variable_error:
+            row["variable_error"] = variable_error
         await db.v2_jobs.update_one(
             {"job_id": job_id}, {"$setOnInsert": row}, upsert=True
         )
@@ -68,7 +73,7 @@ class Engine:
             },
             upsert=True,
         )
-        await self.enqueue(db, run, entry["id"])
+        await self.enqueue(db, run, entry["id"], variables=run.get("inherited_variables"))
         await db.v2_runs.update_one(
             {"run_id": run["run_id"], "state": "PENDING"},
             {"$set": {"state": "RUNNING", "started_at": now()}},
@@ -117,12 +122,18 @@ class Engine:
             await db.v2_jobs.update_one({"job_id": job["job_id"], "lease_owner": self.owner}, {"$set": {
                 "input_snapshot": debug_snapshot(input_data), "definition_ref": run.get("definition_ref"),
                 "first_started_at": first_started, "release_version": run.get("release_version"), "release_sha": run.get("release_sha")}, "$inc": {"attempt_count": 1}})
+            if job.get("variable_error"):
+                raise NodeFailure(job["variable_error"])
             output, port = await self.tools.execute(for_run(db, run), run, node, job)
             import json
 
             if len(json.dumps(output, default=str).encode()) > 256 * 1024:
                 raise NodeFailure("NODE_OUTPUT_TOO_LARGE")
             result = {"state": "SUCCEEDED", "output": output, "port": port}
+            if node["type"] == "set_variables":
+                writes = output.pop("variable_writes")
+                result["variable_writes"] = writes
+                output["assigned"] = list(writes)
         except NodeWaiting as exc:
             await db.v2_jobs.update_one(
                 {"job_id": job["job_id"], "lease_owner": self.owner, "state": "RUNNING"},
@@ -181,6 +192,9 @@ class Engine:
     async def route(self, db, job):
         run = await db.v2_runs.find_one({"run_id": job["run_id"]})
         node = next(n for n in run["graph"]["nodes"] if n["id"] == job["node_id"])
+        variables = job.get("run_variables", {})
+        if node["type"] == "set_variables" and job["state"] == "SUCCEEDED":
+            variables = {**variables, **job.get("variable_writes", {})}
         ancestry = {
             **job.get("ancestors", {}),
             node["id"]: {
@@ -240,6 +254,7 @@ class Engine:
                                 "error", {"type": "UNHANDLED_OUTPUT"}
                             ),
                         },
+                        variables,
                     )
                 else:
                     await db.v2_runs.update_one(
@@ -260,7 +275,7 @@ class Engine:
                     n for n in run["graph"]["nodes"] if n["id"] == edge["target"]
                 )
                 if target["type"] == "join":
-                    await self.arrive(db, run, target["id"], path, ancestry)
+                    await self.arrive(db, run, target["id"], path, ancestry, variables)
                 else:
                     error = (
                         {
@@ -271,7 +286,7 @@ class Engine:
                         if job["port"] == "error"
                         else None
                     )
-                    await self.enqueue(db, run, target["id"], path, ancestry, error)
+                    await self.enqueue(db, run, target["id"], path, ancestry, error, variables)
         await db.v2_jobs.update_one(
             {"job_id": job["job_id"]}, {"$set": {"routed": True}}
         )
@@ -286,7 +301,9 @@ class Engine:
                     await db.alerts.update_one({"alert_id": run["alert_id"], "run_id": run["run_id"], "analysis_status": {"$ne": "SUCCEEDED"}},
                         {"$set": {"analysis_status": "FAILED", "status": "ERROR", "analysis_error": current.get("error", {"type": current["state"]})}})
 
-    async def arrive(self, db, run, target_id, path, ancestry):
+    async def arrive(self, db, run, target_id, path, ancestry, variables=None):
+        from tierx_workflows.run_context import ContextError, merge
+
         target = next(n for n in run["graph"]["nodes"] if n["id"] == target_id)
         if not path or path[-1]["fork_id"] != target["config"]["fork_id"]:
             raise ValueError("Join nesting mismatch")
@@ -295,7 +312,8 @@ class Engine:
         await db.v2_joins.update_one(
             {"join_key": join_key},
             {
-                "$set": {f"branches.{path[-1]['branch']}": ancestry},
+                "$set": {f"branches.{path[-1]['branch']}": ancestry,
+                         f"variable_branches.{path[-1]['branch']}": variables or {}},
                 "$setOnInsert": {"run_id": run["run_id"]},
             },
             upsert=True,
@@ -308,7 +326,16 @@ class Engine:
                 branch: join["branches"][branch]
                 for branch in fork["config"]["branches"]
             }
-            await self.enqueue(db, run, target_id, path[:-1], {"branches": branches})
+            fork_job = await db.v2_jobs.find_one({"job_id": checksum([run["run_id"], fork["id"], path[:-1]])})
+            base = (fork_job or {}).get("run_variables", {})
+            variable_branches = join.get("variable_branches", {})
+            error = None
+            try:
+                merged = merge(base, [variable_branches.get(branch, {}) for branch in branches])
+            except ContextError as exc:
+                merged, error = base, str(exc)
+            await self.enqueue(db, run, target_id, path[:-1], {"branches": branches},
+                               variables=merged, variable_error=error)
 
     async def tick(self):
         tenants = (

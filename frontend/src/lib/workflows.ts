@@ -36,6 +36,7 @@ export interface WorkflowJob {
   input_snapshot?: unknown;
   output_snapshot?: unknown;
   error_input_snapshot?: unknown;
+  run_context?: unknown;
   selection?: unknown;
   decisions?: unknown;
   port?: string;
@@ -63,6 +64,8 @@ export interface WorkflowRun {
   completed_at?: string;
   graph?: FlowGraph;
   nodes?: WorkflowJob[];
+  run_context?: { trigger: Record<string, unknown> };
+  jira_comment_deliveries?: { job_id: string; state: string; issue: string; comment_id?: string; duration_ms?: number; error?: string }[];
   release_version: string;
   release_sha: string;
   alert?: { cluster_id?: string };

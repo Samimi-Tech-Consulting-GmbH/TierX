@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   Webhook,
   ShieldCheck,
@@ -35,6 +35,20 @@ type Definition = {
   color: string;
 };
 export const NODE_DESIGN: Record<string, Definition> = {
+  set_variables: {
+    title: "Set variables",
+    description: "Save literals or values from this execution path",
+    group: "Receive & prepare",
+    icon: Code2,
+    color: "#38bdf8",
+  },
+  jira_add_comment: {
+    title: "Add Jira comment",
+    description: "Post directly to the triggering issue using a Jira direct connection",
+    group: "Finish",
+    icon: Webhook,
+    color: "#38bdf8",
+  },
   python_tool: {
     title: "Python tool",
     description: "Run a published Python function in an isolated container",
@@ -337,6 +351,49 @@ export type AvailableConnector = {
     input_schema: { properties?: Record<string, unknown> };
   }[];
 };
+export type JiraDirectConnection = {
+  code: string;
+  name: string;
+  cloud_id: string;
+  project_keys: string[];
+  tenant_ids: string[];
+  enabled: boolean;
+  revision: number;
+};
+type Assignment = { path: string } | { value: unknown } | { invalid_json: string };
+
+function PathInput({ label, value, paths, onChange }: {
+  label: string; value: string; paths: string[]; onChange: (path: string) => void;
+}) {
+  const id = useId();
+  return <label className="block space-y-1.5 text-xs text-muted-foreground">
+    {label}
+    <input className={inputClass} list={id} value={value}
+      placeholder="Choose a field or enter a path" onChange={(e) => onChange(e.target.value)} />
+    <datalist id={id}>{paths.map((path) => <option key={path} value={path} />)}</datalist>
+  </label>;
+}
+
+function LiteralInput({ assignment, onChange }: {
+  assignment: { value: unknown } | { invalid_json: string }; onChange: (assignment: Assignment) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const invalid = "invalid_json" in assignment;
+  return <label className="block space-y-1.5 text-xs text-muted-foreground">
+    JSON literal
+    <textarea className={inputClass} aria-invalid={invalid} value={draft ??
+      (invalid ? assignment.invalid_json : JSON.stringify(assignment.value))}
+      onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        try { onChange({ value: JSON.parse(raw) }); }
+        catch { onChange({ invalid_json: raw }); }
+      }} />
+    {invalid && <span role="alert">Enter valid JSON; use quotes for text.</span>}
+  </label>;
+}
+
 export function NodeFields({
   node,
   value,
@@ -347,6 +404,8 @@ export function NodeFields({
   definitions = [],
   workflowEntry = false,
   tenantIds = [],
+  jiraDirect = [],
+  fieldPaths = [],
 }: {
   node: FlowNode;
   value: Record<string, unknown>;
@@ -356,6 +415,8 @@ export function NodeFields({
   workflowEntry?: boolean;
   connectors?: AvailableConnector[];
   pythonTools?: { code: string; name: string }[];
+  jiraDirect?: JiraDirectConnection[];
+  fieldPaths?: string[];
   definitions?: {
     kind: string;
     code: string;
@@ -366,6 +427,13 @@ export function NodeFields({
 }) {
   const set = (key: string, item: unknown) =>
     onChange({ ...value, [key]: item });
+  const paths = [...new Set([...fieldPaths, "trigger.jira.issue_id", "trigger.jira.issue_key",
+    "trigger.jira.project_key", "alert.alert_id", "alert.alert_analysis"])];
+  const path = (key: string, label: string) => <PathInput key={key} label={label}
+    paths={paths} value={String(value[key] ?? "")} onChange={(input) => {
+      if (input) set(key, input);
+      else { const next = { ...value }; delete next[key]; onChange(next); }
+    }} />;
   const profileOptions = (needsTools: boolean) => {
     const selected = String(value.profile_code || "");
     return <>
@@ -563,7 +631,78 @@ export function NodeFields({
       {["kb_deterministic", "kb_semantic"].includes(node.type) &&
         number("top_k", "Maximum retrieved chunks", 5, 1, 20)}
       {node.type === "persist_analysis" &&
-        text("input_path", "Analysis result path", "nodes.analysis.output")}
+        path("input_path", "Analysis result path")}
+      {node.type === "set_variables" && (() => {
+        const assignments = Object.entries((value.assignments ?? {}) as Record<string, Assignment>);
+        const save = (items: [string, Assignment][]) => set("assignments", Object.fromEntries(items));
+        return <fieldset className="space-y-3">
+          <legend className="text-xs text-muted-foreground">Variables saved on this path</legend>
+          {assignments.map(([name, raw], index) => {
+            const assignment = raw && typeof raw === "object" ? raw : { value: null };
+            const change = (newName: string, spec: Assignment) => save(assignments.map(
+              (row, i) => i === index ? [newName, spec] : row));
+            const fromPath = "path" in assignment;
+            return <div key={index} className="space-y-2 rounded border p-2">
+              <label className="block text-xs">Variable name
+                <input className={inputClass} value={name} onChange={(e) => {
+                  if (!assignments.some(([key], i) => i !== index && key === e.target.value))
+                    change(e.target.value, assignment);
+                }} />
+              </label>
+              <label className="block text-xs">Source type
+                <select className={inputClass} value={fromPath ? "path" : "literal"}
+                  onChange={(e) => change(name, e.target.value === "path" ? { path: "" } : { value: null })}>
+                  <option value="path">Field path</option><option value="literal">JSON literal</option>
+                </select>
+              </label>
+              {fromPath ? <PathInput label="Source field path" value={assignment.path} paths={paths}
+                onChange={(input) => change(name, { path: input })} /> :
+                <LiteralInput assignment={assignment} onChange={(spec) => change(name, spec)} />}
+              <button type="button" className="text-xs underline"
+                onClick={() => save(assignments.filter((_, i) => i !== index))}>Remove variable</button>
+            </div>;
+          })}
+          <button type="button" className="rounded border px-3 py-2 text-xs" disabled={assignments.length >= 64}
+            onClick={() => {
+              let i = 1;
+              while (assignments.some(([key]) => key === `variable_${i}`)) i += 1;
+              save([...assignments, [`variable_${i}`, { path: "" }]]);
+            }}>Add variable</button>
+        </fieldset>;
+      })()}
+      {node.type === "jira_add_comment" && <>
+        <label className="block space-y-1.5 text-xs">Jira direct connection
+          <select className={inputClass} value={String(value.connection_code ?? "")}
+            onChange={(e) => set("connection_code", e.target.value)}>
+            <option value="">Select a connection</option>
+            {!!value.connection_code && !jiraDirect.some((item) => item.code === value.connection_code) &&
+              <option value={String(value.connection_code)} disabled>{String(value.connection_code)} · Unavailable</option>}
+            {jiraDirect.map((item) => <option key={item.code} value={item.code}
+              disabled={!item.enabled || tenantIds.some((id) => !item.tenant_ids.includes(id))}>{item.name}</option>)}
+          </select>
+        </label>
+        {path("issue_path", "Triggering issue ID or key path")}
+        <label className="block space-y-1.5 text-xs">Comment source
+          <select className={inputClass} value={"comment_path" in value ? "path" : "literal"}
+            onChange={(e) => {
+              const next = { ...value };
+              delete next.comment;
+              delete next.comment_path;
+              next[e.target.value === "path" ? "comment_path" : "comment"] = "";
+              onChange(next);
+            }}>
+            <option value="literal">Plain text</option><option value="path">Field path</option>
+          </select>
+        </label>
+        {"comment_path" in value ?
+          <PathInput label="Comment text path" paths={paths} value={String(value.comment_path)}
+            onChange={(input) => set("comment_path", input)} /> :
+          <label className="block space-y-1.5 text-xs">Comment text
+            <textarea className={inputClass} value={String(value.comment ?? "")}
+              onChange={(e) => set("comment", e.target.value)} />
+          </label>}
+        <p className="text-xs text-muted-foreground">Posts during execution. This does not use or replace Notify Jira.</p>
+      </>}
       {node.type === "notify_jira" &&
         text(
           "input_path",
@@ -574,7 +713,14 @@ export function NodeFields({
         <>
           {text("connector_code", "Approved connector code")}
           {text("tool_name", "Approved tool")}
-          {text("input_path", "Output path", "alert.alert_analysis")}
+          {!value.data_paths && path("input_path", "Output path (optional)")}
+          <MappingFields legend="Or map named fields into webhook data" paths={paths}
+            value={(value.data_paths || {}) as Record<string, string>} onChange={(mapping) => {
+              const next = { ...value };
+              if (Object.keys(mapping).length) { delete next.input_path; next.data_paths = mapping; }
+              else delete next.data_paths;
+              onChange(next);
+            }} />
         </>
       )}
       {node.type === "entry" && (
@@ -756,6 +902,7 @@ export function NodeFields({
           </label>
           <MappingFields
             value={(value.argument_paths || {}) as Record<string, string>}
+            paths={paths}
             onChange={(mapping) => set("argument_paths", mapping)}
           />
           <p className="text-xs text-muted-foreground">
@@ -889,11 +1036,7 @@ export function NodeFields({
       )}
       {node.type === "decision" && (
         <>
-          {text(
-            "path",
-            "Input field path",
-            "alert.normalized_payload.source.ip",
-          )}
+          {path("path", "Input field path")}
           <label className="block space-y-1.5 text-xs text-muted-foreground">
             Comparison
             <select
@@ -940,11 +1083,7 @@ export function NodeFields({
         </p>
       )}
       {node.type === "complete" &&
-        text(
-          "output_path",
-          "Structured result path (optional)",
-          "nodes.agent.output.result",
-        )}
+        path("output_path", "Structured result path (optional)")}
       {node.type === "catch" && (
         <p className="text-xs leading-5 text-muted-foreground">
           Set the replacement and its output schema in advanced configuration.
@@ -1172,17 +1311,21 @@ function MappingFields({
   legend = "Field mapping · target → source path",
   targetLabel = "Target field",
   sourceLabel = "Source path",
+  paths = [],
 }: {
   value: Record<string, string>;
   onChange: (value: Record<string, string>) => void;
   legend?: string;
   targetLabel?: string;
   sourceLabel?: string;
+  paths?: string[];
 }) {
+  const listId = useId();
   const entries = Object.entries(value);
   return (
     <fieldset className="space-y-2">
       <legend className="mb-2 text-xs text-muted-foreground">{legend}</legend>
+      <datalist id={listId}>{paths.map((path) => <option key={path} value={path} />)}</datalist>
       {entries.map(([target, source], i) => (
         <div key={i} className="flex gap-1">
           <input
@@ -1201,6 +1344,7 @@ function MappingFields({
           />
           <input
             aria-label={`${sourceLabel} ${i + 1}`}
+            list={paths.length ? listId : undefined}
             className={`${inputClass} min-w-0`}
             value={source}
             onChange={(e) => onChange({ ...value, [target]: e.target.value })}

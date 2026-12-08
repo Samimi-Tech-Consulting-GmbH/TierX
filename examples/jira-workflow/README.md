@@ -34,3 +34,29 @@ strict Notify Jira node would reject it.
 The runtime regression test compiles and executes this exact graph using a
 local structured model-response fixture; the Forge renderer is tested separately.
 Those tests make no real Jira requests or model inference calls.
+
+## Direct comment example
+
+`direct-comment.json` is a separate, opt-in workflow, not an upgrade to the
+Forge notification example. In **Tools & integrations → Jira direct connections**,
+create a connection for a test Cloud ID and project, grant the disposable tenant,
+and supply a scoped service-account token. The read-only permission check uses
+the first allowed project; Jira still enforces issue visibility on delivery.
+Replace the example's model profile and connection codes, publish it for that
+tenant, and bind a separate synthetic Jira entry. Use a disposable Jira issue
+with a new timestamp and synthetic host, e.g.
+`{"result":{"_time":"<current ISO-8601 time>","host":"SYNTHETIC-LAB"}}`.
+Never put tokens in the graph.
+
+The workflow saves the verified issue ID from `trigger.jira.issue_id` as
+`vars.jira_issue_id`, then uses that variable as the direct comment destination.
+Debug's **Run context** shows the assignment and the value passed to the comment
+step; the delivery section shows Jira's comment ID or the safe failure state.
+The existing Forge acknowledgement remains. Do not add a **Notify Jira** node
+to this example unless you intentionally want a second final comment. When
+delivery is uncertain, check the issue before attempting another submission.
+
+For generic workflows, **Set variables** works with JSON literals and existing
+field paths. Use `vars.<name>` in Decisions, Outputs or approved tool/webhook
+argument mappings. Values follow the branch, and child playbooks receive a
+snapshot; return a value through the child Output to save it in the parent.
