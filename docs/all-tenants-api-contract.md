@@ -1,7 +1,10 @@
 # Listing search & all-tenants listings — API contract
 
-The sidebar tenant picker has an **All tenants** scope. With it selected, every
-section shows records from all tenants and its search box searches across them.
+The sidebar tenant picker has an **All tenants** scope. The tenant-backed listing
+routes below page/search across active tenants. Shared workflow/playbook/agent
+definitions in [Workflow Studio](workflows.md) use a separate platform-owned
+definition/grant model; the legacy `/admin/playbooks` read model is not that
+shared playbook library.
 
 The frontend for this is merged and calls the endpoints below.
 
@@ -44,7 +47,7 @@ filtering, sorting and paging all belong in one query.
 **No other filter exists on any of these routes.** For alerts specifically that
 is a gap the design needs closed — see *Alert filters* below.
 
-Every served filter is now wired in the UI: `since_hours` on all-tenants alerts,
+The original tenant-backed listing UI wired `since_hours` on all-tenants alerts,
 `status` on all-tenants clusters, `is_active` on all-tenants schemas and
 playbooks. Clusters, Schema Registry and Playbooks render the **same view in
 both scopes** — one component per section, taking `tenantId` or `null` — so the
@@ -55,12 +58,10 @@ not a separate table. Note how rule 1 is implemented server-side — `list_clust
 every status. The client therefore disables those controls while a term is
 applied rather than sending a parameter the server will drop.
 
-**Missing for playbooks: platform totals.** The per-tenant Playbook screen shows
-three KPI cards (active playbooks, alert types covered, system playbooks)
-counted from the rows it holds. Across tenants the list is paged, so the same
-count would be per-page while reading as a platform total — the cards are
-therefore omitted in that scope. A `GET /admin/playbooks/stats` (or the counts
-on the list response) would let them come back.
+**Platform totals are implemented.** `GET /api/v1/admin/playbooks/stats` and
+`GET /api/v1/admin/alerts/stats` aggregate across active tenants; do not derive
+platform KPI totals from one paged list response. These are legacy tenant-backed
+read models, distinct from the shared playbook definitions in Workflow Studio.
 
 **Missing for clusters: a time filter.** The per-tenant route takes
 `created_after`/`created_before`; `GET /api/v1/admin/clusters` takes neither, so
@@ -187,13 +188,14 @@ document alone does not conclude the alert endpoint is finished.
 Whatever lands must obey rule 1 above: filters AND with `q`, they never narrow
 it.
 
-## Known blocker
+## Historical blocker — resolved for platform listings
 
-`PlaybookService` and `AlertTypeSchemaService` scope queries with mongoengine's
-`switch_db`, which mutates global model state. Concurrent requests for different
-tenants already clobber each other — measured: a request for tenant A returning
-tenant B's rows. A cross-tenant query that touches many tenant databases in one
-request will hit this hard, so it needs fixing as part of this work.
+Earlier implementations used mongoengine's global-state `switch_db` and could
+mix tenant rows under concurrent queries. Current `PlaybookService`,
+`AlertTypeSchemaService` and `PlatformListService` resolve explicit tenant
+databases/collections instead. Cross-tenant paging is server-side and fails if
+an active tenant database cannot be queried rather than returning partial totals.
+Keep the authorization/concurrency regressions when changing those adapters.
 
 ## Also missing
 

@@ -1,0 +1,8 @@
+# Optional local synthetic integration. The network must already belong to TierX.
+services:
+  context-provider:
+    networks: [application]
+networks:
+  application:
+    external: true
+    name: ${EXAMPLE_TIERX_NETWORK:?Select the existing TierX application network}

@@ -98,13 +98,19 @@ Maximum nested call depth is three. Agent defaults: five rounds, ten tool calls.
 | Agent | Bounded model, tools or subagents |
 | Playbook call / selector | Explicit subflow or trusted selection plus fallback |
 | Tool call | Approved external REST/MCP tool |
+| Python tool | Published platform-admin code in the separately provisioned isolated runner |
 | Persist analysis | Alert-owned immutable analysis record |
 | Notify Jira | Explicit delivery to initiating issue |
 | Webhook | Approved connector delivery of chosen output |
 | Condition / fork / join / catch | Routing, parallelism and recovery |
 | Complete / dead letter | Terminal outcome |
 
-Tools have approved JSON schemas, explicit tenant grants and encrypted write-only credentials. No shell, inline script, subprocess, or model-generated database query is supported. See the [example provider and node definition](../examples/workflow-providers/README.md).
+REST/MCP tools have approved JSON schemas, explicit tenant grants and encrypted
+write-only credentials. These nodes do not provide a shell, inline script,
+subprocess or model-generated database-query interface. See the
+[example provider and node definition](../examples/workflow-providers/README.md).
+Platform-authored Python tools are a separate explicit capability executed by the
+[isolated runner](python-tools.md), never inline in the API or pipeline process.
 
 The **Playbook router** has three modes:
 
@@ -118,7 +124,15 @@ library can contain hundreds of playbooks; each routing model call is bounded to
 20 selected candidates. Only enabled, published playbooks are offered as new LLM
 candidates. Existing unavailable selections remain visible and removable.
 
-Code validates the model's candidate code and confidence against the configured
+The candidate multi-select configures the **pool**, not a list of subflows to
+execute. The default **Maximum selected playbooks** (`max_selected`) is one.
+For model selection, increase it to allow multiple distinct playbooks in one
+invocation. Multi-selection uses evidence-only playbooks and waits for their
+results before the parent continues. A static match or fallback still invokes
+one playbook. For an explicit parallel layout, use playbook-call nodes on paired
+fork/join branches. See the [Jira multi-playbook example](../examples/jira-workflow/README.md).
+
+TierX validates the model's candidate codes and confidence against the configured
 threshold (default 0.70). Low-confidence, failed or invalid model selection invokes
 the required fallback **playbook**, not the outer workflow. This is selection
 fallback, not recovery from errors inside a selected playbook. Inactive mappings,

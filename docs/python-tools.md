@@ -1,6 +1,14 @@
 # Isolated Python tools
 
-Platform administrators manage these at **Settings → Python tools**. Save a draft,
+For a released-image deployment, start with the complete
+[Linux runner installation guide](../examples/usage/python-runner/README.md).
+It includes dedicated account/daemon/cgroup provisioning, image verification and
+preload, a private environment generator, topology-correct Compose overlay,
+health checks and a synthetic workflow example. The base application Compose
+command does not provision this runtime automatically.
+
+Platform administrators manage these on the **Python tools** page at
+`/dashboard/admin/settings/python-tools`. Save a draft,
 select authorized tenants, test with synthetic input, then publish. Draft saves use
 optimistic version checks; publications are immutable. Publication validates syntax and the entrypoint in the Python
 3.12 broker, not the application's potentially older Python interpreter. An
@@ -71,6 +79,8 @@ unpinned image or ineffective isolation prevents broker startup. An OCI reposito
 digest or full local image ID (`sha256:` plus 64 hexadecimal characters) is required;
 mutable tags are rejected. Use the optional
 `compose.python-runner.yaml` overlay only after dedicated runtime provisioning.
+The root overlay is for the source-development Compose topology; copied
+`examples/usage` installations must use their own overlay in that directory.
 The broker API has no published port and joins a dedicated internal network
 shared only with backend and pipeline; keep the bearer token private.
 

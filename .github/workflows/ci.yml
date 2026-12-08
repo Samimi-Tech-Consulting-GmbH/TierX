@@ -187,6 +187,10 @@ jobs:
         with:
           fetch-depth: 0
       - run: cp .env.example .env
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install jsonschema httpx
       - uses: docker/setup-compose-action@v2
         with:
           version: v5.2.0

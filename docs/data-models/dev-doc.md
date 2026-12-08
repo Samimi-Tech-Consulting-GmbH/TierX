@@ -1,4 +1,11 @@
-# TierX — Developer Onboarding Guide
+# Historical data-model developer guide
+
+> Historical design/reference material, **not current onboarding instructions**.
+> The Kafka-stage pipeline and legacy ingestion commands below predate the
+> workflow-only runtime; legacy ingestion/mutation endpoints now return `410`.
+> Use the [current setup guide](../../README.md),
+> [released-image examples](../../examples/usage/README.md), and
+> [workflow ingestion contract](../workflows.md) for new installations and alerts.
 
 This guide takes a developer who has **never seen this project** from zero to a running
 stack, and walks through the four core day-to-day operations:
@@ -316,7 +323,7 @@ All five fields are required:
 
 ### Ingest from a file
 
-A sample is provided at [`test-samples/valid_alert.json`](../test-samples/valid_alert.json).
+A historical sample is provided at [`test-samples/valid_alert.json`](../../test-samples/valid_alert.json).
 Edit its `tenant_id` to your ACTIVE tenant's UUID first, then:
 
 ```bash
@@ -430,7 +437,7 @@ docker compose -f compose.yaml -f compose.override.yaml exec backend \
   bash -c "PYTHONPATH=/app pytest tests/ -v"
 ```
 
-Backend tests live in [`backend/tests/`](../backend/tests/):
+Backend tests live in [`backend/tests/`](../../backend/tests/):
 `test_users.py`, `test_tenants.py`, `test_playbooks.py`, `test_schema_registry.py`.
 
 ---
