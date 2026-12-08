@@ -1,21 +1,27 @@
-import asyncio
 import base64
 import os
-import re
 import socket
 import ipaddress
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from pymongo import ReturnDocument
 from tierx_runtime import env_value
-from tierx_workflows.llm import infer
+from tierx_workflows.llm import (
+    EMULATION_ENVELOPE,
+    EMULATION_INSTRUCTION,
+    OFFICIAL_ENDPOINTS,
+    ModelError,
+    decode_emulation,
+    endpoint_identity,
+    infer,
+    private_vllm_endpoint,
+    require_approval,
+    validate_endpoint,
+)
 
 from app.api.dependencies.auth import require_platform_admin
-from app.api.v2.workflows import enabled
 from app.db.mongodb import DatabaseManager
 
 router = APIRouter(
@@ -64,7 +70,10 @@ def key():
 
 
 def safe(row):
-    return {k: v for k, v in row.items() if k not in {"_id", "credentials"}}
+    return {
+        **{k: v for k, v in row.items() if k not in {"_id", "credentials"}},
+        "credential_configured": bool(row.get("credentials")),
+    }
 
 
 def decrypt(row):
@@ -89,37 +98,38 @@ def profiles():
 
 @router.put("/{profile_code}")
 def save(profile_code: str, body: Profile, user=Depends(require_platform_admin)):
-    if (
-        body.profile_code != profile_code
-        or body.provider not in {"ollama", "openai_compatible"}
-        or body.tool_mode not in {"disabled", "native", "json_emulated"}
-    ):
+    if body.profile_code != profile_code or body.tool_mode not in {
+        "disabled",
+        "native",
+        "json_emulated",
+    }:
         raise HTTPException(422, "Invalid profile identity/provider/protocol")
-    parts = urlsplit(body.base_url)
-    if (
-        parts.scheme not in {"http", "https"}
-        or not parts.hostname
-        or parts.username
-        or parts.password
-        or parts.query
-        or parts.fragment
-    ):
-        raise HTTPException(422, "Invalid endpoint URL")
-    if body.provider == "ollama" and parts.path not in {"", "/"}:
-        raise HTTPException(422, "Ollama requires an origin URL")
-    if parts.scheme == "https" and not body.allow_external_data:
+    config = body.model_dump()
+    try:
+        parts = validate_endpoint(config)
+        if body.provider == "vllm" and parts.scheme == "http" and body.enabled:
+            private_vllm_endpoint(parts)
+    except ModelError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if parts.scheme == "https" and body.enabled and not body.allow_external_data:
         raise HTTPException(
             422, "HTTPS inference requires explicit external-data consent"
         )
     if parts.scheme == "http" and body.allow_external_data:
         raise HTTPException(422, "External inference requires HTTPS")
-    if parts.scheme == "http" and parts.hostname not in {
-        "ollama",
-        "host.docker.internal",
-        "localhost",
-        "127.0.0.1",
-        "::1",
-    }:
+    if (
+        parts.scheme == "http"
+        and body.provider != "vllm"
+        and body.enabled
+        and parts.hostname
+        not in {
+            "ollama",
+            "host.docker.internal",
+            "localhost",
+            "127.0.0.1",
+            "::1",
+        }
+    ):
         try:
             addresses = socket.getaddrinfo(
                 parts.hostname, parts.port or 80, type=socket.SOCK_STREAM
@@ -157,8 +167,22 @@ def save(profile_code: str, body: Profile, user=Depends(require_platform_admin))
             )
             .hex(),
         }
-    elif old and old.get("credentials"):
+    elif (
+        old
+        and old.get("credentials")
+        and endpoint_identity(old) == endpoint_identity(row)
+    ):
         row["credentials"] = old["credentials"]
+    if (
+        body.provider in OFFICIAL_ENDPOINTS
+        and body.enabled
+        and not row.get("credentials")
+    ):
+        raise HTTPException(422, "MODEL_CREDENTIAL_REQUIRED")
+    if body.enabled and not body.tenant_ids:
+        raise HTTPException(
+            422, "At least one tenant grant is required for an enabled profile"
+        )
     if old:
         updated = col.replace_one(
             {"profile_code": profile_code, "revision": body.expected_revision}, row
@@ -179,6 +203,10 @@ async def test(profile_code: str):
     row = col.find_one({"profile_code": profile_code})
     if not row:
         raise HTTPException(404, "Profile not found")
+    if not row.get("enabled") or not row.get("tenant_ids"):
+        raise HTTPException(
+            422, "Enable the profile and grant it to a tenant before testing"
+        )
     schema = {
         "type": "object",
         "properties": {"ready": {"type": "boolean"}},
@@ -186,10 +214,12 @@ async def test(profile_code: str):
         "additionalProperties": False,
     }
     try:
+        require_approval(row, row)
+        credential = decrypt(row)
         result = await infer(
             row,
             [{"role": "user", "content": 'Return {"ready":true}'}],
-            api_key=decrypt(row),
+            api_key=credential,
             schema=schema,
         )
         if result["result"] != {"ready": True}:
@@ -208,15 +238,16 @@ async def test(profile_code: str):
                     },
                 },
             }
+            messages = [
+                {
+                    "role": "user",
+                    "content": 'Call echo with value test, then return {"ready":true} once you receive its result.',
+                },
+            ]
             result = await infer(
                 row,
-                [
-                    {
-                        "role": "user",
-                        "content": "Call echo with value test. Do not answer without calling it.",
-                    }
-                ],
-                api_key=decrypt(row),
+                messages,
+                api_key=credential,
                 tools=[tool],
             )
             if (
@@ -225,7 +256,22 @@ async def test(profile_code: str):
                 or result["calls"][0]["arguments"] != {"value": "test"}
             ):
                 raise ValueError("Tool preflight failed")
+            reply = {"role": "tool", "content": '{"value":"test"}'}
+            if result["calls"][0].get("id"):
+                reply["tool_call_id"] = result["calls"][0]["id"]
+            if row["provider"] in {*OFFICIAL_ENDPOINTS, "vllm"}:
+                # Exercise the provider's real tool-result protocol without contacting a tool.
+                final = await infer(
+                    row,
+                    [*messages, result["message"], reply],
+                    api_key=credential,
+                    schema=schema,
+                    tools=[tool],
+                )
+                if final["kind"] != "final" or final["result"] != {"ready": True}:
+                    raise ValueError("Tool continuation preflight failed")
         elif row["tool_mode"] == "json_emulated":
+            wrapped = row["provider"] in OFFICIAL_ENDPOINTS
             echo = {
                 "type": "object",
                 "properties": {
@@ -254,23 +300,18 @@ async def test(profile_code: str):
                 [
                     {
                         "role": "user",
-                        "content": 'Propose echo(value="test") using JSON: {"kind":"tool_calls","calls":[{"name":"echo","arguments":{"value":"test"}}]}. Do not execute anything.',
+                        "content": 'Propose echo(value="test") using JSON: {"kind":"tool_calls","calls":[{"name":"echo","arguments":{"value":"test"}}]}. Do not execute anything.'
+                        + (" " + EMULATION_INSTRUCTION if wrapped else ""),
                     }
                 ],
-                api_key=decrypt(row),
-                schema=protocol,
+                api_key=credential,
+                schema=EMULATION_ENVELOPE if wrapped else protocol,
             )
-            if result["result"] != {
+            if decode_emulation(row, result["result"]) != {
                 "kind": "tool_calls",
                 "calls": [{"name": "echo", "arguments": {"value": "test"}}],
             }:
                 raise ValueError("Emulated tool preflight failed")
-        changed = col.update_one(
-            {"profile_code": profile_code, "revision": row["revision"]},
-            {"$set": {"tested": True}},
-        )
-        if not changed.matched_count:
-            raise HTTPException(409, "Profile changed during test")
         row["tested"] = True
         row.pop("_id", None)
         DatabaseManager.get_tenant_database(
@@ -280,9 +321,17 @@ async def test(profile_code: str):
             {"$setOnInsert": row},
             upsert=True,
         )
+        changed = col.update_one(
+            {"profile_code": profile_code, "revision": row["revision"]},
+            {"$set": {"tested": True}},
+        )
+        if not changed.matched_count:
+            raise HTTPException(409, "Profile changed during test")
         return {"ok": True, "profile": safe(row)}
     except HTTPException:
         raise
+    except ModelError as exc:
+        raise HTTPException(422, str(exc)) from None
     except Exception as exc:
         raise HTTPException(
             422, "Provider structured-output/tool capability test failed"

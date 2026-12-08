@@ -809,8 +809,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `mime-db` | `1.52.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `mime-types` | `2.1.35` | MIT | `integrations/jira-forge/package-lock.json` |
 | `min-indent` | `1.0.1` | MIT | `frontend/package-lock.json` |
-| `minimatch` | `11.0.4` | BlueOak-1.0.0 | `frontend/package-lock.json` |
-| `minimatch` | `11.0.4` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `minimatch` | `11.0.11` | BlueOak-1.0.0 | `frontend/package-lock.json` |
+| `minimatch` | `11.0.11` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `minimist` | `1.2.8` | MIT | `frontend/package-lock.json` |
 | `minipass` | `7.1.3` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `mongoengine` | `Not resolved` | MIT | `backend/requirements.txt` |

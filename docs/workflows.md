@@ -36,6 +36,39 @@ inspection keeps the pinned flow version prominent and technical identifiers
 under an expandable section. The execution tab shows matching runs from the
 recent tenant run page, not an unbounded historical search.
 
+## Choose models per step
+
+Platform admins register a profile in **Settings → Model profiles**, enter
+the provider's exact model ID, grant it to the intended tenants, then **Save**
+and **Test saved profile**. The test uses synthetic content; it never
+executes an external tool. The catalog does not download or discover models.
+
+| Provider | Endpoint and credentials |
+| --- | --- |
+| Ollama | Ollama origin, such as `http://ollama:11434`; no `/v1` |
+| vLLM | Serving URL ending in `/v1`; use the server's advertised model ID and its key if required |
+| OpenAI | Fixed OpenAI endpoint; API key required |
+| Anthropic | Fixed Anthropic endpoint; API key required |
+| OpenAI-compatible | Existing custom servers; use their API base path, commonly `/v1` |
+
+HTTPS inference requires explicit external-data approval. Only enable a profile
+if its assigned tenants allow normalized alert fields, upstream findings, and
+tool evidence to reach that endpoint. Private vLLM HTTP endpoints must resolve
+only to private or loopback addresses. Use TLS on a trusted network boundary;
+HTTP does not protect API keys or evidence in transit. To stop external use,
+disable the profile or remove the tenant grant. A key is never carried over to a
+different provider or endpoint.
+
+Choose a tested profile independently in **Routing model profile**, **LLM
+profile** on analysis/report nodes, or the agent's model settings. An agent
+requires native or JSON-emulated tools; analysis-only profiles are not eligible.
+Native tool support depends on the selected model and the server's tool parser.
+TierX validates outputs against the original node schema, controls tool execution,
+and does not automatically retry with a different provider. Model call records
+in Debug show provider, model ID, and pinned profile revision. Republish to adopt
+a new tested profile revision. Embedding and knowledge-base model selection are
+unchanged.
+
 ## Definitions and runtime
 
 Workflows, Playbooks and Agents use the same icon-based node kit, categorized

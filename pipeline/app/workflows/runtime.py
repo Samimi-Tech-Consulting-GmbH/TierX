@@ -12,7 +12,8 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from tierx_workflows.graph import canonical, checksum, value_at
 from tierx_workflows.definitions import is_evidence_node
-from tierx_workflows.llm import infer, validate_output
+from tierx_workflows.llm import (EMULATION_ENVELOPE, EMULATION_INSTRUCTION, OFFICIAL_ENDPOINTS,
+                                ModelError, decode_emulation, infer, require_approval, validate_output)
 from tierx_workflows.connectors import ConnectorClient, ConnectorError
 from tierx_workflows.safety import sanitize
 
@@ -318,11 +319,16 @@ class WorkflowTools(Tools):
             return {"result": output}, "success"
         return await super().execute(db, run, node, job)
 
-    async def profile(self, run, code):
-        pinned = run["resources"]["profiles"][code]
+    async def authorize_profile(self, run, pinned):
+        code = pinned["profile_code"]
         current = await get_database().v2_llm_profiles.find_one({"profile_code": code, "enabled": True})
         if not current or run["tenant_id"] not in current["tenant_ids"]:
             raise NodeFailure("PROFILE_REVOKED")
+        require_approval(pinned, current)
+
+    async def profile(self, run, code):
+        pinned = run["resources"]["profiles"][code]
+        await self.authorize_profile(run, pinned)
         revision = await get_database().v2_llm_profile_revisions.find_one({"profile_code": code, "revision": pinned["revision"]})
         if not revision:
             raise NodeFailure("PROFILE_REVISION_UNAVAILABLE")
@@ -343,12 +349,18 @@ class WorkflowTools(Tools):
             return previous["response"]
         if len(canonical(messages)) > settings.llm_context_max_bytes:
             raise NodeFailure("LLM_CONTEXT_TOO_LARGE")
+        if profile.get("allow_external_data") or profile.get("provider") in {*OFFICIAL_ENDPOINTS, "vllm"}:
+            await self.authorize_profile(run, profile)
         started = time.monotonic()
-        async with asyncio.timeout(profile.get("timeout_seconds", 120)):
-            response = await infer(profile, messages, api_key=credential, schema=schema, tools=tools)
+        try:
+            async with asyncio.timeout(profile.get("timeout_seconds", 120)):
+                response = await infer(profile, messages, api_key=credential, schema=schema, tools=tools)
+        except TimeoutError:
+            raise ModelError("MODEL_TIMEOUT") from None
         await db.v2_model_calls.update_one({"_id": identity}, {"$setOnInsert": {
             "response": sanitize(response), "run_id": run["run_id"], "job_id": job["job_id"],
             "profile_code": profile["profile_code"], "profile_revision": profile["revision"],
+            "provider": profile.get("provider"),
             "model": profile["model"], "model_digest": response.get("model_digest") or profile.get("model_digest"),
             "context_sha256": checksum(messages), "created_at": now(),
             "duration_ms": (time.monotonic() - started) * 1000}}, upsert=True)
@@ -387,6 +399,7 @@ class WorkflowTools(Tools):
         selected = cfg.get("mappings", {}).get(alert["alert_type"]) if mode != "model_only" else None
         reason, confidence = "STATIC_MAPPING" if selected else "NO_STATIC_MAPPING", None
         model_reason = None
+        model_error = None
         selected_codes = []
         if not selected and mode in {"model", "model_only"} and not cfg.get("candidates"):
             reason = "NO_MODEL_CANDIDATES"
@@ -424,13 +437,21 @@ class WorkflowTools(Tools):
                     selected_codes, reason = sorted(codes), "MODEL_ACCEPTED"
                 else:
                     reason = "MODEL_BELOW_THRESHOLD"
+            except (ModelError, NodeFailure, TimeoutError) as exc:
+                reason = "MODEL_SELECTION_FAILED"
+                model_error = (exc.code if isinstance(exc, NodeFailure) else
+                               str(exc) if isinstance(exc, ModelError) else "MODEL_TIMEOUT")
             except Exception:
                 reason = "MODEL_SELECTION_FAILED"
+                # Only typed local errors are safe to expose; never provider responses.
+                model_error = "MODEL_SELECTION_INVALID"
         codes = selected_codes or [selected or cfg["fallback"]]
         selection = {**({"selected_playbooks": codes} if multi else {"selected_playbook": codes[0]}),
                      "reason": reason, "confidence": confidence,
                      "model_reason": model_reason,
                      "threshold": cfg.get("threshold", 0.7), "fallback": reason not in {"STATIC_MAPPING", "MODEL_ACCEPTED"}}
+        if model_error:
+            selection["model_error"] = model_error
         await db.v2_jobs.update_one({"job_id": job["job_id"], "selection": {"$exists": False}}, {"$set": {"selection": selection}})
         selection = (await db.v2_jobs.find_one({"job_id": job["job_id"]}))["selection"]
         return await execute(selection)
@@ -478,7 +499,7 @@ class WorkflowTools(Tools):
             result = await self.agent_loop(db, run, node, job, alert, cfg, profile, key, messages, schema)
         else:
             result = (await self.model_call(db, run, job, profile, key, messages, schema=schema))["result"]
-        return {"result": result, "model": profile["model"], "model_digest": profile.get("model_digest"),
+        return {"result": result, "model": profile["model"], "provider": profile.get("provider"), "model_digest": profile.get("model_digest"),
                 "profile_code": profile["profile_code"], "profile_revision": profile["revision"],
                 "definition_ref": run["definition_ref"], "prompt_source": source_type,
                 "prompt_sources": provenance, "context_sha256": checksum(context),
@@ -504,10 +525,19 @@ class WorkflowTools(Tools):
             if profile["tool_mode"] == "json_emulated":
                 protocol = {"type": "object", "properties": {"kind": {"enum": ["tool_calls", "final"]},
                     "calls": {"type": "array"}, "result": {"type": "object"}}, "required": ["kind"], "additionalProperties": False}
+                wrapped = profile.get("provider") in OFFICIAL_ENDPOINTS
                 response = (await self.model_call(db, run, job, profile, key, [*messages, {"role": "system", "content":
-                    "JSON tool protocol: kind=tool_calls, calls=[{name,arguments}], or kind=final,result. Available tools: " + canonical(tools).decode()}], schema=protocol, round_index=round_index))["result"]
+                    "JSON tool protocol: kind=tool_calls, calls=[{name,arguments}], or kind=final,result. Available tools: " + canonical(tools).decode()
+                    + (" " + EMULATION_INSTRUCTION if wrapped else "")}], schema=EMULATION_ENVELOPE if wrapped else protocol, round_index=round_index))["result"]
+                response = decode_emulation(profile, response)
+                if response.get("kind") not in {"final", "tool_calls"} or (
+                    response["kind"] == "tool_calls" and
+                    (not isinstance(response.get("calls"), list) or not all(isinstance(call, dict) for call in response["calls"]))
+                ) or (response["kind"] == "final" and "result" not in response):
+                    raise ModelError("MODEL_TOOL_PROTOCOL_INVALID")
             elif profile["tool_mode"] == "native":
-                response = await self.model_call(db, run, job, profile, key, messages, tools=tools or None, schema=None if tools else schema, round_index=round_index)
+                constrained = not tools or profile.get("provider") in {*OFFICIAL_ENDPOINTS, "vllm"}
+                response = await self.model_call(db, run, job, profile, key, messages, tools=tools or None, schema=schema if constrained else None, round_index=round_index)
             else:
                 raise NodeFailure("TOOLS_NOT_SUPPORTED")
             if response["kind"] == "final":

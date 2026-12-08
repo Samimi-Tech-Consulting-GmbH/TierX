@@ -216,7 +216,7 @@ def resources(db, graph, tenant_id):
             result["profiles"][cfg["profile_code"]] = {
                 k: v
                 for k, v in profile.items()
-                if k not in {"credentials", "test_error"}
+                if k not in {"_id", "credentials", "test_error"}
             }
     return result
 

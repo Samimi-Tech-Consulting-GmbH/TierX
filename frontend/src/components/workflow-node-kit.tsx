@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { FlowNode } from "@/lib/workflows";
+import { profileUnavailable, providerLabel, toolModeLabel, type ModelProfileOption } from "@/lib/workflow-model-profiles";
 import { PlaybookMultiSelect } from "./playbook-multi-select";
 
 type Definition = {
@@ -345,11 +346,13 @@ export function NodeFields({
   pythonTools = [],
   definitions = [],
   workflowEntry = false,
+  tenantIds = [],
 }: {
   node: FlowNode;
   value: Record<string, unknown>;
   onChange: (value: Record<string, unknown>) => void;
-  profiles: { profile_code: string; model: string }[];
+  profiles: ModelProfileOption[];
+  tenantIds?: string[];
   workflowEntry?: boolean;
   connectors?: AvailableConnector[];
   pythonTools?: { code: string; name: string }[];
@@ -363,6 +366,20 @@ export function NodeFields({
 }) {
   const set = (key: string, item: unknown) =>
     onChange({ ...value, [key]: item });
+  const profileOptions = (needsTools: boolean) => {
+    const selected = String(value.profile_code || "");
+    return <>
+      {selected && !profiles.some((profile) => profile.profile_code === selected) && (
+        <option value={selected} disabled>{selected} · Unavailable</option>
+      )}
+      {profiles.map((profile) => {
+        const reason = profileUnavailable(profile, needsTools, tenantIds);
+        const label = [profile.profile_code, providerLabel(profile.provider), profile.model,
+          reason || `Tested · ${toolModeLabel(profile.tool_mode)}`].filter(Boolean).join(" · ");
+        return <option key={profile.profile_code} value={profile.profile_code} disabled={Boolean(reason)}>{label}</option>;
+      })}
+    </>;
+  };
   const text = (key: string, label: string, placeholder = "") => (
     <label
       key={key}
@@ -520,14 +537,7 @@ export function NodeFields({
                   onChange={(event) => set("profile_code", event.target.value)}
                 >
                   <option value="">Select a routing model</option>
-                  {profiles.map((profile) => (
-                    <option
-                      key={profile.profile_code}
-                      value={profile.profile_code}
-                    >
-                      {profile.profile_code} · {profile.model}
-                    </option>
-                  ))}
+                  {profileOptions(false)}
                 </select>
               </label>
               <PlaybookMultiSelect
@@ -771,11 +781,7 @@ export function NodeFields({
               onChange={(e) => set("profile_code", e.target.value)}
             >
               <option value="">Select a tested profile</option>
-              {profiles.map((p) => (
-                <option key={p.profile_code} value={p.profile_code}>
-                  {p.profile_code} · {p.model}
-                </option>
-              ))}
+              {profileOptions(node.type === "llm_tools")}
             </select>
           </label>
           <label className="block space-y-1.5 text-xs text-muted-foreground">

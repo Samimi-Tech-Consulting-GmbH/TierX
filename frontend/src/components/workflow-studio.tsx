@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { executionDebugHref } from "@/lib/execution-navigation";
+import type { ModelProfileOption } from "@/lib/workflow-model-profiles";
 import {
   ReactFlow,
   Background,
@@ -573,9 +574,7 @@ export function WorkflowStudio({
   const [palette, setPalette] = useState(false),
     [showTemplates, setShowTemplates] = useState(false),
     [tab, setTab] = useState<StudioTab>("editor");
-  const [profiles, setProfiles] = useState<
-      { profile_code: string; model: string }[]
-    >([]),
+  const [profiles, setProfiles] = useState<ModelProfileOption[]>([]),
     [connectors, setConnectors] = useState<AvailableConnector[]>([]);
   const [pythonTools, setPythonTools] = useState<
     { code: string; name: string }[]
@@ -1312,6 +1311,7 @@ export function WorkflowStudio({
                     node={node}
                     value={node.config}
                     profiles={profiles}
+                    tenantIds={draft.tenant_ids}
                     connectors={connectors}
                     pythonTools={pythonTools}
                     definitions={items}
@@ -1428,6 +1428,7 @@ export function WorkflowStudio({
                   }}
                   value={configuration!}
                   profiles={profiles}
+                  tenantIds={draft.tenant_ids}
                   connectors={connectors}
                   pythonTools={pythonTools}
                   definitions={items}

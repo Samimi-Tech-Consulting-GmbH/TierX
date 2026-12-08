@@ -59,6 +59,23 @@ it("switches the top-level entry to Jira raw input atomically", () => {
   fireEvent.change(screen.getByLabelText("Entry trigger"), { target: { value: "jira" } });
   expect(change).toHaveBeenCalledWith({ trigger: "jira", input_mode: "raw" });
 });
+it("labels providers and disables models that cannot serve a tool-using agent", () => {
+  const profiles = [
+    { profile_code: "reader", model: "local-reader", provider: "ollama", tested: true, tool_mode: "disabled" },
+    { profile_code: "specialist", model: "specialist-model", provider: "anthropic", tested: true, tool_mode: "native", tenant_ids: ["a"] },
+    { profile_code: "test-needed", model: "candidate", provider: "vllm", tested: false },
+    { profile_code: "elsewhere", model: "other", provider: "openai", tested: true, tool_mode: "native", tenant_ids: ["b"] },
+  ];
+  const change = vi.fn();
+  render(<NodeFields node={{id: "agent", type: "llm_tools", config: {}}} value={{}}
+    onChange={change} profiles={profiles} tenantIds={["a"]} />);
+  expect(screen.getByRole("option", {name: /Ollama.*Analysis only/})).toBeDisabled();
+  expect(screen.getByRole("option", {name: /vLLM.*Needs test/})).toBeDisabled();
+  expect(screen.getByRole("option", {name: /OpenAI.*Not granted/})).toBeDisabled();
+  expect(screen.getByRole("option", {name: /Anthropic.*Native tools/})).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("LLM profile"), {target: {value: "specialist"}});
+  expect(change).toHaveBeenCalledWith({profile_code: "specialist"});
+});
 afterEach(() => {
   cleanup();
   auth.user = null;

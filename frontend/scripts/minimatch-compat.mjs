@@ -12,13 +12,13 @@ try {
   if (error.code === "MODULE_NOT_FOUND") process.exit(0); // --omit=dev
   throw error;
 }
-if (JSON.parse(readFileSync(join(root, "package.json"))).version !== "11.0.4") {
+if (JSON.parse(readFileSync(join(root, "package.json"))).version !== "11.0.11") {
   throw new Error("Review minimatch compatibility before changing its pinned version");
 }
 const patches = [
-  ["commonjs", "235c5458355f1449cc100f1cea1a43d45f788a4feb524a83497aa146bea88f32",
+  ["commonjs", "b01e607249f68b4b47d6fbd8776194246021cc59261a0435e683ae1e91b633c2",
     "\n// TierX legacy callable-export compatibility; upstream matching is unchanged.\nObject.assign(exports.minimatch, exports);\nmodule.exports = exports.minimatch;\n"],
-  ["esm", "b238ca70371b1f192817ae9516afaacb566d1df2a7a85e47c6c24f41f1707864",
+  ["esm", "5aebeb3449a38a525bb926dc720683553e867fcbb6760d87eec68bde19f4e81a",
     "\n// TierX legacy default-export compatibility; upstream matching is unchanged.\nexport default minimatch;\n"],
 ];
 // Validate both files before modifying either. Re-running installation is safe.
