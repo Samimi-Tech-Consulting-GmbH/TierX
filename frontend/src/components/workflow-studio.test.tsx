@@ -18,6 +18,8 @@ import { NodeGallery, NodeFields } from "./workflow-node-kit";
 import { ReactFlow } from "@xyflow/react";
 import * as workflows from "@/lib/workflows";
 import type { FlowGraph } from "@/lib/workflows";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 const auth = vi.hoisted(() => ({ user: null as { role: string } | null }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
 vi.mock("@xyflow/react", async () => ({
@@ -35,6 +37,45 @@ const graph: FlowGraph = {
   ],
   edges: [],
 };
+it("draws the complete Jira fixture on the workflow canvas", () => {
+  const example = JSON.parse(readFileSync(resolve(process.cwd(), "../examples/jira-workflow/multi-playbook.json"), "utf8"));
+  const graph = example.workflow.configuration as FlowGraph;
+  expect(isFlowGraph(graph)).toBe(true);
+  render(<WorkflowCanvas graph={graph} />);
+  const canvas = vi.mocked(ReactFlow).mock.calls.at(-1)![0];
+  expect(canvas.nodes?.map((node) => node.id)).toEqual([
+    "entry", "validate", "mapping", "dedup", "correlate", "route", "report",
+    "persist", "notify", "done",
+  ]);
+  expect(canvas.edges?.map(({ source, target }) => [source, target])).toEqual(
+    graph.nodes.slice(1).map(({ id }, index) => [graph.nodes[index].id, id]),
+  );
+  expect(graph.nodes.find(({ id }) => id === "route")?.config.max_selected).toBe(2);
+});
+
+it("switches the top-level entry to Jira raw input atomically", () => {
+  const change = vi.fn();
+  render(<NodeFields node={graph.nodes[0]} value={{ trigger: "rest" }} profiles={[]} onChange={change} workflowEntry />);
+  fireEvent.change(screen.getByLabelText("Entry trigger"), { target: { value: "jira" } });
+  expect(change).toHaveBeenCalledWith({ trigger: "jira", input_mode: "raw" });
+});
+it("labels providers and disables models that cannot serve a tool-using agent", () => {
+  const profiles = [
+    { profile_code: "reader", model: "local-reader", provider: "ollama", tested: true, tool_mode: "disabled" },
+    { profile_code: "specialist", model: "specialist-model", provider: "anthropic", tested: true, tool_mode: "native", tenant_ids: ["a"] },
+    { profile_code: "test-needed", model: "candidate", provider: "vllm", tested: false },
+    { profile_code: "elsewhere", model: "other", provider: "openai", tested: true, tool_mode: "native", tenant_ids: ["b"] },
+  ];
+  const change = vi.fn();
+  render(<NodeFields node={{id: "agent", type: "llm_tools", config: {}}} value={{}}
+    onChange={change} profiles={profiles} tenantIds={["a"]} />);
+  expect(screen.getByRole("option", {name: /Ollama.*Analysis only/})).toBeDisabled();
+  expect(screen.getByRole("option", {name: /vLLM.*Needs test/})).toBeDisabled();
+  expect(screen.getByRole("option", {name: /OpenAI.*Not granted/})).toBeDisabled();
+  expect(screen.getByRole("option", {name: /Anthropic.*Native tools/})).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("LLM profile"), {target: {value: "specialist"}});
+  expect(change).toHaveBeenCalledWith({profile_code: "specialist"});
+});
 afterEach(() => {
   cleanup();
   auth.user = null;

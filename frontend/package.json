@@ -41,7 +41,8 @@
     "vitest": "^5.1.1"
   },
   "overrides": {
-    "minimatch": "11.0.4",
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.11",
     "baseline-browser-mapping": "2.11.23",
     "nanoid": "3.3.19"
   }

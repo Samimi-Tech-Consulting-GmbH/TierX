@@ -5,7 +5,7 @@ import httpx
 import mongomock
 import pytest
 from tierx_workflows import GraphError, decide, default_graph, validate_graph
-from tierx_workflows.llm import ModelError, infer
+from tierx_workflows.llm import ModelError, anthropic_schema, infer, private_vllm_endpoint
 from tierx_workflows.safety import sanitize
 from app.workflows.tools import NodeFailure, Tools
 from workflow_database import Database
@@ -16,6 +16,97 @@ READY = {
     "required": ["ready"],
     "additionalProperties": False,
 }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider,url", [
+    ("vllm", "http://127.0.0.1:8000/v1"),
+    ("openai", "https://api.openai.com/v1"),
+    ("anthropic", "https://api.anthropic.com/v1"),
+])
+async def test_named_provider_tool_round_trip(monkeypatch, provider, url):
+    seen = []
+
+    def handle(request):
+        body = json.loads(request.content)
+        seen.append((request, body))
+        assert b"synthetic-key" not in request.content
+        if provider == "anthropic":
+            assert request.url.path == "/v1/messages"
+            assert request.headers["x-api-key"] == "synthetic-key"
+            assert "authorization" not in request.headers
+            assert body["system"] == "System instructions"
+            assert body["tools"][0]["input_schema"]["type"] == "object"
+            if len(seen) == 1:
+                return httpx.Response(200, json={"stop_reason": "tool_use", "content": [
+                    {"type": "tool_use", "id": "echo-1", "name": "echo", "input": {}}
+                ]})
+            assert body["messages"][-2]["content"][0]["type"] == "tool_use"
+            assert body["messages"][-1] == {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "echo-1", "content": "Observed"}
+            ]}
+            assert body["output_config"]["format"]["schema"] == READY
+            return httpx.Response(200, json={"content": [{"type": "text", "text": '{"ready":true}'}]})
+        assert request.url.path == "/v1/chat/completions"
+        assert request.headers["authorization"] == "Bearer synthetic-key"
+        if provider == "openai":
+            assert body["max_completion_tokens"] == 256 and body["store"] is False
+            assert "max_tokens" not in body and "temperature" not in body
+        else:
+            assert body["max_tokens"] == 256
+        if len(seen) == 1:
+            return httpx.Response(200, json={"choices": [{"message": {
+                "role": "assistant", "content": None, "tool_calls": [
+                    {"id": "echo-1", "type": "function", "function": {"name": "echo", "arguments": "{}"}}
+                ]
+            }}]})
+        assert body["messages"][-1]["tool_call_id"] == "echo-1"
+        assert body["response_format"]["json_schema"]["schema"] == READY
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ready":true}'}}]})
+
+    cls = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: cls(**kw, transport=httpx.MockTransport(handle)))
+    profile = {"provider": provider, "base_url": url, "model": "fixture",
+               "allow_external_data": url.startswith("https:"), "max_tokens": 256}
+    tools = [{"type": "function", "function": {"name": "echo", "parameters": {"type": "object"}}}]
+    messages = [{"role": "system", "content": "System instructions"}, {"role": "user", "content": "Synthetic alert"}]
+    outcome = await infer(profile, messages, api_key="synthetic-key", tools=tools)
+    assert outcome["calls"] == [{"name": "echo", "arguments": {}, "id": "echo-1"}]
+    final = await infer(profile, [*messages, outcome["message"], {"role": "tool", "content": "Observed",
+                       "tool_call_id": "echo-1"}], api_key="synthetic-key", tools=tools, schema=READY)
+    assert final["result"] == {"ready": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider,url,body,expected", [
+    ("openai", "https://api.openai.com/v1", {"choices": [{"message": {"refusal": "private text"}}]}, "MODEL_REFUSED"),
+    ("anthropic", "https://api.anthropic.com/v1", {"stop_reason": "max_tokens"}, "MODEL_OUTPUT_TRUNCATED"),
+    ("anthropic", "https://api.anthropic.com/v1", {"content": [{"type": "text", "text": "{}"}]}, "MODEL_OUTPUT_INVALID"),
+])
+async def test_named_provider_safe_error(monkeypatch, provider, url, body, expected):
+    cls = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: cls(**kw, transport=httpx.MockTransport(
+        lambda _: httpx.Response(200, json=body))))
+    with pytest.raises(ModelError, match=f"^{expected}$"):
+        await infer({"provider": provider, "base_url": url, "model": "fixture", "allow_external_data": True},
+                    [], api_key="synthetic-key", schema=READY)
+
+
+def test_anthropic_schema_projection_preserves_field_names():
+    schema = {"type": "object", "properties": {"maxLength": {"type": "string", "maxLength": 10}}}
+    assert anthropic_schema(schema)["properties"] == {"maxLength": {"type": "string"}}
+    assert schema["properties"]["maxLength"]["maxLength"] == 10
+
+
+def test_vllm_local_connect_never_uses_a_nonprivate_address(monkeypatch):
+    from urllib.parse import urlsplit
+
+    endpoint = urlsplit("http://inference.internal:8000/v1")
+    monkeypatch.setattr("socket.getaddrinfo", lambda *_, **__: [(None, None, None, "", ("10.0.0.10", 8000))])
+    assert private_vllm_endpoint(endpoint) == "http://10.0.0.10:8000/v1"
+    monkeypatch.setattr("socket.getaddrinfo", lambda *_, **__: [(None, None, None, "", ("169.254.1.1", 8000))])
+    with pytest.raises(ModelError, match="MODEL_ENDPOINT_NOT_PRIVATE"):
+        private_vllm_endpoint(endpoint)
 
 
 @pytest.mark.asyncio

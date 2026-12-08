@@ -9,6 +9,19 @@ CODE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 KINDS = {"workflow", "playbook", "agent"}
 
 
+def is_evidence_node(node):
+    return node["type"] in {
+        "entry", "llm_analysis", "llm_tools", "agent", "playbook_call",
+        "playbook_selector", "decision", "fork", "join", "catch", "complete"
+    } and all(
+        isinstance(tool, str) and (
+            tool in {"alert_evidence", "cluster_evidence", "knowledge_base"}
+            or tool.startswith(("agent:", "playbook:"))
+        )
+        for tool in (node.get("config", {}).get("tools") or [])
+    )
+
+
 def validate_definition(kind, configuration):
     if kind not in KINDS or not isinstance(configuration, dict):
         raise GraphError("Invalid definition kind or configuration")
@@ -20,6 +33,9 @@ def validate_definition(kind, configuration):
             raise GraphError("Use shared playbook calls, REST/MCP tools, and explicit KB retrieval nodes")
         if kind == "workflow" and set(graph.get("input_capabilities", ["raw"])) != {"raw"}:
             raise GraphError("Workflow ingestion provides raw input only")
+        if kind == "playbook" and any(node["type"] == "entry" and "trigger" in node.get("config", {})
+                                      for node in graph["nodes"]):
+            raise GraphError("Only a top-level workflow can configure an entry trigger")
         return graph
     allowed = {"profile_code", "prompt", "output_schema", "tools", "max_rounds", "max_calls", "input_scope"}
     if set(configuration) - allowed or not str(configuration.get("prompt", "")).strip():
@@ -131,11 +147,25 @@ def validate_parallel_effects(bundle):
             if slot == node["id"] or slot.startswith(node["id"] + ":"):
                 result |= effects(reference)
         return result
+    def evidence_only(ref, seen):
+        if ref in seen:
+            return
+        seen.add(ref)
+        child = bundle[ref]
+        if not all(is_evidence_node(node) for node in child["graph"]["nodes"]):
+            raise GraphError("Multi-playbook children must return evidence without shared-state writes or notification nodes; only read-only evidence tools are allowed")
+        for nested in child["references"].values():
+            evidence_only(nested, seen)
     for item in bundle.values():
         graph = item["graph"]
         by_id = {node["id"]: node for node in graph["nodes"]}
         edges = [edge for edge in graph["edges"] if edge.get("sourceHandle") != "tool"]
         for node in graph["nodes"]:
+            if node["type"] == "playbook_selector" and node["config"].get("max_selected", 1) > 1:
+                seen = set()
+                for slot, reference in item["references"].items():
+                    if slot.startswith(node["id"] + ":playbook:"):
+                        evidence_only(reference, seen)
             if node["type"] != "fork":
                 continue
             branches = []

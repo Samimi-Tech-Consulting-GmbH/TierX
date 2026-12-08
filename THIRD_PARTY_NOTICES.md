@@ -550,7 +550,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `convert-source-map` | `1.9.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `convert-source-map` | `2.0.0` | MIT | `frontend/package-lock.json` |
 | `cosmiconfig` | `7.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `cross-spawn` | `7.0.6` | MIT | `frontend/package-lock.json` |
+| `cross-spawn` | `7.1.2` | MIT | `frontend/package-lock.json` |
 | `cryptography` | `Not resolved` | Apache-2.0 OR BSD-3-Clause | `backend/requirements.txt` |
 | `cryptography` | `Not resolved` | Apache-2.0 OR BSD-3-Clause | `pipeline/requirements.txt` |
 | `css-box-model` | `1.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
@@ -678,7 +678,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `get-proto` | `1.0.1` | MIT | `frontend/package-lock.json` |
 | `get-symbol-description` | `1.1.0` | MIT | `frontend/package-lock.json` |
 | `get-tsconfig` | `4.14.3` | MIT | `frontend/package-lock.json` |
-| `glob` | `14.0.3` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `glob` | `14.0.7` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `glob-parent` | `5.1.2` | ISC | `frontend/package-lock.json` |
 | `glob-parent` | `6.0.2` | ISC | `frontend/package-lock.json` |
 | `globals` | `14.0.0` | MIT | `frontend/package-lock.json` |
@@ -809,8 +809,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `mime-db` | `1.52.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `mime-types` | `2.1.35` | MIT | `integrations/jira-forge/package-lock.json` |
 | `min-indent` | `1.0.1` | MIT | `frontend/package-lock.json` |
-| `minimatch` | `11.0.4` | BlueOak-1.0.0 | `frontend/package-lock.json` |
-| `minimatch` | `11.0.4` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `minimatch` | `11.0.11` | BlueOak-1.0.0 | `frontend/package-lock.json` |
+| `minimatch` | `11.0.11` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `minimist` | `1.2.8` | MIT | `frontend/package-lock.json` |
 | `minipass` | `7.1.3` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `mongoengine` | `Not resolved` | MIT | `backend/requirements.txt` |

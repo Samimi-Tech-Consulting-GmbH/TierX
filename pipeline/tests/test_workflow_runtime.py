@@ -1,4 +1,6 @@
 from copy import deepcopy
+import json
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
@@ -346,6 +348,95 @@ async def test_empty_router_candidates_skip_model(environment,monkeypatch,mode):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("codes,confidence,fail_child,expected,reason", [
+    (["endpoint-evidence", "correlation-evidence"], .9, False, 2, "MODEL_ACCEPTED"),
+    (["correlation-evidence"], .9, False, 1, "MODEL_ACCEPTED"),
+    ([], .9, False, 1, "MODEL_NO_MATCH"),
+    (["outside-catalogue"], .9, False, 1, "MODEL_SELECTION_FAILED"),
+    (["endpoint-evidence", "endpoint-evidence"], .9, False, 1, "MODEL_SELECTION_FAILED"),
+    (["endpoint-evidence", "correlation-evidence"], .3, False, 1, "MODEL_BELOW_THRESHOLD"),
+    (["endpoint-evidence", "correlation-evidence"], .9, True, 2, "MODEL_ACCEPTED"),
+])
+async def test_drawn_jira_workflow_runs_selected_children_then_queues_one_report(
+    environment, monkeypatch, codes, confidence, fail_child, expected, reason,
+):
+    from app.workflows import runtime
+    from tierx_workflows.definitions import compile_bundle
+    mongo, db = environment
+    example = json.loads((Path(__file__).resolve().parents[2] / "examples/jira-workflow/multi-playbook.json").read_text())
+    root = {**example["workflow"], "code": "root", "tenant_ids": ["one"], "revision": 1}
+    children = {item["code"]: {**item, "tenant_ids": ["one"], "revision": 1} for item in example["playbooks"]}
+    for row in children.values():
+        mongo.platform.workflow_definitions.insert_one({**row, "enabled": True})
+    bundle = compile_bundle(root, lambda kind, code, rev: children[code], "one", lambda _: {})
+    parent = run(root["configuration"])
+    parent.update(bundle=bundle, input={**parent["input"], "raw_payload": example["fixture"]},
+                  source_reference={"type": "JIRA", "submission_id": "submission", "integration_id": "jira", "issue_key": "TEST-1"})
+    mongo.platform.workflow_jira_submissions.insert_one({"submission_id": "submission", "tenant_id": "one", "integration_id": "jira"})
+    monkeypatch.setattr(WorkflowTools, "profile", AsyncMock(return_value=({
+        "revision": 1, "profile_code": "local-analysis", "model": "protocol-fixture"
+    }, None)))
+    report = {"headline": "Synthetic report", "narrative": "Evidence was reviewed.",
+              "findings": ["Synthetic endpoint evidence"], "confidence": "LOW", "recommended_actions": ["Review evidence"]}
+    async def infer_fixture(_profile, messages, *, api_key, schema, tools):
+        if "codes" in schema["properties"]:
+            return {"result": {"codes": codes, "confidence": confidence, "reason": "Synthetic router fixture"}}
+        if "finding" in schema["properties"]:
+            if fail_child and "related alerts" in messages[0]["content"]:
+                raise NodeFailure("SYNTHETIC_CHILD_FAILURE")
+            return {"result": {"finding": "Evidence reviewed"}}
+        assert '"selected_playbooks"' in messages[1]["content"]
+        return {"result": report}
+    model = AsyncMock(side_effect=infer_fixture)
+    monkeypatch.setattr(runtime, "infer", model)
+    result = await drive(mongo, db, parent)
+    assert result["state"] == ("FAILED" if fail_child else "SUCCEEDED"), result.get("error")
+    router = mongo.tenant.v2_jobs.find_one({"node_id": "route"})
+    assert router["selection"]["reason"] == reason
+    assert router["attempt_count"] > 1
+    assert mongo.tenant.v2_runs.count_documents({"parent_job_id": router["job_id"]}) == expected
+    assert mongo.tenant.v2_model_calls.count_documents({"job_id": router["job_id"]}) == 1
+    if fail_child:
+        assert router["error"]["type"] == "SUBFLOW_FAILED"
+        assert mongo.platform.workflow_jira_deliveries.count_documents({}) == 0
+        assert mongo.tenant.v2_alert_analyses.count_documents({}) == 0
+    else:
+        assert mongo.tenant.v2_alert_analyses.count_documents({}) == 1
+        assert mongo.platform.workflow_jira_deliveries.count_documents({}) == 1
+        delivery = mongo.platform.workflow_jira_deliveries.find_one()
+        assert delivery["state"] == "PENDING" and delivery["analysis"]["narrative"] == report["narrative"]
+
+
+def test_multi_selector_refuses_notification_inside_a_selected_playbook():
+    from tierx_workflows.definitions import compile_bundle
+    from tierx_workflows.graph import GraphError
+    example = json.loads((Path(__file__).resolve().parents[2] / "examples/jira-workflow/multi-playbook.json").read_text())
+    root = {**example["workflow"], "tenant_ids": ["one"], "revision": 1}
+    children = {item["code"]: {**item, "tenant_ids": ["one"], "revision": 1} for item in example["playbooks"]}
+    child = children["endpoint-evidence"]
+    child["configuration"]["nodes"][1] = node("evidence", "notify_jira")
+    child["configuration"]["nodes"][2]["config"] = {}
+    with pytest.raises(GraphError, match="without shared-state writes or notification"):
+        compile_bundle(root, lambda kind, code, rev: children[code], "one", lambda _: {})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("effect", [
+    node("bad", "persist_analysis", input_path="alert"),
+    node("bad", "notify_jira"),
+    node("bad", "llm_tools", tools=["connector:one:write"]),
+    node("bad", "llm_tools", tools=["action:legacy"]),
+])
+async def test_selected_child_runtime_refuses_effectful_nodes(environment, effect):
+    mongo, db = environment
+    parent = run(linear([node("entry", "entry"), effect]))
+    parent["evidence_only"] = True
+    with pytest.raises(NodeFailure, match="EVIDENCE_NODE_NOT_ALLOWED"):
+        await WorkflowTools().execute(db, parent, effect, {"job_id": "child"})
+    assert mongo.tenant.alerts.count_documents({}) == 0
+
+
+@pytest.mark.asyncio
 async def test_failed_reasoning_has_terminal_analysis_status_and_safe_snapshots(environment):
     mongo,db=environment
     parent=run(linear([node("entry","entry"),node("map","normalization",field_mapping={"host.name":"host"}),
@@ -474,7 +565,7 @@ async def test_real_http_tool_agent_and_alert_owned_result(environment, monkeypa
         "input_schema": provider.INPUT, "output_schema": provider.OUTPUT, "retry_safe": True}]}
     mongo.platform.v2_connectors.insert_one({**connector, "credentials": {"nonce": nonce.hex(),
         "ciphertext": AESGCM(b"s" * 32).encrypt(nonce, b"synthetic-protocol-test", b"tierx:connector:v1:assets").hex()}})
-    profile = {"provider": "openai", "base_url": origin + "/v1", "model": "synthetic-protocol-fixture", "profile_code": "synthetic",
+    profile = {"provider": "openai_compatible", "base_url": origin + "/v1", "model": "synthetic-protocol-fixture", "profile_code": "synthetic",
         "revision": 1, "tool_mode": "native", "timeout_seconds": 5}
     async def configured_profile(self, run, code):
         return profile, "synthetic-protocol-test"
@@ -498,3 +589,122 @@ async def test_real_http_tool_agent_and_alert_owned_result(environment, monkeypa
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("revoke", [False, True])
+async def test_workflow_uses_pinned_profiles_per_step_without_provider_fallback(environment, monkeypatch, revoke):
+    import base64
+    import httpx
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from app.workflows import runtime
+    from tierx_workflows.definitions import compile_bundle
+
+    mongo, db = environment
+    monkeypatch.setattr(runtime.settings, "webhook_secret_encryption_key", base64.urlsafe_b64encode(b"k" * 32).decode())
+    profiles = {}
+    for code, provider, url in [
+        ("router", "vllm", "http://127.0.0.1:8000/v1"),
+        ("investigator", "anthropic", "https://api.anthropic.com/v1"),
+        ("writer", "ollama", "http://ollama:11434"),
+    ]:
+        profile = {"profile_code": code, "provider": provider, "base_url": url, "model": f"fixture-{code}",
+                   "enabled": True, "tested": True, "allow_external_data": provider == "anthropic",
+                   "tenant_ids": ["one"], "revision": 1, "tool_mode": "disabled"}
+        profiles[code] = profile
+        nonce = b"x" * 12
+        revision = deepcopy(profile)
+        if provider == "anthropic":
+            revision["credentials"] = {"nonce": nonce.hex(), "ciphertext": AESGCM(b"k" * 32).encrypt(
+                nonce, b"synthetic-token", f"tierx:llm-profile:v1:{code}".encode()).hex()}
+        mongo.platform.v2_llm_profile_revisions.insert_one(revision)
+        mongo.platform.v2_llm_profiles.insert_one({**profile, "revision": 2, "model": "unpublished-change",
+            "allow_external_data": profile["allow_external_data"] and not revoke})
+    example = json.loads((Path(__file__).resolve().parents[2] / "examples/jira-workflow/multi-playbook.json").read_text())
+    root = {**example["workflow"], "code": "root", "tenant_ids": ["one"], "revision": 1}
+    for step in root["configuration"]["nodes"]:
+        if step["id"] in {"route", "report"}:
+            step["config"]["profile_code"] = "router" if step["id"] == "route" else "writer"
+        if step["id"] == "notify":
+            step["config"]["missing_origin"] = "skip"
+    children = {}
+    for item in example["playbooks"]:
+        for step in item["configuration"]["nodes"]:
+            if step["id"] == "evidence":
+                step["config"]["profile_code"] = "investigator"
+        row = {**item, "tenant_ids": ["one"], "enabled": True, "revision": 1}
+        children[row["code"]] = row
+        mongo.platform.workflow_definitions.insert_one(deepcopy(row))
+    parent = run(root["configuration"])
+    parent.update(bundle=compile_bundle(root, lambda kind, code, rev: children[code], "one", lambda _: {}),
+                  resources={"profiles": profiles},
+                  input={**parent["input"], "raw_payload": example["fixture"]})
+    requests = []
+    def handle(request):
+        body = json.loads(request.content)
+        requests.append(body["model"])
+        if body["model"] == "fixture-router":
+            output = json.dumps({"codes": list(children), "confidence": .95, "reason": "Synthetic evidence"})
+            return httpx.Response(200, json={"choices": [{"message": {"content": output}}]})
+        if body["model"] == "fixture-investigator":
+            assert request.headers["x-api-key"] == "synthetic-token"
+            return httpx.Response(200, json={"content": [{"type": "text", "text": '{"finding":"Evidence reviewed"}'}]})
+        assert body["model"] == "fixture-writer"
+        output = {"headline": "Synthetic assessment", "narrative": "Evidence reviewed.", "confidence": "LOW",
+                  "findings": [], "recommended_actions": []}
+        return httpx.Response(200, json={"response": json.dumps(output)})
+    client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(**kw, transport=httpx.MockTransport(handle)))
+    result = await drive(mongo, db, parent)
+    if revoke:
+        assert result["state"] == "FAILED"
+        assert requests == ["fixture-router"]
+        assert mongo.tenant.v2_jobs.count_documents({"error.type": "MODEL_EXTERNAL_DATA_NOT_APPROVED"}) == 2
+        return
+    assert result["state"] == "SUCCEEDED"
+    assert requests == ["fixture-router", "fixture-investigator", "fixture-investigator", "fixture-writer"]
+    calls = list(mongo.tenant.v2_model_calls.find({}, {"response": 0}))
+    assert {(c["provider"], c["model"], c["profile_revision"]) for c in calls} == {
+        ("vllm", "fixture-router", 1), ("anthropic", "fixture-investigator", 1), ("ollama", "fixture-writer", 1)}
+    assert "synthetic-token" not in repr(calls)
+
+
+@pytest.mark.asyncio
+async def test_anthropic_agent_executes_only_its_registered_evidence_tool(environment, monkeypatch):
+    import httpx
+
+    mongo, db = environment
+    profile = {"profile_code": "investigation", "provider": "anthropic",
+               "base_url": "https://api.anthropic.com/v1", "model": "fixture",
+               "revision": 1, "allow_external_data": True, "tool_mode": "native",
+               "enabled": True, "tenant_ids": ["one"]}
+    mongo.platform.v2_llm_profiles.insert_one(dict(profile))
+    schema = {"type": "object", "properties": {"finding": {"type": "string"}},
+              "required": ["finding"], "additionalProperties": False}
+    step = node("investigate", "llm_tools", profile_code="investigation",
+                tools=["alert_evidence"], output_schema=schema)
+    parent = run(linear([node("entry", "entry"), step, node("done", "complete")]))
+    bodies = []
+
+    def handle(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        assert [tool["name"] for tool in body["tools"]] == ["tool_0"]
+        if len(bodies) == 1:
+            return httpx.Response(200, json={"stop_reason": "tool_use", "content": [
+                {"type": "tool_use", "id": "use-evidence", "name": "tool_0", "input": {}}
+            ]})
+        reply = body["messages"][-1]["content"][0]
+        assert reply["type"] == "tool_result" and reply["tool_use_id"] == "use-evidence"
+        assert "synthetic-host" in reply["content"] and "UNTRUSTED" in reply["content"]
+        return httpx.Response(200, json={"stop_reason": "end_turn", "content": [
+            {"type": "text", "text": '{"finding":"Evidence observed"}'}
+        ]})
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(**kw, transport=httpx.MockTransport(handle)))
+    output = await WorkflowTools().agent_loop(db, parent, step, {"job_id": "step"}, {
+        "alert_id": "r", "normalized_payload": {"host.name": "synthetic-host"}},
+        step["config"], profile, "synthetic-secret", [{"role": "user", "content": "Synthetic test"}], schema)
+    assert output == {"finding": "Evidence observed"}
+    assert len(bodies) == 2 and "synthetic-secret" not in repr(bodies)

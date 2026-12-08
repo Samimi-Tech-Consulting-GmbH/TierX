@@ -53,9 +53,17 @@ export function finalComment(submission, config) {
   const content = [
     paragraph(text("TierX analysis completed")),
     paragraph(text(result.headline || "Analysis completed without a headline.")),
-    paragraph(text(result.narrative || "No narrative was returned.")),
+    ...(result.narrative ? [paragraph(text(result.narrative))] : []),
     paragraph(text(`Confidence: ${result.confidence || "UNKNOWN"}`)),
   ];
+  const findings = Array.isArray(result.findings)
+    ? result.findings.filter((item) => typeof item === "string" && item.trim())
+      .slice(0, 16).map((item) => item.slice(0, 500))
+    : [];
+  if (findings.length) {
+    content.push(paragraph(text("Findings:")));
+    content.push(bulletList(findings));
+  }
   if (Array.isArray(result.recommended_actions) && result.recommended_actions.length) {
     content.push(paragraph(text("Recommended actions:")));
     content.push(bulletList(result.recommended_actions));
@@ -106,7 +114,9 @@ async function findExistingComment(issueKey, marker) {
         route`/rest/api/3/issue/${issueKey}/comment?startAt=${startAt}&maxResults=100`,
         { headers: { Accept: "application/json" } },
       );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      throw new Error(`Jira comment lookup failed with HTTP ${response.status}.`);
+    }
     const page = await response.json();
     const found = (page.comments || []).find((comment) =>
       JSON.stringify(comment.body || {}).includes(marker),

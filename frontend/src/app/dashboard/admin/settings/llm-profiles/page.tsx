@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { UserRole } from "@/lib/types";
 import { workflowRequest } from "@/lib/workflows";
+import { modelProviders, providerLabel, toolModeLabel } from "@/lib/workflow-model-profiles";
 import {
   ResourceLibrary,
   EditorBack,
@@ -24,6 +25,7 @@ type Profile = {
   timeout_seconds: number;
   revision: number;
   tested?: boolean;
+  credential_configured?: boolean;
 };
 const initial: Profile = {
   profile_code: "local-analysis",
@@ -104,6 +106,10 @@ export default function Page() {
   const original = profiles.find(
     (p) => p.profile_code === profile.profile_code,
   );
+  const provider = modelProviders[profile.provider as keyof typeof modelProviders];
+  const canRetainKey = original?.credential_configured &&
+    original.provider === profile.provider &&
+    original.base_url.replace(/\/$/, "") === profile.base_url.replace(/\/$/, "");
   const dirty = Boolean(
     apiKey || JSON.stringify(profile) !== JSON.stringify(original || initial),
   );
@@ -127,9 +133,7 @@ export default function Page() {
           description:
             p.model +
             " · " +
-            (p.provider === "ollama"
-              ? "Local Ollama"
-              : "OpenAI-compatible provider"),
+            providerLabel(p.provider) + " · " + toolModeLabel(p.tool_mode),
           metadata:
             "v" +
             p.revision +
@@ -167,7 +171,8 @@ export default function Page() {
       </header>
       <p className="text-sm leading-6 text-muted-foreground">
         Credentials are write-only and encrypted. External inference requires
-        explicit tenant permission. JSON emulation is not native tool calling.
+        platform-admin approval and tenant grants. Approved external models may
+        receive normalized alert fields, upstream findings, and tool evidence.
       </p>
       {message && <p role="status">{message}</p>}
       <section className="rounded-xl border bg-card p-5">
@@ -187,12 +192,14 @@ export default function Page() {
               <input
                 className="w-full rounded border bg-background p-2"
                 disabled={
-                  busy || (field === "profile_code" && profile.revision > 0)
+                  busy || (field === "profile_code" && profile.revision > 0) ||
+                  (field === "base_url" && provider?.fixed)
                 }
                 value={profile[field]}
-                onChange={(e) =>
-                  setProfile({ ...profile, [field]: e.target.value })
-                }
+                onChange={(e) => {
+                  if (field === "base_url") setApiKey("");
+                  setProfile({ ...profile, [field]: e.target.value });
+                }}
               />
             </label>
           ))}
@@ -201,14 +208,18 @@ export default function Page() {
             <select
               className="w-full rounded border bg-background p-2"
               value={profile.provider}
-              onChange={(e) =>
-                setProfile({ ...profile, provider: e.target.value })
-              }
+              onChange={(e) => {
+                const next = e.target.value as keyof typeof modelProviders;
+                setApiKey("");
+                setProfile({
+                  ...profile, provider: next, base_url: modelProviders[next].url,
+                  model: "", allow_external_data: false,
+                });
+              }}
             >
-              <option value="ollama">Ollama</option>
-              <option value="openai_compatible">
-                OpenAI-compatible (include /v1 in base URL)
-              </option>
+              {Object.entries(modelProviders).map(([id, entry]) => (
+                <option key={id} value={id}>{entry.label}</option>
+              ))}
             </select>
           </label>
           <label>
@@ -226,7 +237,7 @@ export default function Page() {
             </select>
           </label>
           <label>
-            Provider API key (leave empty to retain)
+            Provider API key {canRetainKey ? "(leave empty to retain)" : provider?.fixed ? "(required)" : "(optional)"}
             <input
               type="password"
               autoComplete="off"
@@ -242,6 +253,9 @@ export default function Page() {
               "context_tokens",
               "timeout_seconds",
             ] as const
+          ).filter((field) =>
+            (field !== "temperature" || !provider?.fixed) &&
+            (field !== "context_tokens" || profile.provider === "ollama"),
           ).map((field) => (
             <label key={field}>
               {
@@ -302,7 +316,7 @@ export default function Page() {
           Save profile
         </button>
         <button
-          disabled={busy || !profile.revision || dirty}
+          disabled={busy || !profile.revision || dirty || !profile.enabled}
           className="rounded border p-2"
           onClick={() => void submit(true)}
         >

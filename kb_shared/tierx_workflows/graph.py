@@ -55,7 +55,7 @@ PORTS = {
     "dead_letter": set(),
 }
 CONFIG = {
-    "entry": {"input_mode", "source_system", "alert_type", "timestamp_path"},
+    "entry": {"input_mode", "source_system", "alert_type", "timestamp_path", "trigger"},
     "validation": {"schema_id", "schema_version", "critical_fields", "field_mapping"},
     "normalization": {"schema_id", "schema_version", "field_mapping"},
     "fingerprint": {"fields", "window_hours"},
@@ -81,7 +81,7 @@ CONFIG = {
     "dead_letter": set(),
     "playbook_call": {"definition_code", "revision"},
     "agent": {"definition_code", "revision"},
-    "playbook_selector": {"mode", "mappings", "candidates", "fallback", "profile_code", "threshold"},
+    "playbook_selector": {"mode", "mappings", "candidates", "fallback", "profile_code", "threshold", "max_selected"},
     "tool_call": {"connector_code", "tool_name", "arguments", "argument_paths"},
     "python_tool": {"python_tool_code"},
     "kb_deterministic": {"top_k"},
@@ -258,6 +258,11 @@ def validate_graph(graph):
             raise GraphError("Definition reference required")
         if kind == "entry" and cfg.get("input_mode", "envelope") not in {"raw", "envelope"}:
             raise GraphError("Invalid ingestion mode")
+        if kind == "entry" and "trigger" in cfg and (
+            cfg["trigger"] not in ("rest", "jira") or
+            (cfg["trigger"] == "jira" and cfg.get("input_mode") != "raw")
+        ):
+            raise GraphError("Entry trigger must be REST or Jira; Jira requires raw input")
         if kind == "entry" and cfg.get("input_mode") == "raw" and any(
             not isinstance(cfg.get(key), str) or not cfg[key].strip()
             for key in ("source_system", "alert_type", "timestamp_path")
@@ -283,6 +288,7 @@ def validate_graph(graph):
                 cfg.pop("candidates", None)
                 cfg.pop("profile_code", None)
                 cfg.pop("threshold", None)
+                cfg.pop("max_selected", None)
             elif mode == "model_only":
                 cfg.pop("mappings", None)
             if mode in {"model", "model_only"} and cfg.get("candidates", []) == []:
@@ -299,6 +305,11 @@ def validate_graph(graph):
                 raise GraphError("Invalid selector threshold")
             if cfg.get("mode") in {"model", "model_only"} and cfg.get("candidates") and not cfg.get("profile_code"):
                 raise GraphError("Model selector requires a profile")
+            maximum = cfg.get("max_selected", 1)
+            if type(maximum) is not int or not 1 <= maximum <= 4:
+                raise GraphError("Router selection limit must be an integer from 1 to 4")
+            if maximum > 1 and len(set(cfg.get("candidates", []))) < maximum:
+                raise GraphError("Multi-playbook selection needs at least as many distinct candidates as its limit")
         if kind == "persist_analysis" and not isinstance(cfg.get("input_path"), str):
             raise GraphError("Analysis persistence requires an input path")
         for resource in ("profile_code", "action_code", "playbook_id", "schema_id"):

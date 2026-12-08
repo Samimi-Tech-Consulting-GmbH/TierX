@@ -11,7 +11,7 @@ from uuid import NAMESPACE_URL, uuid5
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pymongo import ReturnDocument
 from tierx_workflows import canonical, checksum, decide
-from tierx_workflows.llm import infer, validate_output
+from tierx_workflows.llm import infer, require_approval, validate_output
 from app.core.config import settings
 from app.core.utils import resolve_path
 from app.core.severity import canonical_severity
@@ -566,6 +566,7 @@ class Tools:
         )
         if not current or run["tenant_id"] not in current["tenant_ids"]:
             raise NodeFailure("PROFILE_REVOKED")
+        require_approval(profile, current)
         pinned = await get_database().v2_llm_profile_revisions.find_one(
             {"profile_code": profile["profile_code"], "revision": profile["revision"]}
         )

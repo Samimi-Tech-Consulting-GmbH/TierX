@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { FlowNode } from "@/lib/workflows";
+import { profileUnavailable, providerLabel, toolModeLabel, type ModelProfileOption } from "@/lib/workflow-model-profiles";
 import { PlaybookMultiSelect } from "./playbook-multi-select";
 
 type Definition = {
@@ -344,11 +345,15 @@ export function NodeFields({
   connectors = [],
   pythonTools = [],
   definitions = [],
+  workflowEntry = false,
+  tenantIds = [],
 }: {
   node: FlowNode;
   value: Record<string, unknown>;
   onChange: (value: Record<string, unknown>) => void;
-  profiles: { profile_code: string; model: string }[];
+  profiles: ModelProfileOption[];
+  tenantIds?: string[];
+  workflowEntry?: boolean;
   connectors?: AvailableConnector[];
   pythonTools?: { code: string; name: string }[];
   definitions?: {
@@ -361,6 +366,20 @@ export function NodeFields({
 }) {
   const set = (key: string, item: unknown) =>
     onChange({ ...value, [key]: item });
+  const profileOptions = (needsTools: boolean) => {
+    const selected = String(value.profile_code || "");
+    return <>
+      {selected && !profiles.some((profile) => profile.profile_code === selected) && (
+        <option value={selected} disabled>{selected} · Unavailable</option>
+      )}
+      {profiles.map((profile) => {
+        const reason = profileUnavailable(profile, needsTools, tenantIds);
+        const label = [profile.profile_code, providerLabel(profile.provider), profile.model,
+          reason || `Tested · ${toolModeLabel(profile.tool_mode)}`].filter(Boolean).join(" · ");
+        return <option key={profile.profile_code} value={profile.profile_code} disabled={Boolean(reason)}>{label}</option>;
+      })}
+    </>;
+  };
   const text = (key: string, label: string, placeholder = "") => (
     <label
       key={key}
@@ -518,14 +537,7 @@ export function NodeFields({
                   onChange={(event) => set("profile_code", event.target.value)}
                 >
                   <option value="">Select a routing model</option>
-                  {profiles.map((profile) => (
-                    <option
-                      key={profile.profile_code}
-                      value={profile.profile_code}
-                    >
-                      {profile.profile_code} · {profile.model}
-                    </option>
-                  ))}
+                  {profileOptions(false)}
                 </select>
               </label>
               <PlaybookMultiSelect
@@ -539,6 +551,11 @@ export function NodeFields({
                 onChange={(codes) => set("candidates", codes)}
               />
               {number("threshold", "Minimum selection confidence", 0.7, 0, 1)}
+              {number("max_selected", "Maximum selected playbooks", 1, 1, 4)}
+              <p className="text-xs text-muted-foreground">
+                Multi-selection runs evidence-only playbooks and waits for all
+                of them. Persist and notify once in the parent workflow.
+              </p>
             </>
           )}
         </>
@@ -566,11 +583,30 @@ export function NodeFields({
             The entry receives an authenticated alert. Connect its success port
             to the first processing step.
           </p>
+          {workflowEntry && <label className="block space-y-1.5 text-xs text-muted-foreground">
+            Entry trigger
+            <select
+              className={inputClass}
+              value={String(value.trigger || "")}
+              onChange={(e) =>
+                onChange({
+                  ...value,
+                  trigger: e.target.value || undefined,
+                  ...(e.target.value === "jira" ? { input_mode: "raw" } : {}),
+                })
+              }
+            >
+              <option value="">Unspecified (existing workflows / subflows)</option>
+              <option value="rest">REST / webhook</option>
+              <option value="jira">Jira</option>
+            </select>
+          </label>}
           <label className="block space-y-1.5 text-xs text-muted-foreground">
             Input mode
             <select
               className={inputClass}
               value={String(value.input_mode || "envelope")}
+              disabled={value.trigger === "jira"}
               onChange={(e) => set("input_mode", e.target.value)}
             >
               <option value="envelope">Alert envelope</option>
@@ -745,11 +781,7 @@ export function NodeFields({
               onChange={(e) => set("profile_code", e.target.value)}
             >
               <option value="">Select a tested profile</option>
-              {profiles.map((p) => (
-                <option key={p.profile_code} value={p.profile_code}>
-                  {p.profile_code} · {p.model}
-                </option>
-              ))}
+              {profileOptions(node.type === "llm_tools")}
             </select>
           </label>
           <label className="block space-y-1.5 text-xs text-muted-foreground">

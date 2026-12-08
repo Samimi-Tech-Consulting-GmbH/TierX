@@ -292,6 +292,32 @@ def test_unauthenticated_and_source_rejection(setup):
     assert client.get("/api/v2/tenants/one/flows").status_code in (401, 403)
 
 
+def test_cloud_model_profile_requires_approval_and_never_retargets_key(setup):
+    client, mongo, user = setup
+    user.role = "PLATFORM_ADMIN"
+    path = "/api/v2/admin/llm-profiles/cloud"
+    profile = {"profile_code": "cloud", "provider": "openai", "base_url": "https://api.openai.com/v1",
+               "model": "synthetic-model", "tenant_ids": ["one"], "api_key": "test-key"}
+    assert client.put(path, json=profile).status_code == 422
+    profile["allow_external_data"] = True
+    assert client.put(path, json={**profile, "base_url": "https://not-openai.example/v1"}).status_code == 422
+    assert client.put(path, json={**profile, "tenant_ids": []}).status_code == 422
+    assert client.put(path, json={**profile, "api_key": None}).status_code == 422
+    immutable = client.put(path, json=profile)
+    assert immutable.status_code == 200 and immutable.json()["credential_configured"]
+    assert "test-key" not in immutable.text
+    changed = {**profile, "expected_revision": 1, "api_key": None, "provider": "anthropic",
+               "base_url": "https://api.anthropic.com/v1"}
+    assert client.put(path, json=changed).status_code == 422
+    unchanged = client.put(path, json={**profile, "expected_revision": 1, "api_key": None, "model": "other-model"})
+    assert unchanged.status_code == 200 and unchanged.json()["credential_configured"]
+    revoked = client.put(path, json={**profile, "expected_revision": 2, "api_key": None,
+                                    "enabled": False, "allow_external_data": False})
+    assert revoked.status_code == 200
+    assert client.post(path + "/test").status_code == 422
+    assert not mongo.tierx_platform.v2_llm_profiles.find_one({"profile_code": "cloud"})["allow_external_data"]
+
+
 def test_profile_credentials_encrypted_and_capability_test(setup, monkeypatch):
     client, mongo, user = setup
     user.role = "PLATFORM_ADMIN"
