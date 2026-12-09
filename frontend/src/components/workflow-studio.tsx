@@ -46,6 +46,7 @@ import {
   Upload,
 } from "lucide-react";
 import { WorkflowConnections } from "@/components/workflow-connections";
+import { captureWorkflowThumbnail } from "@/components/workflow-thumbnail";
 import { EditorChrome } from "@/components/dashboard/editor-chrome";
 import {
   ResourceLibrary,
@@ -67,6 +68,7 @@ interface Definition {
   draft_version: number;
   active_revision?: number;
   revision?: number;
+  thumbnail?: string | null;
 }
 type StudioNode = Node<
   { definition: FlowNode; state?: string; inspect?: () => void },
@@ -789,6 +791,14 @@ export function WorkflowStudio({
     if (!draft) return;
     const cfg =
       draft.kind === "agent" ? JSON.parse(agentJson) : draft.configuration;
+    let thumbnail: string | undefined;
+    if (draft.kind !== "agent" && isFlowGraph(cfg)) {
+      try {
+        thumbnail = captureWorkflowThumbnail(cfg);
+      } catch {
+        // The workflow is still saveable if the browser cannot render a thumbnail.
+      }
+    }
     const row = await workflowRequest<Definition>(
       "/admin/workflow-definitions/" +
         draft.kind +
@@ -801,6 +811,7 @@ export function WorkflowStudio({
         enabled: draft.enabled,
         tenant_ids: draft.tenant_ids,
         configuration: cfg,
+        ...(thumbnail ? { thumbnail } : {}),
         expected_version: draft.draft_version,
       },
     );
@@ -808,7 +819,9 @@ export function WorkflowStudio({
     setAgentJson(pretty(row.configuration));
     await load();
     setMessage(
-      "Draft saved. Publish when you are ready to use it for new runs.",
+      draft.kind !== "agent" && !thumbnail
+        ? "Draft saved, but this browser could not generate a preview."
+        : "Draft saved. Publish when you are ready to use it for new runs.",
     );
   }
   function newDefinition(template?: Definition) {
@@ -846,6 +859,7 @@ export function WorkflowStudio({
             id: row.code,
             name: row.name,
             description: row.description,
+            thumbnail: row.thumbnail,
             metadata:
               (row.kind === "agent"
                 ? "Model: " +

@@ -1,4 +1,6 @@
 """Platform-owned reusable definitions; runtime resources remain tenant-local."""
+import base64
+import binascii
 import hashlib
 import secrets
 from copy import deepcopy
@@ -6,7 +8,7 @@ from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from tierx_workflows.definitions import compile_bundle, validate_definition
@@ -40,6 +42,27 @@ class Definition(BaseModel):
     enabled: bool = True
     configuration: dict
     expected_version: int = Field(default=0, ge=0)
+    thumbnail: str | None = Field(default=None, max_length=180_000)
+
+    @field_validator("thumbnail")
+    @classmethod
+    def validate_thumbnail(cls, value):
+        if value is None:
+            return None
+        prefix = "data:image/png;base64,"
+        if not value.startswith(prefix):
+            raise ValueError("Thumbnail must be an inline PNG")
+        try:
+            data = base64.b64decode(value[len(prefix):], validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ValueError("Invalid thumbnail encoding") from exc
+        # Restrict to the preview dimensions and cap the encoded payload above.
+        if (len(data) < 45 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
+                or int.from_bytes(data[16:20], "big") != 640
+                or int.from_bytes(data[20:24], "big") != 360
+                or not data.endswith(b"\x00\x00\x00\x00IEND\xaeB\x60\x82")):
+            raise ValueError("Thumbnail must be a 640 × 360 PNG")
+        return value
 
 
 def published(kind, code, revision=None):
@@ -82,6 +105,8 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
     from tierx_workflows.definitions import CODE
     if not CODE.fullmatch(code):
         raise HTTPException(422, "Invalid immutable definition code")
+    if kind == "agent" and body.thumbnail is not None:
+        raise HTTPException(422, "Only workflows and playbooks support thumbnails")
     try:
         config = validate_definition(kind, body.configuration)
         for tenant_id in set(body.tenant_ids):
@@ -89,9 +114,12 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
     except (GraphError, TypeError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
     collection = platform().workflow_definitions
-    row = {**body.model_dump(exclude={"expected_version"}), "configuration": config,
+    row = {**body.model_dump(exclude={"expected_version", "thumbnail"}), "configuration": config,
            "kind": kind, "code": code, "draft_version": body.expected_version + 1,
            "updated_at": now(), "updated_by": user.user_id}
+    if kind != "agent":
+        # Clear an older preview when saving without an image so it cannot misrepresent this draft.
+        row["thumbnail"] = body.thumbnail
     try:
         if body.expected_version == 0:
             collection.insert_one(deepcopy(row))

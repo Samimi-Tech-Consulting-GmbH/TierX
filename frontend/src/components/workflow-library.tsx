@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { ArrowLeft, ArrowUpRight, Plus, Search, Workflow } from "lucide-react";
 import { listTenantPage } from "@/lib/api";
 import type { TenantDocument } from "@/lib/types";
@@ -8,6 +9,7 @@ import { LibraryLayoutControl } from "@/components/library-layout-control";
 import { useLibraryLayout, type ResourceLibraryId } from "@/lib/display-preferences";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { isWorkflowThumbnail, thumbnailHeight, thumbnailWidth } from "./workflow-thumbnail";
 
 export const studioButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
@@ -36,6 +38,7 @@ export function ResourceLibrary({
     description: string;
     metadata: string;
     status: string;
+    thumbnail?: string | null;
     onOpen: () => void;
   }[];
   loading?: boolean;
@@ -147,28 +150,43 @@ export function ResourceLibrary({
           {filtered.map((item) => (
             <button
               key={item.id}
+              type="button"
+              aria-label={item.name}
               onClick={item.onOpen}
-              className="group flex min-h-48 flex-col rounded-xl border bg-card p-5 text-left transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
+              className="group flex min-h-48 min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
             >
-              <div className="mb-4 flex w-full items-center gap-3">
-                <span className="rounded-lg bg-primary/10 p-2 text-primary">
-                  <Workflow size={20} />
-                </span>
-                <span className="ml-auto rounded-full bg-muted px-2.5 py-1 text-xs">
-                  {item.status}
-                </span>
-                <ArrowUpRight
-                  size={16}
-                  className="text-muted-foreground group-hover:text-primary"
-                />
+              {(library === "workflow" || library === "playbook") && (
+                isWorkflowThumbnail(item.thumbnail) ? (
+                  <Image src={item.thumbnail} alt="" unoptimized width={thumbnailWidth} height={thumbnailHeight}
+                    className="aspect-video w-full border-b object-contain" />
+                ) : (
+                  <span className="flex aspect-video w-full flex-col items-center justify-center gap-2 border-b bg-muted/50 px-3 text-center text-xs text-muted-foreground">
+                    <Workflow size={24} aria-hidden="true" />
+                    No preview yet · save the draft to generate one
+                  </span>
+                )
+              )}
+              <div className="flex w-full flex-1 flex-col p-5">
+                <div className="mb-4 flex w-full items-center gap-3">
+                  <span className="rounded-lg bg-primary/10 p-2 text-primary">
+                    <Workflow size={20} />
+                  </span>
+                  <span className="ml-auto rounded-full bg-muted px-2.5 py-1 text-xs">
+                    {item.status}
+                  </span>
+                  <ArrowUpRight
+                    size={16}
+                    className="text-muted-foreground group-hover:text-primary"
+                  />
+                </div>
+                <h2 className="font-semibold">{item.name}</h2>
+                <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
+                  {item.description || "Open to view and configure."}
+                </p>
+                <p className="mt-auto pt-5 text-xs text-muted-foreground">
+                  {item.metadata}
+                </p>
               </div>
-              <h2 className="font-semibold">{item.name}</h2>
-              <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
-                {item.description || "Open to view and configure."}
-              </p>
-              <p className="mt-auto pt-5 text-xs text-muted-foreground">
-                {item.metadata}
-              </p>
             </button>
           ))}
         </div>
