@@ -116,6 +116,7 @@ export default function Page() {
   if (!editing)
     return (
       <ResourceLibrary
+        library="modelProfiles"
         title="Model profiles"
         description="Choose the local or approved external models your agents and analysis steps can use. Test each saved profile before publishing a workflow."
         createLabel="Add model profile"

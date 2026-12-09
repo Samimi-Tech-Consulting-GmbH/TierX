@@ -4,12 +4,17 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowUpRight, Plus, Search, Workflow } from "lucide-react";
 import { listTenantPage } from "@/lib/api";
 import type { TenantDocument } from "@/lib/types";
+import { LibraryLayoutControl } from "@/components/library-layout-control";
+import { useLibraryLayout, type ResourceLibraryId } from "@/lib/display-preferences";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 
 export const studioButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
 export const studioPrimary = `${studioButton} !border-primary !bg-primary !text-primary-foreground hover:!bg-primary/90`;
 
 export function ResourceLibrary({
+  library,
   title,
   description,
   createLabel,
@@ -20,6 +25,7 @@ export function ResourceLibrary({
   children,
   navigation,
 }: {
+  library: ResourceLibraryId;
   title: string;
   description: string;
   createLabel: string;
@@ -38,6 +44,7 @@ export function ResourceLibrary({
   navigation?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
+  const [layout] = useLibraryLayout(library);
   const filtered = items.filter((item) =>
     `${item.name} ${item.description} ${item.id}`
       .toLowerCase()
@@ -85,6 +92,9 @@ export function ResourceLibrary({
             {filtered.length} {filtered.length === 1 ? "item" : "items"}
           </span>
         )}
+        <div className="sm:ml-auto">
+          <LibraryLayoutControl library={library} label={`${title} layout`} />
+        </div>
       </div>
       {loading ? (
         <p role="status" className="py-20 text-center text-muted-foreground">
@@ -94,6 +104,44 @@ export function ResourceLibrary({
         <p className="py-12 text-center text-sm text-muted-foreground">
           The library could not be loaded. Refresh to try again.
         </p>
+      ) : filtered.length && layout === "table" ? (
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <Table aria-label={title}>
+            <TableHeader className="bg-muted/50">
+              <TableRow>
+                <TableHead scope="col" className="px-4">Name</TableHead>
+                <TableHead scope="col" className="px-4">Status</TableHead>
+                <TableHead scope="col" className="hidden px-4 md:table-cell">Details</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell className="whitespace-normal px-4">
+                    <button
+                      type="button"
+                      onClick={item.onOpen}
+                      className="inline-flex min-h-10 items-center gap-2 text-left font-semibold text-primary underline-offset-4 hover:underline"
+                    >
+                      <span className="break-words [overflow-wrap:anywhere]">{item.name}</span>
+                      <ArrowUpRight size={14} className="shrink-0" aria-hidden="true" />
+                    </button>
+                    {item.description && (
+                      <p className="mb-1 line-clamp-1 max-w-prose text-xs text-muted-foreground" title={item.description}>
+                        {item.description}
+                      </p>
+                    )}
+                    <p className="mb-1 text-xs text-muted-foreground [overflow-wrap:anywhere] md:hidden">{item.metadata}</p>
+                  </TableCell>
+                  <TableCell className="px-4"><Badge variant="secondary">{item.status}</Badge></TableCell>
+                  <TableCell className="hidden max-w-56 whitespace-normal px-4 text-xs text-muted-foreground [overflow-wrap:anywhere] md:table-cell">
+                    {item.metadata}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       ) : filtered.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => (

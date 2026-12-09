@@ -224,6 +224,7 @@ export default function PythonToolsPage() {
   if (!draft)
     return (
       <ResourceLibrary
+        library="pythonTools"
         title="Python tools"
         navigation={<ToolNavigation active="python" />}
         description="Versioned Python functions in disposable containers. Only approved network destinations are reachable; no instance credentials or files are provided."

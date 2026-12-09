@@ -24,6 +24,7 @@ import {
   LayoutDashboard,
   Network,
   LibraryBig,
+  List,
   Plug,
   ScanSearch,
   Settings,
@@ -124,8 +125,10 @@ function settingsMenuItems(
   role: UserRole | undefined,
   tenantId: string | null,
 ): SettingsMenuItem[] {
+  const display = { href: "/preferences", label: "Display preferences", icon: List };
   if (role === UserRole.PLATFORM_ADMIN) {
     return [
+      display,
       tenantId && tenantId !== ALL_TENANTS
         ? {
             href: `/dashboard/admin/tenants/${tenantId}`,
@@ -168,6 +171,7 @@ function settingsMenuItems(
 
   if (role === UserRole.TENANT_ADMIN && tenantId) {
     return [
+      display,
       {
         href: `/dashboard/${tenantId}/settings`,
         label: "Tenant settings",
@@ -177,7 +181,7 @@ function settingsMenuItems(
     ];
   }
 
-  return [];
+  return role ? [display] : [];
 }
 
 function tenantNavItems(tenantId: string, isPlatformAdmin: boolean): NavItem[] {

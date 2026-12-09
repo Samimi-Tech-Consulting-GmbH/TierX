@@ -833,6 +833,7 @@ export function WorkflowStudio({
   if (!draft)
     return (
       <ResourceLibrary
+        library={initialKind}
         title={copy.title}
         description={copy.description}
         createLabel={"Create " + initialKind}

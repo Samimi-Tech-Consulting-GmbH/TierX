@@ -87,6 +87,7 @@ export default function Page() {
   if (!editing)
     return (
       <ResourceLibrary
+        library="connectors"
         title="Tools & integrations"
         navigation={<ToolNavigation active="connectors" />}
         description="Connect approved REST and MCP providers. Agents and workflows can use only the tools you authorize."
