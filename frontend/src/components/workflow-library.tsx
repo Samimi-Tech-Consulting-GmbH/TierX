@@ -351,6 +351,7 @@ export function TenantSelection({
       {total > 25 && (
         <div className="flex items-center gap-3 text-xs">
           <button
+            type="button"
             className="underline disabled:opacity-40"
             disabled={page === 0}
             onClick={() => setPage(page - 1)}
@@ -361,6 +362,7 @@ export function TenantSelection({
             {page + 1} / {Math.ceil(total / 25)}
           </span>
           <button
+            type="button"
             className="underline disabled:opacity-40"
             disabled={(page + 1) * 25 >= total}
             onClick={() => setPage(page + 1)}

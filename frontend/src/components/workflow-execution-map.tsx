@@ -4,11 +4,14 @@ import { useTheme } from "next-themes";
 import { useMemo, useState } from "react";
 import {
   Background,
+  BaseEdge,
   Controls,
   Handle,
   MiniMap,
   Position,
   ReactFlow,
+  getBezierPath,
+  type EdgeProps,
   type NodeProps,
   type Viewport,
 } from "@xyflow/react";
@@ -31,6 +34,7 @@ import { formatDurationMs } from "@/lib/duration";
 import { formatLocaleDateTime } from "@/lib/datetime";
 import {
   callsFor,
+  EXECUTION_COLUMN_GAP,
   isRecordedJob,
   executionMap,
   orderedNodes,
@@ -139,6 +143,21 @@ function ExecutionCard({ data }: NodeProps<ExecutionNode>) {
   );
 }
 const nodeTypes = { execution: ExecutionCard };
+
+function ExecutionRoute(props: EdgeProps) {
+  const [path] = getBezierPath(props);
+  const showLabel = props.targetX - props.sourceX >= EXECUTION_COLUMN_GAP - 4;
+  return <BaseEdge id={props.id} path={path} style={props.style} markerEnd={props.markerEnd}
+    label={showLabel ? props.label : undefined}
+    labelX={props.sourceX + EXECUTION_COLUMN_GAP / 2}
+    labelY={props.sourceY}
+    labelStyle={{ fill: "var(--foreground)", fontSize: 10 }}
+    labelBgStyle={{ fill: "var(--card)" }}
+    labelBgPadding={[3, 2]}
+    labelBgBorderRadius={3}
+  />;
+}
+const edgeTypes = { "execution-route": ExecutionRoute };
 
 function Json({ value }: { value: unknown }) {
   return (
@@ -509,6 +528,7 @@ export function WorkflowExecutionMap({ execution }: { execution: Execution }) {
             nodes={nodes}
             edges={map.edges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             defaultViewport={viewport}
             onMoveEnd={(_, value) => setViewport(value)}
             fitView={!viewport}

@@ -268,6 +268,20 @@ export type ExecutionNodeData = Record<string, unknown> & {
 };
 export type ExecutionNode = Node<ExecutionNodeData>;
 export const stepId = (run: string, node: string) => `step:${run}:${node}`;
+export const EXECUTION_COLUMN_GAP = 64;
+
+function branchLabel(port: string, source?: FlowNode): string | undefined {
+  if (source?.type === "fork" && Array.isArray(source.config.branches)) {
+    const index = source.config.branches.indexOf(port);
+    if (index >= 0) return `Branch ${index + 1}`;
+  }
+  switch (port) {
+    case "true": return "True";
+    case "false": return "False";
+    case "error": return "Error";
+    default: return undefined;
+  }
+}
 
 /** Longest-path columns preserve forks and joins; saved editor coordinates are not execution order. */
 export function orderedNodes(run: ExecutionRun) {
@@ -443,7 +457,7 @@ export function executionMap(
         y += sizes.get(node.id)!.height + 36;
       }
       maxHeight = Math.max(maxHeight, y);
-      x += columnWidths.get(rank)! + 64;
+      x += columnWidths.get(rank)! + EXECUTION_COLUMN_GAP;
     }
     for (const edge of run.graph?.edges || []) {
       const source = run.nodes?.find((job) => job.node_id === edge.source),
@@ -465,13 +479,14 @@ export function executionMap(
         source: stepId(run.run_id, edge.source),
         target: stepId(run.run_id, edge.target),
         sourceHandle: edge.sourceHandle || "success",
-        label: `${edge.sourceHandle || "success"} · ${observed ? "recorded route" : "no traversal recorded"}`,
+        type: "execution-route",
+        label: branchLabel(edge.sourceHandle || "success", sourceNode),
+        ariaLabel: `${edge.sourceHandle || "success"} · ${observed ? "recorded route" : "no traversal recorded"}`,
         style: {
           stroke: observed ? "#34d399" : "#71717a",
           strokeWidth: observed ? 2 : 1,
           strokeDasharray: observed ? undefined : "5 4",
         },
-        labelStyle: { fill: "#a1a1aa", fontSize: 10 },
       });
     }
     const size = {

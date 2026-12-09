@@ -282,9 +282,31 @@ describe("Complete execution loading and layout", () => {
     expect(left.position.x).toBe(right.position.x);
     expect(left.position.y).not.toBe(right.position.y);
     expect(join.position.x).toBeGreaterThan(left.position.x);
+    expect(result.edges.map((edge) => edge.label)).toEqual([
+      undefined, "Branch 1", "Branch 2", undefined, undefined, undefined, "Error",
+    ]);
+    expect(result.edges[0].ariaLabel).toBe("success · recorded route");
+    const fork = result.nodes.find((node) => node.id === stepId("r", "fork"))!;
+    expect(left.position.x - fork.position.x - Number(fork.style?.width)).toBeGreaterThanOrEqual(64);
     expect(
       result.edges.find((edge) => edge.id === "run:r:e6")?.style
         ?.strokeDasharray,
     ).toBe("5 4");
+  });
+  it("keeps decision labels short while preserving traversal details", () => {
+    const [root] = executionFixture();
+    root.graph = {
+      format_version: "2.0",
+      nodes: [{ id: "choice", type: "decision", config: {} },
+        { id: "yes", type: "complete", config: {} }, { id: "no", type: "complete", config: {} }],
+      edges: [{ id: "yes", source: "choice", target: "yes", sourceHandle: "true" },
+        { id: "no", source: "choice", target: "no", sourceHandle: "false" }],
+    };
+    root.nodes = [{ job_id: "choice", node_id: "choice", state: "SUCCEEDED", port: "true" },
+      { job_id: "yes", node_id: "yes", state: "SUCCEEDED" }];
+    const { edges } = executionMap({ root, runs: [root], issues: [] });
+    expect(edges.map((edge) => [edge.label, edge.ariaLabel])).toEqual([
+      ["True", "true · recorded route"], ["False", "false · no traversal recorded"],
+    ]);
   });
 });

@@ -42,12 +42,25 @@ const initial: Profile = {
   timeout_seconds: 120,
   revision: 0,
 };
+
+function editableFields(profile: Profile) {
+  return {
+    ...Object.fromEntries(
+      Object.keys(initial).filter((key) => key !== "revision")
+        .map((key) => [key, profile[key as keyof Profile]]),
+    ),
+    context_tokens: profile.context_tokens ?? initial.context_tokens,
+    tenant_ids: [...profile.tenant_ids].sort(),
+  };
+}
+
 export default function Page() {
   const { user } = useAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]),
     [profile, setProfile] = useState(initial);
   const [apiKey, setApiKey] = useState(""),
     [message, setMessage] = useState(""),
+    [savedMessage, setSavedMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false),
     [loading, setLoading] = useState(true);
@@ -62,12 +75,6 @@ export default function Page() {
     setBusy(true);
     setMessage("");
     try {
-      const revision = profile.revision;
-      const fields = Object.fromEntries(
-        Object.keys(initial)
-          .filter((k) => k !== "revision")
-          .map((k) => [k, profile[k as keyof Profile]]),
-      );
       const row = test
         ? (
             await workflowRequest<{ profile: Profile }>(
@@ -79,22 +86,22 @@ export default function Page() {
             `/admin/llm-profiles/${profile.profile_code}`,
             "PUT",
             {
-              ...fields,
-              expected_revision: revision,
+              ...editableFields(profile),
+              expected_revision: profile.revision,
               ...(apiKey ? { api_key: apiKey } : {}),
             },
           );
       setProfile(row);
       setApiKey("");
-      setProfiles(
-        (await workflowRequest<{ items: Profile[] }>("/admin/llm-profiles"))
-          .items,
-      );
-      setMessage(
-        test
-          ? "Configured protocol and structured inference passed."
-          : "Saved. Test before referencing this revision in a workflow.",
-      );
+      setProfiles((previous) => previous.some((item) => item.profile_code === row.profile_code)
+        ? previous.map((item) => item.profile_code === row.profile_code ? row : item)
+        : [...previous, row]);
+      if (test) {
+        setMessage("Configured protocol and structured inference passed.");
+      } else {
+        setSavedMessage("Profile saved.");
+        setEditing(false);
+      }
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Operation failed");
     } finally {
@@ -111,7 +118,8 @@ export default function Page() {
     original.provider === profile.provider &&
     original.base_url.replace(/\/$/, "") === profile.base_url.replace(/\/$/, "");
   const dirty = Boolean(
-    apiKey || JSON.stringify(profile) !== JSON.stringify(original || initial),
+    apiKey || JSON.stringify(editableFields(profile)) !==
+      JSON.stringify(editableFields(profile.revision ? original || profile : initial)),
   );
   if (!editing)
     return (
@@ -122,11 +130,13 @@ export default function Page() {
         createLabel="Add model profile"
         loading={loading}
         error={message}
+        navigation={savedMessage && <p role="status">{savedMessage}</p>}
         onCreate={() => {
           setProfile(initial);
           setApiKey("");
           setEditing(true);
           setMessage("");
+          setSavedMessage("");
         }}
         items={profiles.map((p) => ({
           id: p.profile_code,
@@ -147,6 +157,7 @@ export default function Page() {
             setApiKey("");
             setEditing(true);
             setMessage("");
+            setSavedMessage("");
           },
         }))}
       />
@@ -156,6 +167,7 @@ export default function Page() {
       <EditorBack
         label="Back to model profiles"
         onClick={() => {
+          if (busy) return;
           if (dirty && !confirm("Discard unsaved profile changes?")) return;
           setEditing(false);
           setApiKey("");
@@ -176,6 +188,11 @@ export default function Page() {
         receive normalized alert fields, upstream findings, and tool evidence.
       </p>
       {message && <p role="status">{message}</p>}
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy) void submit();
+      }}>
+      <fieldset disabled={busy} className="space-y-6">
       <section className="rounded-xl border bg-card p-5">
         <h2 className="mb-5 text-lg font-semibold">
           Model connection & limits
@@ -310,13 +327,14 @@ export default function Page() {
       />
       <div className="flex gap-3">
         <button
+          type="submit"
           disabled={busy}
           className="rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-          onClick={() => void submit()}
         >
           Save profile
         </button>
         <button
+          type="button"
           disabled={busy || !profile.revision || dirty || !profile.enabled}
           className="rounded border p-2"
           onClick={() => void submit(true)}
@@ -324,6 +342,8 @@ export default function Page() {
           Test saved profile
         </button>
       </div>
+      </fieldset>
+      </form>
     </main>
   );
 }
