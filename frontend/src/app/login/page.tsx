@@ -190,22 +190,7 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-10 text-center text-base text-muted-foreground">
-            Noch kein Konto?{" "}
-            <button
-              type="button"
-              onClick={() =>
-                notProvisioned(
-                  "Konten werden von Ihrer Plattform- oder Mandanten-Administration angelegt.",
-                )
-              }
-              className="text-primary transition-colors hover:text-primary/80"
-            >
-              Jetzt registrieren
-            </button>
-          </p>
-
-          <div className="mt-14 text-center text-xs text-muted-foreground">
+          <div className="mt-10 text-center text-xs text-muted-foreground">
             <Link href="/legal/source" className="underline">AGPL-Quellcode</Link>
           </div>
         </div>
