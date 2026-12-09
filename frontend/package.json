@@ -9,7 +9,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test scripts/minimatch-compat-check.mjs && vitest run"
+    "design:tokens": "node scripts/design-tokens.mjs",
+    "test": "node scripts/design-tokens.mjs --check && node --test scripts/minimatch-compat-check.mjs && vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

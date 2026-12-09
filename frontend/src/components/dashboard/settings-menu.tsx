@@ -48,7 +48,7 @@ export function SettingsMenu({
       <Link
         href={item.href}
         onClick={onNavigate}
-        className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-[#d4d4d4] transition-colors hover:bg-white/5 hover:text-foreground"
+        className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <item.icon className="size-4 shrink-0" />
         <span className="truncate">{item.label}</span>
@@ -66,8 +66,8 @@ export function SettingsMenu({
         className={cn(
           "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors",
           open
-            ? "bg-white/10 text-foreground"
-            : "text-[#d4d4d4] hover:bg-white/5 hover:text-foreground",
+            ? "bg-brand-container text-on-brand-container"
+            : "text-foreground hover:bg-muted hover:text-foreground",
         )}
       >
         <Settings className="size-4 shrink-0" />
@@ -78,7 +78,7 @@ export function SettingsMenu({
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full left-0 z-30 mb-2 w-full overflow-hidden rounded-lg border border-[#404040] bg-card p-1 shadow-lg"
+          className="absolute bottom-full left-0 z-30 mb-2 w-full overflow-hidden rounded-lg border border-border bg-card p-1 shadow-lg"
         >
           {items.map((item) => (
             <Link
@@ -89,7 +89,7 @@ export function SettingsMenu({
                 setOpen(false);
                 onNavigate?.();
               }}
-              className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-[#d4d4d4] transition-colors hover:bg-white/5 hover:text-foreground"
+              className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <item.icon className="size-4 shrink-0" />
               <span className="truncate">{item.label}</span>

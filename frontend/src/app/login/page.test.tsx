@@ -17,6 +17,21 @@ beforeEach(() => {
 });
 
 describe("login password-manager support", () => {
+  it("keeps the AGPL source link without placeholder legal labels", () => {
+    render(<LoginPage />);
+    expect(screen.getByRole("link", { name: "AGPL-Quellcode" })).toHaveAttribute("href", "/legal/source");
+    expect(screen.queryByText("Datenschutz")).not.toBeInTheDocument();
+    expect(screen.queryByText("Impressum")).not.toBeInTheDocument();
+    expect(screen.queryByText("•")).not.toBeInTheDocument();
+  });
+
+  it("does not offer public signup on an administrator-managed instance", () => {
+    render(<LoginPage />);
+    expect(screen.queryByText("Noch kein Konto?")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Jetzt registrieren" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Anmelden" })).toBeVisible();
+  });
+
   it("exposes stable credential names and standard autocomplete hints", () => {
     render(<LoginPage />);
     expect(screen.getByLabelText("Benutzername")).toHaveAttribute("name", "email");

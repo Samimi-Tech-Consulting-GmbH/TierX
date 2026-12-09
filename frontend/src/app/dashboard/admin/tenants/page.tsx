@@ -148,7 +148,7 @@ export default function AdminTenantsPage() {
             value={draftStatus}
             onValueChange={(v) => setDraftStatus(v ?? "ALL")}
           >
-            <SelectTrigger className="h-10 w-[180px] bg-[#404040]">
+            <SelectTrigger className="h-10 w-[180px] bg-muted">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
             <SelectContent>
@@ -167,7 +167,7 @@ export default function AdminTenantsPage() {
             placeholder="Search slug or display name…"
             value={draftSearch}
             onChange={(e) => setDraftSearch(e.target.value)}
-            className="h-10 bg-[#404040] pl-9"
+            className="h-10 bg-muted pl-9"
           />
         </div>
 
@@ -196,7 +196,7 @@ export default function AdminTenantsPage() {
             {Array.from({ length: 5 }).map((_, index) => (
               <div
                 key={index}
-                className="h-10 w-full animate-pulse rounded bg-white/5"
+                className="h-10 w-full animate-pulse rounded bg-muted"
               />
             ))}
           </div>
@@ -232,7 +232,7 @@ export default function AdminTenantsPage() {
                       TABLE_ROW,
                       highlightId === tenant.tenant_id
                         ? "bg-primary/10"
-                        : "hover:bg-white/5",
+                        : "hover:bg-muted",
                     )}
                   >
                     <td className="px-6 py-4 text-sm font-medium text-foreground">
@@ -264,7 +264,7 @@ export default function AdminTenantsPage() {
                           tenant.allowed_source_systems.map((source) => (
                             <span
                               key={source}
-                              className="rounded-md bg-[#404040] px-2.5 py-1 text-xs text-[#d4d4d4]"
+                              className="rounded-md bg-muted px-2.5 py-1 text-xs text-foreground"
                             >
                               {source}
                             </span>

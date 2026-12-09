@@ -87,6 +87,7 @@ export default function Page() {
   if (!editing)
     return (
       <ResourceLibrary
+        library="connectors"
         title="Tools & integrations"
         navigation={<ToolNavigation active="connectors" />}
         description="Connect approved REST and MCP providers. Agents and workflows can use only the tools you authorize."
@@ -209,7 +210,7 @@ export default function Page() {
               }
             />
             {value.timeout_seconds > 300 && (
-              <span className="block text-xs text-amber-500">
+              <span className="block text-xs text-on-warning-container">
                 This tool may delay the workflow for up to 30 minutes.
               </span>
             )}

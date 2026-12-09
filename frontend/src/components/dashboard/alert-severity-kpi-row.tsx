@@ -23,26 +23,26 @@ export function AlertSeverityKpiRow({
     {
       label: "Critical",
       value: stats?.severity.CRITICAL,
-      icon: <ShieldAlert className="size-5 text-[#f87171]" />,
-      iconClass: "bg-[#dc2626]/20",
+      icon: <ShieldAlert className="size-5 text-on-danger-container" />,
+      iconClass: "bg-danger-container",
     },
     {
       label: "High",
       value: stats?.severity.HIGH,
-      icon: <TriangleAlert className="size-5 text-[#fbbf24]" />,
-      iconClass: "bg-[#d97706]/20",
+      icon: <TriangleAlert className="size-5 text-on-warning-container" />,
+      iconClass: "bg-warning-container",
     },
     {
       label: "Medium",
       value: stats?.severity.MEDIUM,
-      icon: <CircleAlert className="size-5 text-[#fde047]" />,
-      iconClass: "bg-[#eab308]/20",
+      icon: <CircleAlert className="size-5 text-on-warning-container" />,
+      iconClass: "bg-warning-container",
     },
     {
       label: "Low",
       value: stats?.severity.LOW,
-      icon: <ShieldCheck className="size-5 text-[#60a5fa]" />,
-      iconClass: "bg-[#2563eb]/20",
+      icon: <ShieldCheck className="size-5 text-on-brand-container" />,
+      iconClass: "bg-brand-container",
     },
   ];
 
@@ -70,7 +70,7 @@ export function AlertSeverityKpiRow({
         </p>
       ) : null}
       {!loading && !error && (stats?.severity.UNKNOWN ?? 0) > 0 ? (
-        <p role="alert" className="text-xs text-[#fbbf24]">
+        <p role="alert" className="text-xs text-on-warning-container">
           {stats?.severity.UNKNOWN.toLocaleString("en-US")} filtered alert(s) have
           unknown severity and are not included in the four cards.
         </p>

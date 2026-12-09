@@ -77,7 +77,7 @@ export function Pagination({
         onClick={() => onPageChange(Math.max(page - 1, 0))}
         disabled={page === 0}
         aria-label="Previous page"
-        className={cn(BOX, "bg-[#404040] text-[#d4d4d4] hover:bg-[#4a4a4a]")}
+        className={cn(BOX, "bg-muted text-foreground hover:bg-muted")}
       >
         <ChevronLeft className="size-4" />
       </button>
@@ -101,7 +101,7 @@ export function Pagination({
               BOX,
               entry === page
                 ? "bg-primary font-bold text-primary-foreground"
-                : "bg-[#404040] text-[#d4d4d4] hover:bg-[#4a4a4a]",
+                : "bg-muted text-foreground hover:bg-muted",
             )}
           >
             {entry + 1}
@@ -114,7 +114,7 @@ export function Pagination({
         onClick={() => onPageChange(Math.min(page + 1, pageCount - 1))}
         disabled={page >= pageCount - 1}
         aria-label="Next page"
-        className={cn(BOX, "bg-[#404040] text-[#d4d4d4] hover:bg-[#4a4a4a]")}
+        className={cn(BOX, "bg-muted text-foreground hover:bg-muted")}
       >
         <ChevronRight className="size-4" />
       </button>
@@ -154,7 +154,7 @@ export function TablePaginationFooter({
           value={String(pageSize)}
           onValueChange={(v) => onPageSizeChange(Number(v ?? PAGE_SIZES[1]))}
         >
-          <SelectTrigger className="h-9 w-[84px] bg-[#404040]">
+          <SelectTrigger className="h-9 w-[84px] bg-muted">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

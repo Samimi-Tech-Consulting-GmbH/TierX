@@ -18,25 +18,25 @@ const KPIS: KpiSpec[] = [
     key: "critical_alerts",
     label: "Critical Alerts",
     icon: Bell,
-    accent: "bg-[#dc2626]",
+    accent: "bg-danger-container text-on-danger-container",
   },
   {
     key: "open_alerts",
     label: "Open Alerts",
     icon: TriangleAlert,
-    accent: "bg-[#d97706]",
+    accent: "bg-warning-container text-on-warning-container",
   },
   {
     key: "active_clusters",
     label: "Active Clusters",
     icon: Network,
-    accent: "bg-primary",
+    accent: "bg-brand-container text-on-brand-container",
   },
   {
     key: "resolved_incidents",
     label: "Resolved Incidents",
     icon: CircleCheck,
-    accent: "bg-[#16a34a]",
+    accent: "bg-success-container text-on-success-container",
   },
 ];
 
@@ -57,21 +57,21 @@ export function PlatformKpiRow({
         {KPIS.map(({ key, label, icon: Icon, accent }) => (
           <div
             key={key}
-            className="flex items-center gap-4 rounded-lg bg-card px-6 py-5"
+            className="flex items-center gap-4 rounded-lg border bg-card px-5 py-5"
           >
             <span
               className={cn(
-                "flex size-12 shrink-0 items-center justify-center rounded-lg",
+                "flex size-12 shrink-0 items-center justify-center rounded-md",
                 accent,
               )}
             >
-              <Icon className="size-6 text-white" />
+              <Icon className="size-5" />
             </span>
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{label}</p>
-              <div className="mt-1 text-2xl font-bold">
+              <div className="mt-1 text-2xl font-semibold tabular-nums">
                 {loading ? (
-                  <span className="inline-block h-7 w-14 animate-pulse rounded bg-white/10" />
+                  <span className="inline-block h-7 w-14 animate-pulse rounded bg-muted" />
                 ) : error ? (
                   <span className="text-muted-foreground">–</span>
                 ) : (
@@ -90,7 +90,7 @@ export function PlatformKpiRow({
       )}
 
       {!error && !loading && summary?.coverage?.partial && (
-        <p role="alert" className="text-xs text-[#fbbf24]">
+        <p role="alert" className="text-xs text-on-warning-container">
           Partial data: {summary.coverage.failed_tenants} of{" "}
           {summary.coverage.eligible_tenants} tenant(s) could not be read. The
           displayed totals are incomplete.

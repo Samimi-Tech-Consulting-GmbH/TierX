@@ -298,7 +298,7 @@ export default function JiraIntegrationsPage() {
                 className={`w-full rounded-xl p-4 text-left ring-1 transition-colors ${
                   selectedId === connection.integration_id
                     ? "bg-primary/10 ring-primary"
-                    : "bg-card ring-foreground/10 hover:bg-white/5"
+                    : "bg-card ring-foreground/10 hover:bg-muted"
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">

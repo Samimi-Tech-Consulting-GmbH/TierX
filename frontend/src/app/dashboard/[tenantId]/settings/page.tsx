@@ -187,21 +187,21 @@ export default function TenantSettingsPage() {
         </p>
         <div className="mt-5 space-y-4">
           <div className="space-y-2">
-            <Label className="text-xs text-[#a3a3a3]">Display name</Label>
+            <Label className="text-xs text-muted-foreground">Display name</Label>
             <Input
               value={displayNameReadonly}
               readOnly
               disabled
-              className="h-10 bg-[#404040]"
+              className="h-10 bg-muted"
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs text-[#a3a3a3]">Tenant ID</Label>
+            <Label className="text-xs text-muted-foreground">Tenant ID</Label>
             <div className="flex items-center gap-2">
               <Input
                 value={tenantId}
                 readOnly
-                className="h-10 bg-[#404040] font-mono text-sm"
+                className="h-10 bg-muted font-mono text-sm"
               />
               <Button
                 type="button"
@@ -217,19 +217,19 @@ export default function TenantSettingsPage() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label className="text-xs text-[#a3a3a3]" htmlFor="ts-email">
+            <Label className="text-xs text-muted-foreground" htmlFor="ts-email">
               Contact email
             </Label>
             <Input
               id="ts-email"
               type="email"
-              className="h-10 bg-[#404040]"
+              className="h-10 bg-muted"
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs text-[#a3a3a3]">
+            <Label className="text-xs text-muted-foreground">
               Allowed source systems
             </Label>
             <p className="text-sm text-muted-foreground">
@@ -251,12 +251,12 @@ export default function TenantSettingsPage() {
         </p>
         <div className="mt-5 max-w-md space-y-4">
           <div className="space-y-2">
-            <Label className="text-xs text-[#a3a3a3]" htmlFor="ts-sim">
+            <Label className="text-xs text-muted-foreground" htmlFor="ts-sim">
               Similarity threshold (0.0 – 1.0)
             </Label>
             <Input
               id="ts-sim"
-              className="h-10 bg-[#404040]"
+              className="h-10 bg-muted"
               type="number"
               step="0.01"
               min={0}
@@ -266,12 +266,12 @@ export default function TenantSettingsPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs text-[#a3a3a3]" htmlFor="ts-workers">
+            <Label className="text-xs text-muted-foreground" htmlFor="ts-workers">
               Worker concurrency
             </Label>
             <Input
               id="ts-workers"
-              className="h-10 bg-[#404040]"
+              className="h-10 bg-muted"
               type="number"
               min={1}
               step={1}
@@ -280,12 +280,12 @@ export default function TenantSettingsPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs text-[#a3a3a3]" htmlFor="ts-model">
+            <Label className="text-xs text-muted-foreground" htmlFor="ts-model">
               Default model name
             </Label>
             <Input
               id="ts-model"
-              className="h-10 bg-[#404040]"
+              className="h-10 bg-muted"
               value={model}
               onChange={(e) => setModel(e.target.value)}
               placeholder="phi3"

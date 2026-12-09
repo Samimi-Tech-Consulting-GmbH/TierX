@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
 
 const ROLE_TONE: Record<string, string> = {
   [UserRole.PLATFORM_ADMIN]: "bg-primary",
-  [UserRole.TENANT_ADMIN]: "bg-[#2563eb]",
-  [UserRole.TENANT_OPERATOR]: "bg-[#525252]",
+  [UserRole.TENANT_ADMIN]: "bg-brand-container",
+  [UserRole.TENANT_OPERATOR]: "bg-muted",
 };
 
 export default function UsersPage() {
@@ -73,7 +73,7 @@ export default function UsersPage() {
             {Array.from({ length: 5 }).map((_, index) => (
               <div
                 key={index}
-                className="h-10 w-full animate-pulse rounded bg-white/5"
+                className="h-10 w-full animate-pulse rounded bg-muted"
               />
             ))}
           </div>
@@ -103,7 +103,7 @@ export default function UsersPage() {
                       <span
                         className={cn(
                           PILL,
-                          ROLE_TONE[u.role] ?? "bg-[#525252]",
+                          ROLE_TONE[u.role] ?? "bg-muted",
                         )}
                       >
                         {u.role.replace(/_/g, " ")}
@@ -120,7 +120,7 @@ export default function UsersPage() {
                       <span
                         className={cn(
                           PILL,
-                          u.is_active ? "bg-[#16a34a]" : "bg-[#525252]",
+                          u.is_active ? "bg-success-container" : "bg-muted",
                         )}
                       >
                         {u.is_active ? "Active" : "Inactive"}

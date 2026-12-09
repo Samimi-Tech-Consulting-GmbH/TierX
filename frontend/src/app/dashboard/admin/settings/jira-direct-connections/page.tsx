@@ -50,7 +50,7 @@ export default function JiraDirectConnections() {
     finally { setBusy(false); }
   }
   if (!admin) return <p>Platform administrator access required.</p>;
-  if (!draft) return <ResourceLibrary title="Jira direct connections"
+  if (!draft) return <ResourceLibrary library="jiraDirect" title="Jira direct connections"
     navigation={<ToolNavigation active="jira-direct" />}
     description="Use a separate Jira Cloud identity to post a comment during a workflow. Forge credentials are not used."
     createLabel="Add Jira connection" loading={loading} error={problem} onCreate={() => open(empty)}

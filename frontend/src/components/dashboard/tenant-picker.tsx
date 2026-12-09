@@ -29,10 +29,10 @@ const STATUS_ITEMS = [
 ];
 
 const STATUS_TONE: Record<string, string> = {
-  ACTIVE: "bg-[#16a34a]",
-  ONBOARDING: "bg-[#d97706]",
+  ACTIVE: "bg-success-container",
+  ONBOARDING: "bg-warning-container",
   SUSPENDED: "bg-destructive",
-  DELETED: "bg-[#525252]",
+  DELETED: "bg-muted",
 };
 
 export function TenantPicker({
@@ -115,7 +115,7 @@ export function TenantPicker({
             value={draftStatus}
             onValueChange={(v) => setDraftStatus(v ?? "ALL")}
           >
-            <SelectTrigger className="h-10 w-[180px] bg-[#404040]">
+            <SelectTrigger className="h-10 w-[180px] bg-muted">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
             <SelectContent>
@@ -134,7 +134,7 @@ export function TenantPicker({
             placeholder="Search tenants…"
             value={draftSearch}
             onChange={(e) => setDraftSearch(e.target.value)}
-            className="h-10 bg-[#404040] pl-9"
+            className="h-10 bg-muted pl-9"
           />
         </div>
 
@@ -164,7 +164,7 @@ export function TenantPicker({
             {Array.from({ length: 4 }).map((_, index) => (
               <div
                 key={index}
-                className="h-10 w-full animate-pulse rounded bg-white/5"
+                className="h-10 w-full animate-pulse rounded bg-muted"
               />
             ))}
           </div>
@@ -186,7 +186,7 @@ export function TenantPicker({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left">
-              <thead className="bg-[#171717]">
+              <thead className="bg-background">
                 <tr className="text-xs font-bold text-muted-foreground">
                   <th className="px-6 py-4">Display name</th>
                   <th className="px-6 py-4">Slug</th>
@@ -198,7 +198,7 @@ export function TenantPicker({
               </thead>
               <tbody>
                 {tenants.map((t) => (
-                  <tr key={t.tenant_id} className="border-t border-white/5">
+                  <tr key={t.tenant_id} className="border-t border-border">
                     <td className="px-6 py-4 text-sm font-medium text-foreground">
                       <Link
                         href={hrefFor(t)}
@@ -213,8 +213,8 @@ export function TenantPicker({
                     <td className="px-6 py-4">
                       <span
                         className={cn(
-                          "inline-flex rounded-full px-3 py-1 text-xs font-bold text-white",
-                          STATUS_TONE[t.status] ?? "bg-[#525252]",
+                          "inline-flex rounded-full px-3 py-1 text-xs font-bold text-foreground",
+                          STATUS_TONE[t.status] ?? "bg-muted",
                         )}
                       >
                         {t.status}
@@ -224,7 +224,7 @@ export function TenantPicker({
                       {action ? (
                         <Link
                           href={hrefFor(t)}
-                          className="inline-flex items-center gap-2 rounded-md bg-[#404040] px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-[#4a4a4a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <action.icon className="size-4" />
                           {action.label}

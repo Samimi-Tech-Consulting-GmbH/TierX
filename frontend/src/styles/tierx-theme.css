@@ -1,0 +1,93 @@
+:root {
+  --background: var(--tx-bg);
+  --foreground: var(--tx-text);
+  --card: var(--tx-surface);
+  --card-foreground: var(--tx-text);
+  --popover: var(--tx-surface-raised);
+  --popover-foreground: var(--tx-text);
+  --primary: var(--tx-brand);
+  --primary-foreground: var(--tx-on-brand);
+  --secondary: var(--tx-neutral-container);
+  --secondary-foreground: var(--tx-text);
+  --muted: var(--tx-neutral-container);
+  --muted-foreground: var(--tx-text-subtle);
+  --accent: var(--tx-neutral-container);
+  --accent-foreground: var(--tx-text);
+  --destructive: var(--tx-danger);
+  --border: var(--tx-border);
+  --input: var(--tx-border-strong);
+  --ring: var(--tx-focus);
+  --chart-1: var(--tx-chart-alerts);
+  --chart-2: var(--tx-chart-dead-letters);
+  --chart-3: var(--tx-success);
+  --chart-4: var(--tx-warning);
+  --chart-5: var(--tx-danger);
+  --sidebar: var(--tx-surface);
+  --sidebar-foreground: var(--tx-text);
+  --sidebar-primary: var(--tx-brand);
+  --sidebar-primary-foreground: var(--tx-on-brand);
+  --sidebar-accent: var(--tx-brand-container);
+  --sidebar-accent-foreground: var(--tx-on-brand-container);
+  --sidebar-border: var(--tx-border);
+  --sidebar-ring: var(--tx-focus);
+  --radius: var(--tx-radius-lg);
+}
+
+@theme inline {
+  --color-surface: var(--tx-surface);
+  --color-surface-raised: var(--tx-surface-raised);
+  --color-neutral-container: var(--tx-neutral-container);
+  --color-border-strong: var(--tx-border-strong);
+  --color-text: var(--tx-text);
+  --color-text-subtle: var(--tx-text-subtle);
+  --color-brand: var(--tx-brand);
+  --color-on-brand: var(--tx-on-brand);
+  --color-brand-container: var(--tx-brand-container);
+  --color-on-brand-container: var(--tx-on-brand-container);
+  --color-danger: var(--tx-danger);
+  --color-on-danger: var(--tx-on-danger);
+  --color-danger-container: var(--tx-danger-container);
+  --color-on-danger-container: var(--tx-on-danger-container);
+  --color-warning: var(--tx-warning);
+  --color-on-warning: var(--tx-on-warning);
+  --color-warning-container: var(--tx-warning-container);
+  --color-on-warning-container: var(--tx-on-warning-container);
+  --color-success: var(--tx-success);
+  --color-on-success: var(--tx-on-success);
+  --color-success-container: var(--tx-success-container);
+  --color-on-success-container: var(--tx-on-success-container);
+  --color-chart-alerts: var(--tx-chart-alerts);
+  --color-chart-dead-letters: var(--tx-chart-dead-letters);
+  --color-focus: var(--tx-focus);
+  --font-sans: var(--font-inter), "Atlassian Sans", ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: var(--tx-radius-sm);
+  --radius-md: var(--tx-radius-md);
+  --radius-lg: var(--tx-radius-lg);
+  --shadow-raised: var(--tx-elevation-raised);
+  --color-context: var(--tx-context);
+  --color-context-container: var(--tx-context-container);
+  --color-on-context-container: var(--tx-context);
+  --text-display: var(--tx-type-display-size);
+  --text-display--line-height: var(--tx-type-display-line);
+  --text-heading: var(--tx-type-heading-size);
+  --text-heading--line-height: var(--tx-type-heading-line);
+}
+
+/* React Flow draws several primitives independently of Tailwind. */
+.react-flow {
+  --xy-background-color: var(--tx-bg);
+  --xy-background-pattern-dots-color: var(--tx-border-strong);
+  --xy-edge-stroke: var(--tx-border-strong);
+  --xy-attribution-background-color: var(--tx-surface);
+  --xy-edge-label-background-color: var(--tx-surface);
+  --xy-edge-label-color: var(--tx-text);
+  --xy-handle-background-color: var(--tx-border-strong);
+  --xy-edge-stroke-selected: var(--tx-brand);
+  --xy-controls-button-background-color: var(--tx-surface);
+  --xy-controls-button-background-color-hover: var(--tx-neutral-container);
+  --xy-controls-button-color: var(--tx-text);
+  --xy-controls-button-color-hover: var(--tx-text);
+  --xy-controls-button-border-color: var(--tx-border);
+  --xy-minimap-background-color: var(--tx-surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--tx-bg) 65%, transparent);
+}

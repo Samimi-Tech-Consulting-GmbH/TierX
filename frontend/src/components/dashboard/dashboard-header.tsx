@@ -5,6 +5,7 @@ import { CircleAlert, CircleCheck, Menu } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { usePlatformHealth } from "@/lib/use-platform-health";
 import { cn } from "@/lib/utils";
+import { ThemeControl } from "./theme-control";
 import { TierXLogo } from "@/components/tierx-logo";
 import { useEditorChromeContent } from "./editor-chrome";
 
@@ -12,7 +13,7 @@ function HealthBadge() {
   const { health, loading, failed } = usePlatformHealth();
 
   if (loading) {
-    return <span className="h-7 w-24 animate-pulse rounded-full bg-white/10" />;
+    return <span className="h-7 w-24 animate-pulse rounded-full bg-muted" />;
   }
 
   const healthy = !failed && health?.status === "HEALTHY";
@@ -22,8 +23,12 @@ function HealthBadge() {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-white",
-        healthy ? "bg-[#16a34a]" : "bg-destructive",
+        "inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-[11px] font-bold tracking-wide",
+        healthy
+          ? "bg-success-container text-on-success-container"
+          : label === "UNKNOWN"
+            ? "bg-muted text-muted-foreground"
+            : "bg-warning-container text-on-warning-container",
       )}
     >
       <Icon className="size-3.5" />
@@ -38,13 +43,13 @@ export function DashboardHeader({ onMenuClick }: { onMenuClick: () => void }) {
 
   return (
     <header
-      className={`flex shrink-0 items-center gap-3 border-b border-[#404040] px-4 lg:px-6 ${editor ? "min-h-[64px] py-2" : "h-[76px]"}`}
+      className={`flex shrink-0 items-center gap-3 border-b border-border bg-surface px-4 lg:px-6 ${editor ? "min-h-[64px] py-2" : "h-16"}`}
     >
       <button
         type="button"
         onClick={onMenuClick}
         aria-label="Open navigation"
-        className="rounded-md p-2 text-[#d4d4d4] hover:bg-white/5 lg:hidden"
+        className="rounded-md p-2 text-foreground hover:bg-muted lg:hidden"
       >
         <Menu className="size-5" />
       </button>
@@ -54,18 +59,17 @@ export function DashboardHeader({ onMenuClick }: { onMenuClick: () => void }) {
       ) : (
         <>
           <div className="flex shrink-0 items-center gap-2">
-            <TierXLogo className="size-6 text-primary" />
-            <span className="text-xl font-bold tracking-tight">TierX</span>
+            <TierXLogo className="h-7 w-auto" />
           </div>
 
           <div className="ml-auto flex items-center gap-3 sm:gap-4">
             <HealthBadge />
 
-            <div className="hidden h-8 w-px bg-[#525252] sm:block" />
+            <ThemeControl />
 
-            <div className="hidden min-w-0 rounded-lg bg-card px-3 py-2 sm:block">
+            <div className="hidden min-w-0 max-w-64 rounded-md bg-muted px-3 py-1.5 sm:block" title={user?.email}>
               <p className="truncate text-sm text-foreground">{user?.email}</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {user?.role?.replace(/_/g, " ")}
               </p>
             </div>

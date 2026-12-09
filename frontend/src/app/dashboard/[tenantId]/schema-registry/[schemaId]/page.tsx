@@ -103,7 +103,7 @@ export default function AlertTypeSchemaFieldsPage() {
               <span
                 className={cn(
                   PILL,
-                  displayDoc.is_active ? "bg-[#16a34a]" : "bg-[#525252]",
+                  displayDoc.is_active ? "bg-success-container" : "bg-muted",
                 )}
               >
                 {displayDoc.is_active ? "Active" : "Draft"}
@@ -120,7 +120,7 @@ export default function AlertTypeSchemaFieldsPage() {
         <div className="relative w-full shrink-0 sm:w-[280px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="h-10 bg-[#404040] pl-9"
+            className="h-10 bg-muted pl-9"
             placeholder="Filter fields…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}

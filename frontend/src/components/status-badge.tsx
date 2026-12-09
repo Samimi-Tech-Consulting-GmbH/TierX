@@ -8,23 +8,19 @@ const statusConfig: Record<
 > = {
   [TenantStatus.ONBOARDING]: {
     label: "Onboarding",
-    className:
-      "bg-muted text-muted-foreground hover:bg-muted dark:bg-muted/80 dark:text-muted-foreground",
+    className: "bg-muted text-muted-foreground",
   },
   [TenantStatus.ACTIVE]: {
     label: "Active",
-    className:
-      "bg-green-100 text-green-800 hover:bg-green-100 dark:bg-green-900 dark:text-green-300",
+    className: "bg-success-container text-on-success-container",
   },
   [TenantStatus.SUSPENDED]: {
     label: "Suspended",
-    className:
-      "bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-900 dark:text-amber-300",
+    className: "bg-warning-container text-on-warning-container",
   },
   [TenantStatus.DELETED]: {
     label: "Deleted",
-    className:
-      "bg-red-100 text-red-800 hover:bg-red-100 dark:bg-red-900 dark:text-red-300",
+    className: "bg-danger-container text-on-danger-container",
   },
 };
 

@@ -179,7 +179,7 @@ export default function EnrichmentActionsPage() {
       </div>
 
       {secret && (
-        <Card className="border-amber-500/50">
+        <Card className="border-warning/40">
           <CardHeader>
             <CardTitle>Copy this signing secret now</CardTitle>
             <CardDescription>
@@ -188,7 +188,7 @@ export default function EnrichmentActionsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
-            <code className="max-w-full overflow-x-auto rounded bg-black/30 px-3 py-2 text-xs">
+            <code className="max-w-full overflow-x-auto rounded bg-muted px-3 py-2 text-xs">
               {secret.secret}
             </code>
             <Button
@@ -254,7 +254,7 @@ export default function EnrichmentActionsPage() {
             <div className="space-y-2"><Label htmlFor="action-description">Description</Label><Input id="action-description" value={form.description} onChange={(event) => setForm({...form, description: event.target.value})} /></div>
             <div className="space-y-2"><Label htmlFor="action-url">Public HTTPS URL</Label><Input id="action-url" value={form.url} onChange={(event) => setForm({...form, url: event.target.value})} /></div>
             <div className="space-y-2"><Label htmlFor="action-timeout">Timeout (1–1800 seconds)</Label><Input id="action-timeout" type="number" min={1} max={1800} value={form.timeout_seconds} onChange={(event) => setForm({...form, timeout_seconds: Number(event.target.value)})} /></div>
-            {form.timeout_seconds > 300 && <p role="alert" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-200">This action may delay correlation, analysis, and integration callbacks for up to 30 minutes.</p>}
+            {form.timeout_seconds > 300 && <p role="alert" className="rounded-md border border-warning/40 bg-warning-container p-3 text-sm text-on-warning-container">This action may delay correlation, analysis, and integration callbacks for up to 30 minutes.</p>}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.enabled} onChange={(event) => setForm({...form, enabled: event.target.checked})} /> Enabled</label>
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Tenant access</legend>

@@ -265,7 +265,7 @@ export function ClusterListView({
                   "flex h-8 items-center gap-2 rounded-md px-3 text-sm transition-colors",
                   filtersActive
                     ? "bg-primary text-primary-foreground"
-                    : "bg-[#404040] text-[#d4d4d4] hover:bg-[#4a4a4a]",
+                    : "bg-muted text-foreground hover:bg-muted",
                 )}
               >
                 <SlidersHorizontal className="size-3.5" />
@@ -273,7 +273,7 @@ export function ClusterListView({
               </button>
 
               {filtersOpen && (
-                <div className="absolute right-0 top-10 z-20 w-[260px] space-y-4 rounded-lg border border-[#404040] bg-card p-4 shadow-lg">
+                <div className="absolute right-0 top-10 z-20 w-[260px] space-y-4 rounded-lg border border-border bg-card p-4 shadow-lg">
                   <label className="block space-y-2">
                     <span className="text-xs text-muted-foreground">
                       Status
@@ -283,7 +283,7 @@ export function ClusterListView({
                       value={draftStatus}
                       onValueChange={(v) => setDraftStatus(v ?? "ALL")}
                     >
-                      <SelectTrigger className="h-9 w-full bg-[#404040]">
+                      <SelectTrigger className="h-9 w-full bg-muted">
                         <SelectValue placeholder="All statuses" />
                       </SelectTrigger>
                       <SelectContent>
@@ -307,7 +307,7 @@ export function ClusterListView({
                       disabled={allTenants}
                     >
                       <SelectTrigger
-                        className="h-9 w-full bg-[#404040]"
+                        className="h-9 w-full bg-muted"
                         title={
                           allTenants
                             ? "Not available across tenants yet — the platform endpoint has no time filter"
@@ -335,7 +335,7 @@ export function ClusterListView({
                         setDraftPageSize(Number(v ?? PAGE_SIZES[1]))
                       }
                     >
-                      <SelectTrigger className="h-9 w-full bg-[#404040]">
+                      <SelectTrigger className="h-9 w-full bg-muted">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -368,7 +368,7 @@ export function ClusterListView({
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-9 bg-[#404040] pl-9"
+                className="h-9 bg-muted pl-9"
                 placeholder="Search cluster id or summary…"
                 value={draftQuery}
                 onChange={(event) => setDraftQuery(event.target.value)}
@@ -382,7 +382,7 @@ export function ClusterListView({
               {Array.from({ length: 5 }).map((_, index) => (
                 <div
                   key={index}
-                  className="h-[110px] animate-pulse rounded-lg bg-white/5"
+                  className="h-[110px] animate-pulse rounded-lg bg-muted"
                 />
               ))}
             </div>
@@ -419,8 +419,8 @@ export function ClusterListView({
                     className={cn(
                       "flex w-full flex-col gap-2 rounded-lg border p-4 text-left transition-colors",
                       active
-                        ? "border-[#d60c89] bg-[#d60c89]/20"
-                        : "border-transparent bg-[#404040] hover:bg-[#4a4a4a]",
+                        ? "border-brand bg-brand-container"
+                        : "border-transparent bg-muted hover:bg-muted",
                     )}
                   >
                     <div className="flex items-center gap-2">
@@ -435,28 +435,28 @@ export function ClusterListView({
                       <span className="min-w-0 flex-1 truncate font-mono text-sm font-bold text-foreground">
                         {cluster.cluster_id}
                       </span>
-                      <span className="shrink-0 text-xs text-[#a3a3a3]">
+                      <span className="shrink-0 text-xs text-muted-foreground">
                         {cluster.alert_count} alert
                         {cluster.alert_count === 1 ? "" : "s"}
                       </span>
                     </div>
 
-                    <p className="line-clamp-2 text-sm text-[#d4d4d4]">
+                    <p className="line-clamp-2 text-sm text-foreground">
                       {cluster.summary?.headline ?? "—"}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#a3a3a3]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-1.5">
-                        <Clock className="size-3 text-[#737373]" />
+                        <Clock className="size-3 text-muted-foreground" />
                         {timeAgo(new Date(cluster.last_seen))}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <Layers className="size-3 text-[#737373]" />
+                        <Layers className="size-3 text-muted-foreground" />
                         {titleCase(grouping)}
                       </span>
                       {allTenants && owner ? (
                         <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <Building2 className="size-3 shrink-0 text-[#737373]" />
+                          <Building2 className="size-3 shrink-0 text-muted-foreground" />
                           <span className="truncate">{owner}</span>
                         </span>
                       ) : null}
@@ -468,13 +468,13 @@ export function ClusterListView({
           )}
 
           {!loading && !error && pageCount > 1 && (
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#404040] px-2 pt-3">
+            <div className="mt-4 flex items-center justify-between gap-2 border-t border-border px-2 pt-3">
               <button
                 type="button"
                 onClick={() => setPage(Math.max(page - 1, 0))}
                 disabled={page === 0}
                 aria-label="Previous page"
-                className="flex size-8 items-center justify-center rounded-md bg-[#404040] text-[#d4d4d4] transition-colors hover:bg-[#4a4a4a] disabled:opacity-40"
+                className="flex size-8 items-center justify-center rounded-md bg-muted text-foreground transition-colors hover:bg-muted disabled:opacity-40"
               >
                 <ChevronLeft className="size-4" />
               </button>
@@ -486,7 +486,7 @@ export function ClusterListView({
                 onClick={() => setPage(Math.min(page + 1, pageCount - 1))}
                 disabled={page >= pageCount - 1}
                 aria-label="Next page"
-                className="flex size-8 items-center justify-center rounded-md bg-[#404040] text-[#d4d4d4] transition-colors hover:bg-[#4a4a4a] disabled:opacity-40"
+                className="flex size-8 items-center justify-center rounded-md bg-muted text-foreground transition-colors hover:bg-muted disabled:opacity-40"
               >
                 <ChevronRight className="size-4" />
               </button>

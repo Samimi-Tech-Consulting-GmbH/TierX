@@ -313,8 +313,8 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
             label="Active playbooks"
             value={stats ? `${stats.active_playbooks}` : "–"}
             hint={stats ? `of ${stats.total_playbooks} stored` : "Unavailable"}
-            icon={<PlayCircle className="size-5 text-[#4ade80]" />}
-            iconClass="bg-[#16a34a]/20"
+            icon={<PlayCircle className="size-5 text-on-success-container" />}
+            iconClass="bg-success-container"
           />
           <StatCard
             label="Alert types covered"
@@ -324,15 +324,15 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
                 ? "no routing labels set"
                 : "distinct routing labels"
             }
-            icon={<Tags className="size-5 text-[#60a5fa]" />}
-            iconClass="bg-[#2563eb]/20"
+            icon={<Tags className="size-5 text-on-brand-container" />}
+            iconClass="bg-brand-container"
           />
           <StatCard
             label="System playbooks"
             value={stats ? `${stats.system_playbooks}` : "–"}
             hint="platform-managed defaults"
-            icon={<BookOpen className="size-5 text-[#fbbf24]" />}
-            iconClass="bg-[#d97706]/20"
+            icon={<BookOpen className="size-5 text-on-warning-container" />}
+            iconClass="bg-warning-container"
           />
         </div>
         {statsError ? (
@@ -373,7 +373,7 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
                   "flex size-8 items-center justify-center rounded-md transition-colors",
                   status !== "all" && !searching
                     ? "bg-primary text-primary-foreground"
-                    : "bg-[#404040] text-[#d4d4d4] hover:bg-[#4a4a4a]",
+                    : "bg-muted text-foreground hover:bg-muted",
                   searching && "cursor-not-allowed opacity-50",
                 )}
               >
@@ -382,7 +382,7 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
               </button>
 
               {filtersOpen && (
-                <div className="absolute right-0 top-10 z-20 w-[240px] space-y-4 rounded-lg border border-[#404040] bg-card p-4 shadow-lg">
+                <div className="absolute right-0 top-10 z-20 w-[240px] space-y-4 rounded-lg border border-border bg-card p-4 shadow-lg">
                   <label className="block space-y-2">
                     <span className="text-xs text-muted-foreground">
                       Status
@@ -394,7 +394,7 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
                         setDraftStatus((v as StatusFilter) ?? "all")
                       }
                     >
-                      <SelectTrigger className="h-9 w-full bg-[#404040]">
+                      <SelectTrigger className="h-9 w-full bg-muted">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -427,7 +427,7 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-10 bg-[#404040] pl-9"
+                className="h-10 bg-muted pl-9"
                 placeholder="Search playbooks…"
                 value={query}
                 onChange={(e) => {
@@ -468,14 +468,14 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
                       "w-full rounded-lg p-4 text-left transition-colors",
                       selected
                         ? "border border-primary bg-primary/20"
-                        : "border border-transparent bg-[#404040]/50 hover:bg-[#404040]",
+                        : "border border-transparent bg-muted/50 hover:bg-muted",
                     )}
                   >
                     <div className="flex items-center gap-2">
                       <span
                         className={cn(
                           "size-2 shrink-0 rounded-full",
-                          p.is_active ? "bg-[#16a34a]" : "bg-[#737373]",
+                          p.is_active ? "bg-success-container" : "bg-muted",
                         )}
                       />
                       <span className="truncate text-sm font-bold text-foreground">
@@ -495,21 +495,21 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
                         className={cn(
                           PILL,
                           "px-2 py-0.5",
-                          p.is_active ? "bg-[#16a34a]" : "bg-[#525252]",
+                          p.is_active ? "bg-success-container" : "bg-muted",
                         )}
                       >
                         {p.is_active ? "Active" : "Inactive"}
                       </span>
                       {p.is_system ? (
-                        <span className={cn(PILL, "bg-[#525252] px-2 py-0.5")}>
+                        <span className={cn(PILL, "bg-muted px-2 py-0.5")}>
                           System
                         </span>
                       ) : null}
-                      <span className="text-[#737373]">
+                      <span className="text-muted-foreground">
                         {formatLocaleDateTime(p.updated_at)}
                       </span>
                       {allTenants ? (
-                        <span className="w-full truncate text-[#a3a3a3]">
+                        <span className="w-full truncate text-muted-foreground">
                           {(p as PlatformPlaybook).tenant_name ?? p.tenant_id}
                         </span>
                       ) : null}
@@ -527,7 +527,7 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
                 onClick={() => setPage(Math.max(page - 1, 0))}
                 disabled={page === 0}
                 aria-label="Previous page"
-                className="flex size-8 items-center justify-center rounded-md bg-[#404040] text-[#d4d4d4] transition-colors hover:bg-[#4a4a4a] disabled:opacity-40"
+                className="flex size-8 items-center justify-center rounded-md bg-muted text-foreground transition-colors hover:bg-muted disabled:opacity-40"
               >
                 <ChevronLeft className="size-4" />
               </button>
@@ -539,7 +539,7 @@ export function PlaybooksView({ tenantId }: { tenantId: string | null }) {
                 onClick={() => setPage(Math.min(page + 1, pageCount - 1))}
                 disabled={page >= pageCount - 1}
                 aria-label="Next page"
-                className="flex size-8 items-center justify-center rounded-md bg-[#404040] text-[#d4d4d4] transition-colors hover:bg-[#4a4a4a] disabled:opacity-40"
+                className="flex size-8 items-center justify-center rounded-md bg-muted text-foreground transition-colors hover:bg-muted disabled:opacity-40"
               >
                 <ChevronRight className="size-4" />
               </button>

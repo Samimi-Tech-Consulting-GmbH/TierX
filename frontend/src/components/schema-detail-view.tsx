@@ -213,7 +213,7 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
             {Array.from({ length: 4 }).map((__, row) => (
               <div
                 key={row}
-                className="h-10 animate-pulse rounded bg-white/5"
+                className="h-10 animate-pulse rounded bg-muted"
               />
             ))}
           </div>
@@ -242,7 +242,7 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
             >
               {displayDoc.alert_type}
             </p>
-            <p className="mt-0.5 text-xs text-[#a3a3a3]">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {displayDoc.description || "No description"}
             </p>
           </div>
@@ -258,7 +258,7 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
             <span
               className={cn(
                 PILL,
-                displayDoc.is_active ? "bg-[#16a34a]" : "bg-[#525252]",
+                displayDoc.is_active ? "bg-success-container" : "bg-muted",
               )}
             >
               {displayDoc.is_active ? "Active" : "Draft"}
@@ -266,25 +266,25 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
           </Row>
           <Row label="Active version">
             {activeProduction ? (
-              <span className={cn(PILL, "bg-[#16a34a]")}>
+              <span className={cn(PILL, "bg-success-container")}>
                 v{activeProduction.version}
               </span>
             ) : (
-              <span className={cn(PILL, "bg-[#525252]")}>None</span>
+              <span className={cn(PILL, "bg-muted")}>None</span>
             )}
           </Row>
           <Row label="Playbook">
-            <span className="text-sm text-[#d4d4d4]">
+            <span className="text-sm text-foreground">
               {displayDoc.playbook_id || "—"}
             </span>
           </Row>
           <Row label="Created">
-            <span className="text-sm text-[#d4d4d4]">
+            <span className="text-sm text-foreground">
               {formatLocaleDateTime(displayDoc.created_at)}
             </span>
           </Row>
           <Row label="Last modified">
-            <span className="text-sm text-[#d4d4d4]">
+            <span className="text-sm text-foreground">
               {formatLocaleDateTime(displayDoc.updated_at)}
             </span>
           </Row>
@@ -303,7 +303,7 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
               <button
                 type="button"
                 onClick={() => setActivateOpen(true)}
-                className="h-10 rounded-md bg-[#404040] px-4 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+                className="h-10 rounded-md bg-muted px-4 text-sm font-bold text-foreground transition-colors hover:bg-muted"
               >
                 Activate this version
               </button>
@@ -338,7 +338,7 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
               {fieldRows.slice(0, FIELD_PREVIEW_COUNT).map((row) => (
                 <li
                   key={row.field_path}
-                  className="flex items-center gap-3 rounded-md bg-[#171717] px-4 py-2.5"
+                  className="flex items-center gap-3 rounded-md bg-background px-4 py-2.5"
                 >
                   <span
                     className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
@@ -346,7 +346,7 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
                   >
                     {row.field_path}
                   </span>
-                  <span className="shrink-0 text-xs text-[#737373]">
+                  <span className="shrink-0 text-xs text-muted-foreground">
                     {row.field_type}
                   </span>
                 </li>
@@ -393,8 +393,8 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
                 className={cn(
                   "w-full rounded-lg border px-4 py-3 text-left transition-colors",
                   selected
-                    ? "border-[#d60c89] bg-[#d60c89]/20"
-                    : "border-transparent bg-[#404040] hover:bg-[#4a4a4a]",
+                    ? "border-brand bg-brand-container"
+                    : "border-transparent bg-muted hover:bg-muted",
                 )}
               >
                 <span className="flex items-center gap-3">
@@ -402,7 +402,7 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
                     aria-hidden="true"
                     className={cn(
                       "size-2 shrink-0 rounded-full",
-                      h.is_active ? "bg-primary" : "bg-[#525252]",
+                      h.is_active ? "bg-primary" : "bg-muted",
                     )}
                   />
                   <span className="flex-1 text-sm font-bold tabular-nums text-foreground">
@@ -411,14 +411,14 @@ export function SchemaDetailRail({ detail }: { detail: SchemaDetail }) {
                   <span
                     className={cn(
                       PILL,
-                      h.is_active ? "bg-[#16a34a]" : "bg-[#525252]",
+                      h.is_active ? "bg-success-container" : "bg-muted",
                     )}
                   >
                     {h.is_active ? "Active" : "Draft"}
                   </span>
                 </span>
                 {/* Second line: the rail is too narrow to keep this inline. */}
-                <span className="mt-1 block pl-5 text-xs text-[#a3a3a3]">
+                <span className="mt-1 block pl-5 text-xs text-muted-foreground">
                   {formatLocaleDateTime(h.updated_at)}
                 </span>
               </button>
@@ -551,7 +551,7 @@ export function SchemaFieldsPanel({
                       {row.source_path ?? "—"}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="rounded-md bg-[#404040] px-2.5 py-1 text-xs text-[#d4d4d4]">
+                      <span className="rounded-md bg-muted px-2.5 py-1 text-xs text-foreground">
                         {row.field_type}
                       </span>
                     </td>
@@ -609,8 +609,8 @@ export function SchemaCriticalFieldsPanel({
                 className={cn(
                   "rounded-md px-3 py-1.5 font-mono text-xs",
                   inMapping
-                    ? "bg-[#404040] text-[#d4d4d4]"
-                    : "bg-destructive text-white",
+                    ? "bg-muted text-foreground"
+                    : "bg-danger-container text-on-danger-container",
                 )}
               >
                 {path}
@@ -632,7 +632,7 @@ function Row({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-white/5 pb-2 last:border-0 last:pb-0">
-      <dt className="text-sm text-[#a3a3a3]">{label}</dt>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-right">{children}</dd>
     </div>
   );
@@ -644,7 +644,7 @@ function Flag({ on }: { on: boolean }) {
       <span
         className={cn(
           "rounded-md px-2.5 py-1 text-xs font-bold",
-          on ? "bg-[#404040] text-foreground" : "bg-transparent text-[#737373]",
+          on ? "bg-muted text-foreground" : "bg-transparent text-muted-foreground",
         )}
       >
         {on ? "Yes" : "No"}

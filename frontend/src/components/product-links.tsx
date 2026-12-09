@@ -22,7 +22,7 @@ export function ProductLinks({
     : `${repository}/releases`;
 
   return (
-    <div className="mt-1 px-3 text-muted-foreground">
+    <div className="mt-1 px-1 text-muted-foreground">
       <div className="flex min-w-0 items-center gap-1 whitespace-nowrap py-1 font-mono text-[11px]">
         <a
           href={releaseUrl}
@@ -46,7 +46,7 @@ export function ProductLinks({
           onClick={onLogout}
           aria-label="Logout"
           title="Logout"
-          className="flex size-11 items-center justify-center rounded-md text-[#f87171] hover:bg-white/5 focus-visible:outline focus-visible:outline-2"
+          className="flex size-11 items-center justify-center rounded-md text-on-danger-container hover:bg-muted focus-visible:outline focus-visible:outline-2"
         >
           <LogOut className="size-[18px]" aria-hidden="true" />
         </button>
@@ -56,7 +56,7 @@ export function ProductLinks({
           rel="noopener noreferrer"
           aria-label="TierX.Tech"
           title="TierX.Tech"
-          className="flex size-11 items-center justify-center rounded-md text-[#d4d4d4] hover:bg-white/5 hover:text-foreground focus-visible:outline focus-visible:outline-2"
+          className="flex size-11 items-center justify-center rounded-md text-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2"
         >
           <Globe className="size-4 shrink-0" aria-hidden="true" />
         </a>
@@ -66,7 +66,7 @@ export function ProductLinks({
           rel="noopener noreferrer"
           aria-label="GitHub repository (AGPL source code)"
           title="GitHub repository (AGPL source code)"
-          className="flex size-11 items-center justify-center rounded-md text-[#d4d4d4] hover:bg-white/5 hover:text-foreground focus-visible:outline focus-visible:outline-2"
+          className="flex size-11 items-center justify-center rounded-md text-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2"
         >
           {/* GitHub's official mark: https://github.githubassets.com/favicons/favicon.svg */}
           <svg

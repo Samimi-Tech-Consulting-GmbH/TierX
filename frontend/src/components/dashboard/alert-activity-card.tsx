@@ -28,8 +28,8 @@ const RANGES: { key: ActivityGranularity; label: string }[] = [
 ];
 
 const SERIES = [
-  { key: "alerts" as const, label: "Alerts", color: "#2563eb", width: 6 },
-  { key: "deadLetters" as const, label: "Dead letters", color: "#d4a017", width: 3 },
+  { key: "alerts" as const, label: "Alerts", color: "var(--tx-chart-alerts)", width: 3 },
+  { key: "deadLetters" as const, label: "Dead letters", color: "var(--tx-chart-dead-letters)", width: 3 },
 ];
 
 const VIEW_W = 700;
@@ -72,8 +72,8 @@ function ActivityChart({ buckets }: { buckets: ActivityBucket[] }) {
         y1={PAD.top}
         x2={PAD.left}
         y2={baseline}
-        stroke="white"
-        strokeWidth={5}
+        stroke="var(--tx-border-strong)"
+        strokeWidth={1}
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
       />
@@ -82,8 +82,8 @@ function ActivityChart({ buckets }: { buckets: ActivityBucket[] }) {
         y1={baseline}
         x2={VIEW_W - PAD.right}
         y2={baseline}
-        stroke="white"
-        strokeWidth={5}
+        stroke="var(--tx-border-strong)"
+        strokeWidth={1}
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
       />
@@ -95,6 +95,7 @@ function ActivityChart({ buckets }: { buckets: ActivityBucket[] }) {
           fill="none"
           stroke={color}
           strokeWidth={width}
+          strokeDasharray={key === "deadLetters" ? "5 4" : undefined}
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
@@ -126,10 +127,10 @@ export function AlertActivityCard({
   const hasData = buckets?.some((b) => b.alerts > 0 || b.deadLetters > 0);
 
   return (
-    <div className={cn("rounded-lg bg-card px-6 py-5", className)}>
+    <div className={cn("rounded-lg border bg-card px-6 py-5", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">Alert Activity ({caption})</h2>
-        <div className="flex gap-2">
+        <h2 className="text-heading font-semibold">Alert Activity ({caption})</h2>
+        <div role="group" aria-label="Activity period" className="flex gap-0.5 rounded-md bg-muted p-1">
           {RANGES.map((option) => (
             <button
               key={option.key}
@@ -137,10 +138,10 @@ export function AlertActivityCard({
               onClick={() => setGranularity(option.key)}
               aria-pressed={option.key === granularity}
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs transition-colors",
+                "rounded-sm px-3 py-2 text-xs transition-colors",
                 option.key === granularity
                   ? "bg-primary font-bold text-primary-foreground"
-                  : "bg-[#404040] text-[#d4d4d4] hover:bg-[#4a4a4a]",
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {option.label}
@@ -151,10 +152,10 @@ export function AlertActivityCard({
 
       <div className="mt-4 flex items-center gap-5">
         {SERIES.map(({ key, label, color }) => (
-          <span key={key} className="flex items-center gap-2 text-xs text-[#a3a3a3]">
+          <span key={key} className="flex items-center gap-2 text-xs text-muted-foreground">
             <span
-              className="h-1 w-5 rounded-full"
-              style={{ backgroundColor: color }}
+              className="w-5"
+              style={{ borderTop: `2px ${key === "deadLetters" ? "dashed" : "solid"} ${color}` }}
             />
             {label}
           </span>
@@ -163,13 +164,13 @@ export function AlertActivityCard({
 
       <div className="mt-3">
         {loading ? (
-          <div className="h-[252px] w-full animate-pulse bg-[#999999]/10" />
+          <div className="h-[252px] w-full animate-pulse bg-muted" />
         ) : error ? (
           <p className="py-16 text-center text-sm text-destructive">
             Activity could not be loaded: {error}
           </p>
         ) : buckets && hasData ? (
-          <div className="bg-[#999999]/10 p-4">
+          <div className="rounded-md bg-background p-4">
             <ActivityChart buckets={buckets} />
           </div>
         ) : (
