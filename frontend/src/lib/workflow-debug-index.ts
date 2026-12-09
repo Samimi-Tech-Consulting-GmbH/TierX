@@ -9,6 +9,7 @@ export interface WorkflowExecutionSummary {
   revision?: number;
   state: string;
   created_at?: string;
+  started_at?: string | null;
   release_version?: string;
   release_sha?: string;
 }
