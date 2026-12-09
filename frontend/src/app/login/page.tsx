@@ -205,15 +205,7 @@ export default function LoginPage() {
             </button>
           </p>
 
-          <div className="mt-14 flex items-center justify-center gap-4 text-xs text-muted-foreground">
-            <span>Datenschutz</span>
-            <span aria-hidden="true" className="text-base text-muted-foreground">
-              •
-            </span>
-            <span>Impressum</span>
-            <span aria-hidden="true" className="text-base text-muted-foreground">
-              •
-            </span>
+          <div className="mt-14 text-center text-xs text-muted-foreground">
             <Link href="/legal/source" className="underline">AGPL-Quellcode</Link>
           </div>
         </div>

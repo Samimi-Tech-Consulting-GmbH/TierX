@@ -17,6 +17,14 @@ beforeEach(() => {
 });
 
 describe("login password-manager support", () => {
+  it("keeps the AGPL source link without placeholder legal labels", () => {
+    render(<LoginPage />);
+    expect(screen.getByRole("link", { name: "AGPL-Quellcode" })).toHaveAttribute("href", "/legal/source");
+    expect(screen.queryByText("Datenschutz")).not.toBeInTheDocument();
+    expect(screen.queryByText("Impressum")).not.toBeInTheDocument();
+    expect(screen.queryByText("•")).not.toBeInTheDocument();
+  });
+
   it("exposes stable credential names and standard autocomplete hints", () => {
     render(<LoginPage />);
     expect(screen.getByLabelText("Benutzername")).toHaveAttribute("name", "email");
