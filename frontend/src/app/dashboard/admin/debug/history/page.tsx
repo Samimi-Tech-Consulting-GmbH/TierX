@@ -229,7 +229,7 @@ export default function DebugTraceListPage() {
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-[#404040] px-5 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a] disabled:opacity-40"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-muted px-5 text-sm font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-40"
         >
           <RefreshCw className={cn("size-4", loading && "animate-spin")} />
           Refresh
@@ -245,29 +245,29 @@ export default function DebugTraceListPage() {
               (w) => w.value === applied.sinceHours,
             )?.label.toLowerCase() ?? "selected window"
           }
-          icon={<ScanSearch className="size-5 text-[#60a5fa]" />}
-          iconClass="bg-[#2563eb]/20"
+          icon={<ScanSearch className="size-5 text-on-brand-container" />}
+          iconClass="bg-brand-container"
         />
         <StatCard
           label="Succeeded"
           value={`${pageStats.succeeded}`}
           hint="on this page"
-          icon={<CheckCircle2 className="size-5 text-[#4ade80]" />}
-          iconClass="bg-[#16a34a]/20"
+          icon={<CheckCircle2 className="size-5 text-on-success-container" />}
+          iconClass="bg-success-container"
         />
         <StatCard
           label="Failed or stalled"
           value={`${pageStats.failed}`}
           hint="on this page"
-          icon={<XCircle className="size-5 text-[#f87171]" />}
+          icon={<XCircle className="size-5 text-on-danger-container" />}
           iconClass="bg-destructive/20"
         />
         <StatCard
           label="Running"
           value={`${pageStats.running}`}
           hint="on this page"
-          icon={<LoaderCircle className="size-5 text-[#fbbf24]" />}
-          iconClass="bg-[#d97706]/20"
+          icon={<LoaderCircle className="size-5 text-on-warning-container" />}
+          iconClass="bg-warning-container"
         />
       </div>
 
@@ -275,7 +275,7 @@ export default function DebugTraceListPage() {
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="h-10 bg-[#404040] pl-9"
+            className="h-10 bg-muted pl-9"
             placeholder="Exact alert ID"
             value={alertId}
             onChange={(event) => {
@@ -300,14 +300,14 @@ export default function DebugTraceListPage() {
               "flex size-10 items-center justify-center rounded-md transition-colors",
               filtersActive
                 ? "bg-primary text-primary-foreground"
-                : "bg-[#404040] text-[#d4d4d4] hover:bg-[#4a4a4a]",
+                : "bg-muted text-foreground hover:bg-muted",
             )}
           >
             <Filter className="size-4" fill="currentColor" />
           </button>
 
           {filtersOpen && (
-            <div className="absolute right-0 top-12 z-20 w-[280px] space-y-4 rounded-lg border border-[#404040] bg-card p-4 shadow-lg">
+            <div className="absolute right-0 top-12 z-20 w-[280px] space-y-4 rounded-lg border border-border bg-card p-4 shadow-lg">
               <DraftSelect
                 label="Stage"
                 items={STAGE_ITEMS}
@@ -331,7 +331,7 @@ export default function DebugTraceListPage() {
               <label className="block space-y-2">
                 <span className="text-xs text-muted-foreground">Tenant ID</span>
                 <Input
-                  className="h-9 bg-[#404040]"
+                  className="h-9 bg-muted"
                   placeholder="Any tenant"
                   value={draft.tenantId}
                   onChange={(e) =>
@@ -344,7 +344,7 @@ export default function DebugTraceListPage() {
                   Release version
                 </span>
                 <Input
-                  className="h-9 bg-[#404040]"
+                  className="h-9 bg-muted"
                   placeholder="Any version"
                   value={draft.releaseVersion}
                   onChange={(e) =>
@@ -357,7 +357,7 @@ export default function DebugTraceListPage() {
                   Release SHA
                 </span>
                 <Input
-                  className="h-9 bg-[#404040]"
+                  className="h-9 bg-muted"
                   placeholder="Any SHA"
                   value={draft.releaseSha}
                   onChange={(e) =>
@@ -370,7 +370,7 @@ export default function DebugTraceListPage() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="h-9 flex-1 rounded-md bg-[#404040] text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+                  className="h-9 flex-1 rounded-md bg-muted text-sm font-bold text-foreground transition-colors hover:bg-muted"
                 >
                   Reset
                 </button>
@@ -406,7 +406,7 @@ export default function DebugTraceListPage() {
               {Array.from({ length: 5 }).map((_, index) => (
                 <div
                   key={index}
-                  className="h-10 w-full animate-pulse rounded bg-white/5"
+                  className="h-10 w-full animate-pulse rounded bg-muted"
                 />
               ))}
             </div>
@@ -443,7 +443,7 @@ export default function DebugTraceListPage() {
                         )
                       }
                       className={cn(
-                        "cursor-pointer transition-colors hover:bg-white/5",
+                        "cursor-pointer transition-colors hover:bg-muted",
                         TABLE_ROW,
                       )}
                     >
@@ -456,7 +456,7 @@ export default function DebugTraceListPage() {
                         </span>
                       </td>
                       <td className="max-w-[200px] px-4 py-3">
-                        <span className="block truncate font-mono text-xs text-[#d4d4d4]">
+                        <span className="block truncate font-mono text-xs text-foreground">
                           {item.tenant_id ?? "—"}
                         </span>
                       </td>
@@ -534,7 +534,7 @@ function DraftSelect({
         value={value}
         onValueChange={(v) => onChange(v ?? "")}
       >
-        <SelectTrigger className="h-9 w-full bg-[#404040]">
+        <SelectTrigger className="h-9 w-full bg-muted">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

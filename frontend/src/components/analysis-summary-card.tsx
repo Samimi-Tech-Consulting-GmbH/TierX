@@ -34,14 +34,14 @@ export function AnalysisSummaryCard({
         <span className={cn(PILL, confidenceTone(result.confidence))}>
           {result.confidence} confidence
         </span>
-        <span className={cn(PILL, "bg-[#525252]")}>v{result.version}</span>
+        <span className={cn(PILL, "bg-muted")}>v{result.version}</span>
       </div>
       <p className={PANEL_NOTE}>
         {result.model} · generated {formatLocaleDateTime(result.generated_at)}
       </p>
 
       {result.superseded_by_cluster_id ? (
-        <div className="mt-4 rounded-lg border border-[#d97706]/40 bg-[#d97706]/10 p-4 text-sm text-[#fbbf24]">
+        <div className="mt-4 rounded-lg border border-warning/40 bg-warning-container p-4 text-sm text-on-warning-container">
           This standalone result was superseded by cluster{" "}
           {clusterHref ? (
             <Link className="font-mono underline" href={clusterHref}>
@@ -56,16 +56,16 @@ export function AnalysisSummaryCard({
 
       <div className="mt-4">
         <h4 className="text-sm font-bold text-foreground">{result.headline}</h4>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#d4d4d4]">
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
           {result.narrative}
         </p>
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <div className="rounded-lg bg-[#404040] p-4">
+        <div className="rounded-lg bg-muted p-4">
           <h4 className="text-sm font-bold text-foreground">Kill chain</h4>
           {result.kill_chain.length ? (
-            <ul className="mt-3 space-y-1.5 text-sm text-[#d4d4d4]">
+            <ul className="mt-3 space-y-1.5 text-sm text-foreground">
               {result.kill_chain.map((item) => (
                 <li key={item} className="flex gap-2">
                   <span aria-hidden="true" className="text-primary">
@@ -82,12 +82,12 @@ export function AnalysisSummaryCard({
           )}
         </div>
 
-        <div className="rounded-lg bg-[#404040] p-4">
+        <div className="rounded-lg bg-muted p-4">
           <h4 className="text-sm font-bold text-foreground">
             Recommended actions
           </h4>
           {result.recommended_actions.length ? (
-            <ol className="mt-3 space-y-1.5 text-sm text-[#d4d4d4]">
+            <ol className="mt-3 space-y-1.5 text-sm text-foreground">
               {result.recommended_actions.map((item, index) => (
                 <li key={`${index}-${item}`} className="flex gap-2">
                   <span className="font-bold text-primary">{index + 1}.</span>

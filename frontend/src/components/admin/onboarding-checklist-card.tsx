@@ -37,7 +37,7 @@ export function OnboardingChecklistCard({ data, variant }: Props) {
       </p>
 
       {/* Progress mirrors the count above, so the state reads at a glance. */}
-      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#404040]">
+      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
           className="h-full rounded-full bg-primary transition-all"
           style={{
@@ -50,19 +50,19 @@ export function OnboardingChecklistCard({ data, variant }: Props) {
         {rows.map((row) => (
           <div
             key={row.key}
-            className="flex gap-3 rounded-lg bg-[#404040] px-4 py-3"
+            className="flex gap-3 rounded-lg bg-muted px-4 py-3"
           >
             <div className="mt-0.5 shrink-0">
               {row.done ? (
-                <Check className="size-4 text-[#16a34a]" />
+                <Check className="size-4 text-on-success-container" />
               ) : (
-                <Circle className="size-4 text-[#737373]" />
+                <Circle className="size-4 text-muted-foreground" />
               )}
             </div>
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-sm font-medium text-foreground">{row.label}</p>
               {row.timestamp && row.done && (
-                <p className="text-xs text-[#a3a3a3]">
+                <p className="text-xs text-muted-foreground">
                   Completed{" "}
                   {new Date(row.timestamp).toLocaleString(undefined, {
                     dateStyle: "medium",

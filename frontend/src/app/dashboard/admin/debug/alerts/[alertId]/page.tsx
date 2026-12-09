@@ -46,15 +46,15 @@ const EXPECTED_STAGES = [
 /** Adds the two states the shared run-state map does not carry. */
 function traceStateTone(state: string): string {
   if (state === "STALLED") return "bg-destructive";
-  if (state === "NOT_REACHED") return "bg-[#525252]";
+  if (state === "NOT_REACHED") return "bg-muted";
   return runStateTone(state);
 }
 
 function StageIcon({ outcome }: { outcome: string }) {
   if (outcome === "SUCCEEDED")
-    return <CheckCircle2 className="size-5 text-[#4ade80]" />;
+    return <CheckCircle2 className="size-5 text-on-success-container" />;
   if (outcome === "FAILED" || outcome === "STALLED")
-    return <XCircle className="size-5 text-[#f87171]" />;
+    return <XCircle className="size-5 text-on-danger-container" />;
   if (outcome === "RUNNING")
     return <LoaderCircle className="size-5 animate-spin text-primary" />;
   return <Clock3 className="size-5 text-muted-foreground" />;
@@ -87,12 +87,12 @@ function CopyButton({
       onClick={() => void copy()}
       title={`Copy ${label}`}
       className={cn(
-        "inline-flex items-center gap-2 rounded-md bg-[#404040] font-bold text-foreground transition-colors hover:bg-[#4a4a4a]",
+        "inline-flex items-center gap-2 rounded-md bg-muted font-bold text-foreground transition-colors hover:bg-muted",
         compact ? "h-8 px-3 text-xs" : "h-10 px-5 text-sm",
       )}
     >
       {copied ? (
-        <Check className="size-3.5 text-[#4ade80]" />
+        <Check className="size-3.5 text-on-success-container" />
       ) : (
         <Copy className="size-3.5" />
       )}
@@ -106,7 +106,7 @@ function JsonBlock({ value }: { value: unknown }) {
     return <p className="text-sm text-muted-foreground">Not recorded.</p>;
   }
   return (
-    <pre className="max-h-[460px] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#171717] p-4 font-mono text-xs text-[#d4d4d4]">
+    <pre className="max-h-[460px] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-background p-4 font-mono text-xs text-foreground">
       {JSON.stringify(value, null, 2)}
     </pre>
   );
@@ -122,7 +122,7 @@ function Disclosure({
   children: React.ReactNode;
 }) {
   return (
-    <details className="rounded-lg bg-[#171717]/60 p-4" open={open}>
+    <details className="rounded-lg bg-background/60 p-4" open={open}>
       <summary className="cursor-pointer text-sm font-bold text-foreground">
         {title}
       </summary>
@@ -184,7 +184,7 @@ function SpanCard({ span }: { span: ProcessingTraceSpan }) {
         </div>
         <div>
           <span className="text-muted-foreground">Release: </span>
-          <span className="font-mono text-xs text-[#d4d4d4]">
+          <span className="font-mono text-xs text-foreground">
             {span.release_version
               ? `v${span.release_version}`
               : "Version unavailable"}
@@ -210,7 +210,7 @@ function SpanCard({ span }: { span: ProcessingTraceSpan }) {
             {providerDecisions.map((provider, index) => (
               <div
                 key={String(provider.delivery_id ?? provider.webhook_id ?? index)}
-                className="rounded-lg bg-[#303030] p-4"
+                className="rounded-lg bg-surface-raised p-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -237,7 +237,7 @@ function SpanCard({ span }: { span: ProcessingTraceSpan }) {
                     Delivery: {String(provider.delivery_id ?? "—")}
                   </span>
                   {provider.error_type ? (
-                    <span className="text-[#f87171] sm:col-span-2">
+                    <span className="text-on-danger-container sm:col-span-2">
                       Failure: {String(provider.error_type)}
                     </span>
                   ) : null}
@@ -420,7 +420,7 @@ export default function ProcessingTraceDetailPage() {
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-[#404040] px-5 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a] disabled:opacity-40"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-muted px-5 text-sm font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-40"
           >
             <RefreshCw className={cn("size-4", loading && "animate-spin")} />
             Refresh
@@ -445,14 +445,14 @@ export default function ProcessingTraceDetailPage() {
               {spans.length === 1 ? "" : "s"} recorded
             </p>
           </div>
-          <span className="rounded-md bg-[#404040] px-3 py-1 font-mono text-xs text-[#d4d4d4]">
+          <span className="rounded-md bg-muted px-3 py-1 font-mono text-xs text-foreground">
             {releaseLabel}
           </span>
         </div>
 
         <div className="mt-5 grid gap-3 md:grid-cols-3 xl:grid-cols-7">
           {stages.map(({ stage, state }) => (
-            <div key={stage} className="rounded-lg bg-[#404040]/50 p-3">
+            <div key={stage} className="rounded-lg bg-muted/50 p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <StageIcon outcome={state} />
                 <span
@@ -477,7 +477,7 @@ export default function ProcessingTraceDetailPage() {
             {domainHref ? (
               <Link
                 href={domainHref}
-                className="inline-flex h-9 items-center gap-2 rounded-md bg-[#404040] px-4 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+                className="inline-flex h-9 items-center gap-2 rounded-md bg-muted px-4 text-sm font-bold text-foreground transition-colors hover:bg-muted"
               >
                 <ExternalLink className="size-4" />
                 Open stored alert
@@ -486,7 +486,7 @@ export default function ProcessingTraceDetailPage() {
             {deadLetterHref ? (
               <Link
                 href={deadLetterHref}
-                className="inline-flex h-9 items-center gap-2 rounded-md bg-[#404040] px-4 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+                className="inline-flex h-9 items-center gap-2 rounded-md bg-muted px-4 text-sm font-bold text-foreground transition-colors hover:bg-muted"
               >
                 <ExternalLink className="size-4" />
                 Open dead letter
@@ -502,8 +502,8 @@ export default function ProcessingTraceDetailPage() {
         ))}
       </div>
 
-      <div className="rounded-lg bg-[#d97706]/10 p-4 ring-1 ring-[#d97706]/30">
-        <div className="text-sm font-bold text-[#fbbf24]">
+      <div className="rounded-lg bg-warning-container p-4 ring-1 ring-warning/30">
+        <div className="text-sm font-bold text-on-warning-container">
           Current pipeline boundary
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -519,7 +519,7 @@ function BackLink() {
     <Link
       href="/dashboard/admin/debug"
       aria-label="Back to processing debug"
-      className="mt-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+      className="mt-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       <ArrowLeft className="size-4" />
     </Link>

@@ -89,9 +89,9 @@ export function AlertClusterCard({
         current single-alert or shared analysis.
       </p>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#404040] p-4">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted p-4">
         <div className="min-w-0">
-          <div className="text-xs text-[#a3a3a3]">Cluster ID</div>
+          <div className="text-xs text-muted-foreground">Cluster ID</div>
           <Link
             className="break-all font-mono text-sm font-medium text-foreground transition-colors hover:text-primary"
             href={clusterHref}
@@ -140,7 +140,7 @@ export function AlertClusterCard({
           </div>
 
           {cluster.summary ? (
-            <div className="mt-4 rounded-lg bg-[#404040] p-4">
+            <div className="mt-4 rounded-lg bg-muted p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-sm font-bold text-foreground">
                   Current cluster analysis includes this alert
@@ -153,14 +153,14 @@ export function AlertClusterCard({
                 >
                   {cluster.summary.confidence} confidence
                 </span>
-                <span className={cn(PILL, "bg-[#525252]")}>
+                <span className={cn(PILL, "bg-muted")}>
                   v{cluster.summary.version}
                 </span>
               </div>
-              <p className="mt-2 text-sm text-[#d4d4d4]">
+              <p className="mt-2 text-sm text-foreground">
                 {cluster.summary.headline}
               </p>
-              <p className="mt-1 text-xs text-[#a3a3a3]">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Generated {formatLocaleDateTime(cluster.summary.generated_at)}
                 {cluster.last_analyzed_at
                   ? ` · cluster updated ${formatLocaleDateTime(cluster.last_analyzed_at)}`
@@ -168,7 +168,7 @@ export function AlertClusterCard({
               </p>
             </div>
           ) : (
-            <p className="mt-4 rounded-lg bg-[#404040] p-4 text-sm text-muted-foreground">
+            <p className="mt-4 rounded-lg bg-muted p-4 text-sm text-muted-foreground">
               No completed cluster analysis is available yet. Open the cluster
               to inspect its current run state.
             </p>
@@ -181,8 +181,8 @@ export function AlertClusterCard({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-[#404040] px-4 py-3">
-      <div className="text-xs text-[#a3a3a3]">{label}</div>
+    <div className="rounded-lg bg-muted px-4 py-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 truncate text-sm font-bold text-foreground">
         {value}
       </div>

@@ -138,7 +138,7 @@ export function DeadLettersView({
               {Array.from({ length: 5 }).map((_, index) => (
                 <div
                   key={index}
-                  className="h-10 w-full animate-pulse rounded bg-white/5"
+                  className="h-10 w-full animate-pulse rounded bg-muted"
                 />
               ))}
             </div>
@@ -167,7 +167,7 @@ export function DeadLettersView({
                       key={row.id}
                       onClick={() => router.push(`${base}/${row.id}`)}
                       className={cn(
-                        "cursor-pointer transition-colors hover:bg-white/5",
+                        "cursor-pointer transition-colors hover:bg-muted",
                         TABLE_ROW,
                       )}
                     >
@@ -177,12 +177,12 @@ export function DeadLettersView({
                         </span>
                       </td>
                       <td className="max-w-[200px] px-4 py-3">
-                        <span className="block truncate text-sm font-medium text-[#f87171]">
+                        <span className="block truncate text-sm font-medium text-on-danger-container">
                           {row.error_type ?? "—"}
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-md bg-[#404040] px-2.5 py-1 text-xs text-[#d4d4d4]">
+                        <span className="rounded-md bg-muted px-2.5 py-1 text-xs text-foreground">
                           {row.failed_stage ?? "—"}
                         </span>
                       </td>
@@ -208,7 +208,7 @@ export function DeadLettersView({
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore}
-            className="mt-4 h-10 rounded-md bg-[#404040] px-5 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a] disabled:opacity-40"
+            className="mt-4 h-10 rounded-md bg-muted px-5 text-sm font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-40"
           >
             {loadingMore ? "Loading…" : "Load more"}
           </button>

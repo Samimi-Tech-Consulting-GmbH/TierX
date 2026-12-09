@@ -316,7 +316,7 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
                   <>
                     {" "}
                     Uploaded file must keep{" "}
-                    <code className="rounded bg-[#404040] px-1 text-xs">
+                    <code className="rounded bg-muted px-1 text-xs">
                       alert_type: {expectedAlertType}
                     </code>
                     .
@@ -337,30 +337,30 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
           <span>
             Choose the tenant and an optional playbook, then upload the
             alert-type schema YAML. The server assigns a new{" "}
-            <code className="rounded bg-[#404040] px-1 text-xs">schema_id</code>{" "}
+            <code className="rounded bg-muted px-1 text-xs">schema_id</code>{" "}
             (UUID); each version is a separate row until you promote one with
             the activate API.
           </span>
           <span className="block text-muted-foreground">
             Required in YAML:{" "}
-            <code className="rounded bg-[#404040] px-1 text-xs">
+            <code className="rounded bg-muted px-1 text-xs">
               alert_type
             </code>
-            , <code className="rounded bg-[#404040] px-1 text-xs">version</code>{" "}
+            , <code className="rounded bg-muted px-1 text-xs">version</code>{" "}
             (semver),{" "}
-            <code className="rounded bg-[#404040] px-1 text-xs">
+            <code className="rounded bg-muted px-1 text-xs">
               field_mapping
             </code>
             ,{" "}
-            <code className="rounded bg-[#404040] px-1 text-xs">
+            <code className="rounded bg-muted px-1 text-xs">
               critical_fields
             </code>
             . Optional:{" "}
-            <code className="rounded bg-[#404040] px-1 text-xs">
+            <code className="rounded bg-muted px-1 text-xs">
               description
             </code>
-            , <code className="rounded bg-[#404040] px-1 text-xs">fields</code>,{" "}
-            <code className="rounded bg-[#404040] px-1 text-xs">severity</code>.
+            , <code className="rounded bg-muted px-1 text-xs">fields</code>,{" "}
+            <code className="rounded bg-muted px-1 text-xs">severity</code>.
           </span>
         </div>
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
@@ -371,7 +371,7 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
           <div className="grid gap-5 lg:grid-cols-2">
             {isPlatformAdmin && (
               <div className="space-y-2">
-                <Label className="text-xs text-[#a3a3a3]">Tenant</Label>
+                <Label className="text-xs text-muted-foreground">Tenant</Label>
                 <Select
                   value={selectedTenantId}
                   onValueChange={(v) => {
@@ -380,7 +380,7 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
                     router.replace(`/dashboard/${next}/schema-registry/new`);
                   }}
                 >
-                  <SelectTrigger className="h-10 w-full min-w-0 bg-[#404040]">
+                  <SelectTrigger className="h-10 w-full min-w-0 bg-muted">
                     <SelectValue placeholder="Select tenant">
                       {(value: string | null) =>
                         value
@@ -406,7 +406,7 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
             )}
 
             <div className="space-y-2">
-              <Label className="text-xs text-[#a3a3a3]">
+              <Label className="text-xs text-muted-foreground">
                 Playbook (optional)
               </Label>
               <Select
@@ -414,7 +414,7 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
                 onValueChange={(v) => setPlaybookId(v ?? "")}
                 disabled={!effectiveTenantId || playbooksLoading}
               >
-                <SelectTrigger className="h-10 w-full min-w-0 bg-[#404040]">
+                <SelectTrigger className="h-10 w-full min-w-0 bg-muted">
                   <SelectValue
                     placeholder={
                       !effectiveTenantId
@@ -457,7 +457,7 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="ats-file" className="text-xs text-[#a3a3a3]">
+            <Label htmlFor="ats-file" className="text-xs text-muted-foreground">
               YAML file
             </Label>
             <Input
@@ -466,7 +466,7 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
               accept=".yml,.yaml,application/x-yaml,text/yaml"
               required
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="h-auto cursor-pointer bg-[#404040] py-3"
+              className="h-auto cursor-pointer bg-muted py-3"
               aria-invalid={
                 alertTypeMismatch || (!!expectedAlertType && !!fileParseError)
               }
@@ -476,15 +476,15 @@ function NewAlertTypeSchemaPageContent({ cloneFrom }: { cloneFrom: string }) {
               {alertTypeMismatch ? (
                 <p className="text-xs text-destructive">
                   This page is creating a new version for{" "}
-                  <code className="rounded bg-[#404040] px-1">
+                  <code className="rounded bg-muted px-1">
                     {expectedAlertType}
                   </code>
                   , but the uploaded YAML declares{" "}
-                  <code className="rounded bg-[#404040] px-1">
+                  <code className="rounded bg-muted px-1">
                     {fileAlertType}
                   </code>
                   . Upload a file whose top-level{" "}
-                  <code className="rounded bg-[#404040] px-1">alert_type</code>{" "}
+                  <code className="rounded bg-muted px-1">alert_type</code>{" "}
                   matches, or go back and start a fresh schema instead.
                 </p>
               ) : null}

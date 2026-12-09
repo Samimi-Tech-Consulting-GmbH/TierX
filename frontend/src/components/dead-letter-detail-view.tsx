@@ -32,8 +32,8 @@ function Field({
   mono?: boolean;
 }) {
   return (
-    <div className="rounded-lg bg-[#404040] px-4 py-3">
-      <div className="text-xs text-[#a3a3a3]">{label}</div>
+    <div className="rounded-lg bg-muted px-4 py-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div
         className={cn(
           "mt-1 truncate text-sm font-bold text-foreground",
@@ -155,7 +155,7 @@ export function DeadLetterDetailView({
         {isAdmin && record.alert_id ? (
           <Link
             href={`/dashboard/admin/debug/alerts/${encodeURIComponent(record.alert_id)}`}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-[#404040] px-5 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-muted px-5 text-sm font-bold text-foreground transition-colors hover:bg-muted"
           >
             <ScanSearch className="size-4" />
             Processing trace
@@ -176,7 +176,7 @@ export function DeadLetterDetailView({
           <Field
             label="Error type"
             value={record.error_type ?? "—"}
-            tone="text-[#f87171]"
+            tone="text-on-danger-container"
           />
           <Field label="Failed stage" value={record.failed_stage ?? "—"} />
           <Field label="Alert type" value={record.alert_type ?? "—"} />
@@ -202,9 +202,9 @@ export function DeadLetterDetailView({
           )}
         </div>
 
-        <div className="mt-3 rounded-lg bg-[#404040] px-4 py-3">
-          <div className="text-xs text-[#a3a3a3]">Error detail</div>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[#d4d4d4]">
+        <div className="mt-3 rounded-lg bg-muted px-4 py-3">
+          <div className="text-xs text-muted-foreground">Error detail</div>
+          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
             {record.error_detail ?? "—"}
           </p>
         </div>
@@ -223,7 +223,7 @@ export function DeadLetterDetailView({
             {record.failed_fields.map((field) => (
               <span
                 key={String(field)}
-                className="rounded-md bg-[#404040] px-3 py-1.5 font-mono text-xs text-[#d4d4d4]"
+                className="rounded-md bg-muted px-3 py-1.5 font-mono text-xs text-foreground"
               >
                 {String(field)}
               </span>
@@ -249,7 +249,7 @@ export function DeadLetterDetailView({
             <button
               type="button"
               onClick={copyJson}
-              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-[#404040] px-4 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-muted px-4 text-sm font-bold text-foreground transition-colors hover:bg-muted"
             >
               <Copy className="size-3.5" />
               Copy JSON
@@ -257,7 +257,7 @@ export function DeadLetterDetailView({
           ) : null}
         </div>
         {payloadPretty ? (
-          <pre className="mt-4 max-h-[min(70vh,720px)] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#171717] p-4 font-mono text-xs text-[#d4d4d4]">
+          <pre className="mt-4 max-h-[min(70vh,720px)] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-background p-4 font-mono text-xs text-foreground">
             {payloadPretty}
           </pre>
         ) : (

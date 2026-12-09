@@ -289,7 +289,7 @@ export function SchemaRegistryView({ tenantId }: { tenantId: string | null }) {
               >
                 <SelectTrigger
                   aria-label="Status"
-                  className="h-10 w-[160px] bg-[#404040] disabled:opacity-60"
+                  className="h-10 w-[160px] bg-muted disabled:opacity-60"
                   title={
                     statusFilterSuppressed
                       ? "Search covers every status across tenants"
@@ -312,7 +312,7 @@ export function SchemaRegistryView({ tenantId }: { tenantId: string | null }) {
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="schema-search"
-                className="h-10 bg-[#404040] pl-9"
+                className="h-10 bg-muted pl-9"
                 placeholder="Search alert type (e.g. phishing, malware)"
                 value={searchInput}
                 onChange={(e) => {
@@ -362,7 +362,7 @@ export function SchemaRegistryView({ tenantId }: { tenantId: string | null }) {
                   {Array.from({ length: 5 }).map((_, index) => (
                     <div
                       key={index}
-                      className="h-10 w-full animate-pulse rounded bg-white/5"
+                      className="h-10 w-full animate-pulse rounded bg-muted"
                     />
                   ))}
                 </div>
@@ -413,12 +413,12 @@ export function SchemaRegistryView({ tenantId }: { tenantId: string | null }) {
                             TABLE_ROW,
                             s.schema_id === activeSchemaId
                               ? "bg-primary/10"
-                              : "hover:bg-white/5",
+                              : "hover:bg-muted",
                           )}
                         >
                           <td className="max-w-[280px] px-4 py-3">
                             <span
-                              className="block truncate font-mono text-xs text-[#d4d4d4]"
+                              className="block truncate font-mono text-xs text-foreground"
                               title={s.alert_type}
                             >
                               {s.alert_type}
@@ -431,7 +431,7 @@ export function SchemaRegistryView({ tenantId }: { tenantId: string | null }) {
                             <span
                               className={cn(
                                 PILL,
-                                s.is_active ? "bg-[#16a34a]" : "bg-[#525252]",
+                                s.is_active ? "bg-success-container" : "bg-muted",
                               )}
                             >
                               {s.is_active ? "Active" : "Draft"}
@@ -466,7 +466,7 @@ export function SchemaRegistryView({ tenantId }: { tenantId: string | null }) {
                                 type="button"
                                 disabled={activatingSchemaId === s.schema_id}
                                 onClick={() => void handleActivate(s)}
-                                className="h-8 rounded-md bg-[#404040] px-3 text-xs font-bold text-foreground transition-colors hover:bg-[#4a4a4a] disabled:opacity-40"
+                                className="h-8 rounded-md bg-muted px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-40"
                               >
                                 {activatingSchemaId === s.schema_id
                                   ? "Activating…"

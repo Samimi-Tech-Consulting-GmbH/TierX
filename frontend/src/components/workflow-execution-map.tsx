@@ -1,5 +1,6 @@
 "use client";
 
+import { useTheme } from "next-themes";
 import { useMemo, useState } from "react";
 import {
   Background,
@@ -43,11 +44,11 @@ import {
 import { outputPorts } from "@/lib/workflows";
 
 function tone(state: string) {
-  if (state === "SUCCEEDED") return "border-emerald-500/40 text-emerald-400";
+  if (state === "SUCCEEDED") return "border-success/40 text-on-success-container";
   if (["FAILED", "UNCERTAIN", "CANCELLED"].includes(state))
-    return "border-red-500/40 text-red-400";
+    return "border-danger/40 text-on-danger-container";
   if (["RUNNING", "WAITING", "PENDING"].includes(state))
-    return "border-amber-500/40 text-amber-300";
+    return "border-warning/40 text-on-warning-container";
   return "border-border text-muted-foreground";
 }
 
@@ -64,7 +65,7 @@ function ExecutionCard({ data }: NodeProps<ExecutionNode>) {
     Icon = design?.icon || BrainCircuit;
   if (data.kind === "run")
     return (
-      <div className="h-full w-full rounded-xl border-2 border-dashed border-violet-400/30 bg-violet-500/[0.025]">
+      <div className="h-full w-full rounded-xl border-2 border-dashed border-context/40 bg-context-container">
         <div className="flex h-12 items-center gap-3 px-4 text-xs">
           <strong>{data.label}</strong>
           <span className={tone(data.state)}>{data.state}</span>
@@ -273,6 +274,7 @@ function Inspector({
 }
 
 export function WorkflowExecutionMap({ execution }: { execution: Execution }) {
+  const { resolvedTheme } = useTheme();
   const [viewport, setViewport] = useState<Viewport>();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set()),
     [view, setView] = useState<"map" | "steps">("map"),
@@ -346,7 +348,7 @@ export function WorkflowExecutionMap({ execution }: { execution: Execution }) {
     const visited = new Set([...ancestry, run.run_id]);
     return (
       <ol
-        className="space-y-3 border-l border-violet-400/30 pl-4"
+        className="space-y-3 border-l border-context/40 pl-4"
         aria-label={`Steps in ${run.definition_ref || run.run_id}`}
       >
         {orderedNodes(run).nodes.map((definition, i) => {
@@ -387,7 +389,7 @@ export function WorkflowExecutionMap({ execution }: { execution: Execution }) {
               </button>
               {children.map((child, c) => (
                 <section key={child.run_id} className="space-y-2 pl-3">
-                  <h3 className="text-xs text-violet-300">
+                  <h3 className="text-xs text-on-context-container">
                     {child.definition_ref || child.run_id} · {child.state}
                   </h3>
                   {outline(
@@ -486,7 +488,7 @@ export function WorkflowExecutionMap({ execution }: { execution: Execution }) {
       {map.issues.length > 0 && (
         <div
           role="alert"
-          className="max-h-32 overflow-auto border-b bg-amber-500/10 p-3 text-sm text-amber-300"
+          className="max-h-32 overflow-auto border-b bg-warning-container p-3 text-sm text-on-warning-container"
         >
           <strong>Incomplete execution map</strong>
           <ul>
@@ -503,7 +505,7 @@ export function WorkflowExecutionMap({ execution }: { execution: Execution }) {
           role="region"
         >
           <ReactFlow
-            colorMode="dark"
+            colorMode={resolvedTheme === "dark" ? "dark" : "light"}
             nodes={nodes}
             edges={map.edges}
             nodeTypes={nodeTypes}
@@ -528,10 +530,10 @@ export function WorkflowExecutionMap({ execution }: { execution: Execution }) {
                 node.data.kind === "run"
                   ? "transparent"
                   : node.data.state === "SUCCEEDED"
-                    ? "#34d399"
+                    ? "var(--tx-success)"
                     : node.data.state === "FAILED"
-                      ? "#f87171"
-                      : "#a1a1aa"
+                      ? "var(--tx-danger)"
+                      : "var(--muted-foreground)"
               }
             />
           </ReactFlow>

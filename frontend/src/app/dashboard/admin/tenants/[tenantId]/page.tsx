@@ -248,7 +248,7 @@ export default function AdminTenantDetailPage() {
         </div>
         <Link
           href={`/dashboard/${tenant.tenant_id}`}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-[#404040] px-5 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-muted px-5 text-sm font-bold text-foreground transition-colors hover:bg-muted"
         >
           <LayoutDashboard className="size-4" />
           Go to Tenant Dashboard
@@ -297,18 +297,18 @@ export default function AdminTenantDetailPage() {
         <div className="mt-4 space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="pf-display" className="text-xs text-[#a3a3a3]">
+              <Label htmlFor="pf-display" className="text-xs text-muted-foreground">
                 Display name
               </Label>
               <Input
                 id="pf-display"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="h-10 bg-[#404040]"
+                className="h-10 bg-muted"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="pf-email" className="text-xs text-[#a3a3a3]">
+              <Label htmlFor="pf-email" className="text-xs text-muted-foreground">
                 Contact email
               </Label>
               <Input
@@ -316,13 +316,13 @@ export default function AdminTenantDetailPage() {
                 type="email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
-                className="h-10 bg-[#404040]"
+                className="h-10 bg-muted"
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs text-[#a3a3a3]">
+            <Label className="text-xs text-muted-foreground">
               Allowed source systems
             </Label>
             <div className="flex flex-wrap gap-2">
@@ -338,7 +338,7 @@ export default function AdminTenantDetailPage() {
                       "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
                       on
                         ? "bg-primary/20 text-foreground ring-1 ring-primary"
-                        : "bg-[#404040] text-[#d4d4d4] hover:bg-[#4a4a4a]",
+                        : "bg-muted text-foreground hover:bg-muted",
                     )}
                   >
                     {on ? (
@@ -375,7 +375,7 @@ export default function AdminTenantDetailPage() {
         </p>
         <div className="mt-4 space-y-3">
           <textarea
-            className="min-h-[220px] w-full rounded-lg bg-[#171717] px-4 py-3 font-mono text-xs text-[#d4d4d4] outline-none ring-1 ring-transparent focus:ring-primary"
+            className="min-h-[220px] w-full rounded-lg bg-background px-4 py-3 font-mono text-xs text-foreground outline-none ring-1 ring-transparent focus:ring-primary"
             value={settingsJson}
             onChange={(e) => {
               setSettingsJson(e.target.value);
@@ -409,8 +409,8 @@ function ReadRow({
   mono?: boolean;
 }) {
   return (
-    <div className="rounded-lg bg-[#404040] px-4 py-3">
-      <div className="text-xs text-[#a3a3a3]">{label}</div>
+    <div className="rounded-lg bg-muted px-4 py-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div
         className={cn(
           "mt-1 truncate text-sm font-bold text-foreground",

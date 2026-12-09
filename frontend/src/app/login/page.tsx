@@ -67,7 +67,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div lang="de" className="dark brand-dark grid min-h-screen w-full bg-background text-foreground lg:grid-cols-2">
+    <div lang="de" className="grid min-h-screen w-full bg-background text-foreground lg:grid-cols-2">
       {/* Artwork panel — 720x900 half of the 1440 design frame */}
       <div className="relative hidden overflow-hidden bg-black lg:block">
         <Image
@@ -84,8 +84,7 @@ export default function LoginPage() {
       <div className="flex items-center justify-center px-6 py-16">
         <div className="w-full max-w-[336px]">
           <div className="flex items-center justify-center gap-3">
-            <TierXLogo className="size-9 text-primary" />
-            <span className="text-3xl font-bold tracking-tight">TierX</span>
+            <TierXLogo className="h-10 w-auto" />
           </div>
 
           <h1 className="mt-[51px] text-center text-2xl font-bold">
@@ -106,7 +105,7 @@ export default function LoginPage() {
               </div>
             )}
 
-            <Label htmlFor="email" className="text-sm font-normal text-[#d4d4d4]">
+            <Label htmlFor="email" className="text-sm font-normal text-foreground">
               Benutzername
             </Label>
             <Input
@@ -114,7 +113,7 @@ export default function LoginPage() {
               name="email"
               type="email"
               placeholder="Geben Sie Ihren Benutzernamen ein"
-              className="mt-3 h-[50px] bg-white/5 px-4 text-sm"
+              className="mt-3 h-[50px] bg-muted px-4 text-sm"
               required
               autoFocus
               autoComplete="username"
@@ -122,7 +121,7 @@ export default function LoginPage() {
 
             <Label
               htmlFor="password"
-              className="mt-6 text-sm font-normal text-[#d4d4d4]"
+              className="mt-6 text-sm font-normal text-foreground"
             >
               Passwort
             </Label>
@@ -132,7 +131,7 @@ export default function LoginPage() {
                 name="password"
                 type={showPassword ? "text" : "password"}
                 placeholder="Geben Sie Ihr Passwort ein"
-                className="h-[50px] bg-white/5 px-4 pr-11 text-sm"
+                className="h-[50px] bg-muted px-4 pr-11 text-sm"
                 required
                 autoComplete="current-password"
               />
@@ -141,7 +140,6 @@ export default function LoginPage() {
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
                 aria-label={showPassword ? "Passwort verbergen" : "Passwort anzeigen"}
-                tabIndex={-1}
               >
                 {showPassword ? (
                   <EyeOff className="size-4" />
@@ -154,7 +152,7 @@ export default function LoginPage() {
             <div className="mt-6 flex items-center justify-between gap-3">
               <Label
                 htmlFor="remember"
-                className="gap-2 text-sm font-normal text-[#d4d4d4]"
+                className="gap-2 text-sm font-normal text-foreground"
               >
                 <Checkbox
                   id="remember"
@@ -207,13 +205,13 @@ export default function LoginPage() {
             </button>
           </p>
 
-          <div className="mt-14 flex items-center justify-center gap-4 text-xs text-[#737373]">
+          <div className="mt-14 flex items-center justify-center gap-4 text-xs text-muted-foreground">
             <span>Datenschutz</span>
-            <span aria-hidden="true" className="text-base text-[#525252]">
+            <span aria-hidden="true" className="text-base text-muted-foreground">
               •
             </span>
             <span>Impressum</span>
-            <span aria-hidden="true" className="text-base text-[#525252]">
+            <span aria-hidden="true" className="text-base text-muted-foreground">
               •
             </span>
             <Link href="/legal/source" className="underline">AGPL-Quellcode</Link>

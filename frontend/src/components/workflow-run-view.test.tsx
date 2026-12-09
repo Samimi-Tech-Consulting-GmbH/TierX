@@ -9,6 +9,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { WorkflowRunView } from "./workflow-run-view";
 import { workflowRequest } from "@/lib/workflows";
 import { executionFixture } from "@/test/execution-fixture";
+const color = vi.hoisted(() => ({ resolvedTheme: "light" }));
+vi.mock("next-themes", () => ({ useTheme: () => color }));
 vi.mock("@/lib/workflows", async (original) => ({
   ...(await original<typeof import("@/lib/workflows")>()),
   workflowRequest: vi.fn(),
@@ -40,10 +42,18 @@ vi.mock("@xyflow/react", () => ({
 }));
 describe("Complete workflow debugger", () => {
   beforeEach(() => {
+    color.resolvedTheme = "light";
     vi.mocked(workflowRequest).mockReset();
     const runs = executionFixture();
     vi.mocked(workflowRequest).mockImplementation(async (path) =>
       runs.find((run) => path.endsWith(`/${run.run_id}`))!,
+    );
+  });
+  it("uses the resolved dark theme for the execution canvas", async () => {
+    color.resolvedTheme = "dark";
+    render(<WorkflowRunView tenantId="one" runId="r" />);
+    expect(await screen.findByTestId("execution-flow")).toHaveAttribute(
+      "data-color-mode", "dark",
     );
   });
   it("displays root, playbook, agent, not-reached branches and recorded calls in one map", async () => {
@@ -79,7 +89,7 @@ describe("Complete workflow debugger", () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId("execution-flow")).toHaveAttribute(
       "data-color-mode",
-      "dark",
+      "light",
     );
   });
   it("opens an overlay inspector without replacing the full execution and supports a nested outline", async () => {

@@ -259,7 +259,7 @@ function NewPlaybookPageContent({
       <div className="flex items-start gap-3">
         <Link
           href={backHref}
-          className="mt-1 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+          className="mt-1 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label="Back"
         >
           <ArrowLeft className="size-4" />
@@ -296,30 +296,30 @@ function NewPlaybookPageContent({
             ) : null}
             <p>
               Required YAML fields:{" "}
-              <code className="rounded bg-[#404040] px-1 text-xs">prompt</code>,{" "}
-              <code className="rounded bg-[#404040] px-1 text-xs">
+              <code className="rounded bg-muted px-1 text-xs">prompt</code>,{" "}
+              <code className="rounded bg-muted px-1 text-xs">
                 description
               </code>
               ,{" "}
-              <code className="rounded bg-[#404040] px-1 text-xs">
+              <code className="rounded bg-muted px-1 text-xs">
                 is_active
               </code>
               , and{" "}
-              <code className="rounded bg-[#404040] px-1 text-xs">
+              <code className="rounded bg-muted px-1 text-xs">
                 is_system
               </code>
               . Optional:{" "}
-              <code className="rounded bg-[#404040] px-1 text-xs">actions</code>{" "}
+              <code className="rounded bg-muted px-1 text-xs">actions</code>{" "}
               (array of enrichment steps),{" "}
-              <code className="rounded bg-[#404040] px-1 text-xs">
+              <code className="rounded bg-muted px-1 text-xs">
                 alert_types
               </code>
               , and{" "}
-              <code className="rounded bg-[#404040] px-1 text-xs">
+              <code className="rounded bg-muted px-1 text-xs">
                 enrichment_actions
               </code>
               , and{" "}
-              <code className="rounded bg-[#404040] px-1 text-xs">
+              <code className="rounded bg-muted px-1 text-xs">
                 knowledge_base
               </code>
               . Action codes must be enabled for this tenant.
@@ -328,7 +328,7 @@ function NewPlaybookPageContent({
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="pb-name" className="text-xs text-[#a3a3a3]">
+              <Label htmlFor="pb-name" className="text-xs text-muted-foreground">
                 Playbook name
               </Label>
               <Input
@@ -338,12 +338,12 @@ function NewPlaybookPageContent({
                 placeholder="e.g. Phishing escalation"
                 required
                 maxLength={512}
-                className="h-10 bg-[#404040]"
+                className="h-10 bg-muted"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="pb-file" className="text-xs text-[#a3a3a3]">
+              <Label htmlFor="pb-file" className="text-xs text-muted-foreground">
                 YAML file
               </Label>
               <Input
@@ -352,7 +352,7 @@ function NewPlaybookPageContent({
                 accept=".yml,.yaml,application/x-yaml,text/yaml"
                 required
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="h-auto cursor-pointer bg-[#404040] py-3"
+                className="h-auto cursor-pointer bg-muted py-3"
               />
             </div>
 
@@ -390,7 +390,7 @@ function NewPlaybookPageContent({
           <p className={PANEL_NOTE}>
             Copy this as a starting point for the uploaded file.
           </p>
-          <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-lg bg-[#171717] p-4 font-mono text-xs text-[#d4d4d4]">
+          <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-lg bg-background p-4 font-mono text-xs text-foreground">
             {EXAMPLE}
           </pre>
           <div className="mt-5 border-t border-white/5 pt-4">
@@ -400,7 +400,7 @@ function NewPlaybookPageContent({
                 {availableActions.map((action) => (
                   <li
                     key={action.action_code}
-                    className="rounded bg-[#171717] p-3"
+                    className="rounded bg-background p-3"
                   >
                     <code>{action.action_code}</code>
                     <span className="ml-2 text-muted-foreground">

@@ -369,7 +369,7 @@ export default function PythonToolsPage() {
               }
             />
             {draft.timeout_seconds > 300 && (
-              <p className="text-amber-400">
+              <p className="text-on-warning-container">
                 This tool may delay the workflow for up to 30 minutes.
               </p>
             )}

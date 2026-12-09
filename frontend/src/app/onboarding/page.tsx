@@ -26,11 +26,10 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="dark brand-dark min-h-screen w-full bg-background text-foreground">
+    <div className="min-h-screen w-full bg-background text-foreground">
       <div className="mx-auto w-full max-w-[1320px] px-6 py-12">
         <div className="flex items-center justify-center gap-4">
-          <TierXLogo className="size-12 text-primary" />
-          <span className="text-4xl font-bold tracking-tight">TierX</span>
+          <TierXLogo className="h-12 w-auto" />
         </div>
 
         <h1 className="mt-8 text-center text-5xl font-bold">
@@ -41,7 +40,7 @@ export default function OnboardingPage() {
         </p>
 
         {slide.placeholderNote ? (
-          <div className="mt-16 flex min-h-[320px] items-center justify-center rounded-lg border border-dashed border-[#404040] px-8 py-16">
+          <div className="mt-16 flex min-h-[320px] items-center justify-center rounded-lg border border-dashed border-border px-8 py-16">
             <p className="max-w-[560px] text-center text-base text-muted-foreground">
               {slide.placeholderNote}
             </p>
@@ -58,7 +57,7 @@ export default function OnboardingPage() {
                 <div className="flex size-20 items-center justify-center rounded-full bg-primary/20">
                   <Icon className="size-8 text-primary" strokeWidth={1.75} />
                 </div>
-                <div className="relative mt-6 h-40 w-full max-w-[280px] overflow-hidden rounded-md bg-[#999999]/10">
+                <div className="relative mt-6 h-40 w-full max-w-[280px] overflow-hidden rounded-md bg-muted">
                   <Image
                     src={image}
                     alt=""
@@ -80,11 +79,11 @@ export default function OnboardingPage() {
               ({ icon: Icon, iconClassName, title, detail }) => (
                 <div
                   key={title}
-                  className="flex flex-col items-center rounded-lg border border-[#404040] bg-card/50 px-6 py-6 text-center"
+                  className="flex flex-col items-center rounded-lg border border-border bg-card/50 px-6 py-6 text-center"
                 >
                   <Icon className={cn("size-7", iconClassName)} />
                   <p className="mt-4 text-base font-bold">{title}</p>
-                  <p className="mt-2 text-xs text-[#737373]">{detail}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{detail}</p>
                 </div>
               ),
             )}
@@ -132,7 +131,7 @@ export default function OnboardingPage() {
                   "size-4 rounded-full transition-colors",
                   dot === index
                     ? "bg-primary"
-                    : "bg-[#525252] group-hover:bg-[#737373]",
+                    : "bg-muted group-hover:bg-muted",
                 )}
               />
             </button>

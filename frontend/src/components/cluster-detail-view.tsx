@@ -62,9 +62,9 @@ const ACTION =
   "h-10 rounded-md px-4 text-sm font-bold text-foreground transition-colors";
 
 const VERDICTS = [
-  { value: "TRUE_POSITIVE", tone: "bg-destructive text-white" },
-  { value: "FALSE_POSITIVE", tone: "bg-[#525252] text-white" },
-  { value: "BENIGN", tone: "bg-[#16a34a] text-white" },
+  { value: "TRUE_POSITIVE", tone: "bg-danger-container text-on-danger-container" },
+  { value: "FALSE_POSITIVE", tone: "bg-muted text-foreground" },
+  { value: "BENIGN", tone: "bg-success-container text-foreground" },
 ] as const;
 
 const TRANSITIONS: Record<string, string[]> = {
@@ -76,19 +76,19 @@ const TRANSITIONS: Record<string, string[]> = {
 };
 
 const TECHNIQUE_TONES = [
-  "text-[#f87171]",
-  "text-[#fbbf24]",
-  "text-[#c084fc]",
-  "text-[#60a5fa]",
-  "text-[#4ade80]",
+  "text-on-danger-container",
+  "text-on-warning-container",
+  "text-on-context-container",
+  "text-on-brand-container",
+  "text-on-success-container",
 ];
 
 const TACTIC_TONES = [
-  "text-[#dc2626]",
-  "text-[#d97706]",
-  "text-[#eab308]",
-  "text-[#2563eb]",
-  "text-[#16a34a]",
+  "text-on-danger-container",
+  "text-on-warning-container",
+  "text-on-warning-container",
+  "text-on-brand-container",
+  "text-on-success-container",
 ];
 
 const CONFIDENCE_FILL: Record<string, string> = {
@@ -210,7 +210,7 @@ export function ClusterDetailView({
     return (
       <div className="space-y-4 rounded-lg bg-card p-6">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="h-16 animate-pulse rounded bg-white/5" />
+          <div key={index} className="h-16 animate-pulse rounded bg-muted" />
         ))}
       </div>
     );
@@ -267,13 +267,13 @@ export function ClusterDetailView({
           <span className={cn("text-sm font-semibold", severity.className)}>
             {severity.label}
           </span>
-          <span className="text-xs text-[#d4d4d4]">
+          <span className="text-xs text-foreground">
             {titleCase(cluster.status)}
           </span>
         </div>
 
         {summary ? (
-          <p className="mt-3 text-sm leading-relaxed text-[#d4d4d4]">
+          <p className="mt-3 text-sm leading-relaxed text-foreground">
             <span className="font-semibold text-foreground">
               {summary.headline}
             </span>{" "}
@@ -323,7 +323,7 @@ export function ClusterDetailView({
               {techniques.map((technique, index) => (
                 <div
                   key={technique}
-                  className="rounded-md bg-[#404040] px-4 py-3"
+                  className="rounded-md bg-muted px-4 py-3"
                 >
                   <span
                     className={cn(
@@ -365,11 +365,11 @@ export function ClusterDetailView({
               </p>
             )}
 
-            <div className="mt-5 rounded-lg bg-[#404040] p-4">
+            <div className="mt-5 rounded-lg bg-muted p-4">
               <div className="text-sm font-bold text-foreground">
                 Attack Chain Confidence
               </div>
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#262626]">
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-raised">
                 <div
                   className={cn(
                     "h-full rounded-full bg-primary",
@@ -377,7 +377,7 @@ export function ClusterDetailView({
                   )}
                 />
               </div>
-              <p className="mt-2 text-xs text-[#a3a3a3]">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {summary.confidence} confidence in attack chain correlation
               </p>
             </div>
@@ -396,7 +396,7 @@ export function ClusterDetailView({
               {summary.recommended_actions.map((action, index) => (
                 <div
                   key={`${index}-${action}`}
-                  className="rounded-lg bg-[#404040] p-4 text-sm text-[#d4d4d4]"
+                  className="rounded-lg bg-muted p-4 text-sm text-foreground"
                 >
                   {action}
                 </div>
@@ -420,7 +420,7 @@ export function ClusterDetailView({
             <span className={cn(PILL, confidenceTone(summary.confidence))}>
               {summary.confidence} confidence
             </span>
-            <span className={cn(PILL, "bg-[#404040]")}>v{summary.version}</span>
+            <span className={cn(PILL, "bg-muted")}>v{summary.version}</span>
           </div>
           <p className={PANEL_NOTE}>
             {summary.model} · generated{" "}
@@ -459,17 +459,17 @@ export function ClusterDetailView({
             {history.map((item) => (
               <div
                 key={item.version}
-                className="rounded-lg bg-[#404040] px-4 py-3"
+                className="rounded-lg bg-muted px-4 py-3"
               >
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className={cn(PILL, "bg-[#525252]")}>
+                  <span className={cn(PILL, "bg-muted")}>
                     v{item.version}
                   </span>
                   <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
                     {item.headline}
                   </span>
                 </div>
-                <div className="mt-1 text-xs text-[#a3a3a3]">
+                <div className="mt-1 text-xs text-muted-foreground">
                   {formatLocaleDateTime(item.generated_at)} · {item.confidence}{" "}
                   confidence
                 </div>
@@ -573,20 +573,20 @@ export function ClusterDetailView({
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-[#a3a3a3]">Method</span>
-          <span className={cn(PILL, "bg-[#404040]")}>
+          <span className="text-xs text-muted-foreground">Method</span>
+          <span className={cn(PILL, "bg-muted")}>
             {titleCase(String(correlation.method ?? "—"))}
           </span>
         </div>
 
         {sharedEntities.length > 0 && (
           <div className="mt-4">
-            <span className="text-xs text-[#a3a3a3]">Shared entities</span>
+            <span className="text-xs text-muted-foreground">Shared entities</span>
             <div className="mt-2 flex flex-wrap gap-2">
               {sharedEntities.map((entity) => (
                 <span
                   key={entity}
-                  className="rounded-md bg-[#404040] px-3 py-1.5 font-mono text-xs text-[#d4d4d4]"
+                  className="rounded-md bg-muted px-3 py-1.5 font-mono text-xs text-foreground"
                 >
                   {entity}
                 </span>
@@ -599,7 +599,7 @@ export function ClusterDetailView({
           <summary className="text-xs text-muted-foreground transition-colors hover:text-foreground">
             Raw correlation basis
           </summary>
-          <pre className="mt-2 overflow-auto whitespace-pre-wrap rounded-lg bg-[#171717] p-4 text-xs text-[#d4d4d4]">
+          <pre className="mt-2 overflow-auto whitespace-pre-wrap rounded-lg bg-background p-4 text-xs text-foreground">
             {JSON.stringify(cluster.correlation_basis, null, 2)}
           </pre>
         </details>
@@ -617,10 +617,10 @@ export function ClusterDetailView({
 
           <div className="mt-4 space-y-5">
             <div className="space-y-2">
-              <p className="text-xs text-[#a3a3a3]">
+              <p className="text-xs text-muted-foreground">
                 Current workflow status: {titleCase(cluster.status)}
               </p>
-              <span className="text-xs text-[#a3a3a3]">Change workflow status</span>
+              <span className="text-xs text-muted-foreground">Change workflow status</span>
               <div className="flex flex-wrap gap-2">
                 {(TRANSITIONS[cluster.status] ?? []).length === 0 && (
                   <span className="text-sm text-muted-foreground">
@@ -637,7 +637,7 @@ export function ClusterDetailView({
                         `Cluster moved to ${status}`,
                       )
                     }
-                    className={cn(ACTION, "bg-[#404040] hover:bg-[#4a4a4a]")}
+                    className={cn(ACTION, "bg-muted hover:bg-muted")}
                   >
                     {status === "OPEN" ? "Reopen investigation" : `Move to ${titleCase(status)}`}
                   </button>
@@ -646,7 +646,7 @@ export function ClusterDetailView({
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs text-[#a3a3a3]">Verdict</span>
+              <span className="text-xs text-muted-foreground">Verdict</span>
               <div className="flex flex-wrap gap-2">
                 {VERDICTS.map(({ value, tone }) => (
                   <button
@@ -670,13 +670,13 @@ export function ClusterDetailView({
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs text-[#a3a3a3]">Assignee</span>
+              <span className="text-xs text-muted-foreground">Assignee</span>
               <div className="flex flex-wrap gap-2">
                 <Input
                   value={assignedTo}
                   onChange={(event) => setAssignedTo(event.target.value)}
                   placeholder="Analyst email or identifier"
-                  className="h-10 min-w-[220px] flex-1 bg-[#404040]"
+                  className="h-10 min-w-[220px] flex-1 bg-muted"
                 />
                 <button
                   type="button"
@@ -695,13 +695,13 @@ export function ClusterDetailView({
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs text-[#a3a3a3]">Note</span>
+              <span className="text-xs text-muted-foreground">Note</span>
               <div className="flex flex-wrap gap-2">
                 <Input
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                   placeholder="Add analyst note"
-                  className="h-10 min-w-[220px] flex-1 bg-[#404040]"
+                  className="h-10 min-w-[220px] flex-1 bg-muted"
                 />
                 <button
                   type="button"
@@ -732,8 +732,8 @@ export function ClusterDetailView({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-[#404040] px-4 py-3">
-      <div className="text-xs text-[#a3a3a3]">{label}</div>
+    <div className="rounded-lg bg-muted px-4 py-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 truncate text-lg font-bold text-foreground">
         {value}
       </div>

@@ -147,7 +147,7 @@ export function WorkflowRunView({
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold">Execution debug</h1>
             <span
-              className={`rounded-full px-3 py-1 text-xs font-medium ${run.state === "SUCCEEDED" ? "bg-emerald-500/15 text-emerald-400" : run.state === "FAILED" ? "bg-red-500/15 text-red-400" : "bg-muted"}`}
+              className={`rounded-full px-3 py-1 text-xs font-medium ${run.state === "SUCCEEDED" ? "bg-success-container text-on-success-container" : run.state === "FAILED" ? "bg-danger-container text-on-danger-container" : "bg-muted"}`}
             >
               {run.state}
             </span>
@@ -258,7 +258,7 @@ export function WorkflowRunView({
           {run.release_version} · {run.release_sha?.slice(0, 8)}
         </p>
         {runId !== run.run_id && (
-          <p className="text-xs text-violet-300">
+          <p className="text-xs text-on-context-container">
             Showing the whole root execution, including the requested nested run{" "}
             {runId}.
           </p>

@@ -180,7 +180,7 @@ export function PlatformListView<T extends TenantOwned>({
             >
               <SelectTrigger
                 aria-label="Period"
-                className="h-10 w-[190px] bg-[#404040]"
+                className="h-10 w-[190px] bg-muted"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -198,7 +198,7 @@ export function PlatformListView<T extends TenantOwned>({
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="h-10 bg-[#404040] pl-9"
+            className="h-10 bg-muted pl-9"
             placeholder={searchPlaceholder}
             value={searchInput}
             onChange={(event) => {
@@ -263,7 +263,7 @@ export function PlatformListView<T extends TenantOwned>({
                         className={cn(
                           TABLE_ROW,
                           href
-                            ? "cursor-pointer transition-colors hover:bg-white/5"
+                            ? "cursor-pointer transition-colors hover:bg-muted"
                             : undefined,
                         )}
                       >

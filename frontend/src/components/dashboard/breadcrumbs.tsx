@@ -30,14 +30,14 @@ export function Breadcrumbs({
             className="flex items-center gap-2"
           >
             {index > 0 && (
-              <span aria-hidden="true" className="text-[#525252]">
+              <span aria-hidden="true" className="text-muted-foreground">
                 /
               </span>
             )}
             {item.href && !last ? (
               <Link
                 href={item.href}
-                className="flex items-center gap-1.5 text-[#a3a3a3] transition-colors hover:text-foreground"
+                className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
               >
                 {index === 0 && <House className="size-4" />}
                 {item.label}

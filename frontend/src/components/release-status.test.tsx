@@ -28,14 +28,14 @@ describe("release status", () => {
       screen.getByRole("link", { name: /Update available/ }),
     ).toHaveAttribute("href", release.release_url);
     expect(screen.getByText("(Update available)")).toHaveClass(
-      "text-amber-400",
+      "text-on-warning-container",
     );
   });
   it("shows latest in green and newer installations as development", () => {
     const { rerender } = render(
       <ReleaseStatusBadge installed="v0.2.1" release={release} />,
     );
-    expect(screen.getByText("(Latest version)")).toHaveClass("text-green-400");
+    expect(screen.getByText("(Latest version)")).toHaveClass("text-on-success-container");
     rerender(<ReleaseStatusBadge installed="0.3.0" release={release} />);
     expect(screen.getByText("(Development version)")).toBeVisible();
   });
@@ -43,9 +43,9 @@ describe("release status", () => {
     const { rerender } = render(
       <ReleaseStatusBadge installed="0.2.0" release={null} />,
     );
-    expect(screen.getByText("(Update check unavailable)")).toBeVisible();
+    expect(screen.getByText("(Check unavailable)")).toBeVisible();
     rerender(<ReleaseStatusBadge installed="development" release={release} />);
-    expect(screen.getByText("(Update check unavailable)")).toBeVisible();
+    expect(screen.getByText("(Check unavailable)")).toBeVisible();
     rerender(
       <ReleaseStatusBadge
         installed="0.2.0"

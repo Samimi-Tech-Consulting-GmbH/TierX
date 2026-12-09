@@ -62,7 +62,7 @@ export function PipelineHealthCard({
           <Metric
             label="Error"
             value={summary.error_count}
-            tone="text-[#dc2626]"
+            tone="text-on-danger-container"
           />
           <Metric
             label="Dead letters"
@@ -73,7 +73,7 @@ export function PipelineHealthCard({
                 ? `/dashboard/admin/tenants/${tenantId}/dead-letters`
                 : undefined
             }
-            tone={summary.dead_letter_count > 0 ? "text-[#d97706]" : undefined}
+            tone={summary.dead_letter_count > 0 ? "text-on-warning-container" : undefined}
           />
         </div>
       ) : null}
@@ -96,7 +96,7 @@ function Metric({
 }) {
   const inner = (
     <>
-      <div className="text-xs text-[#a3a3a3]">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div
         className={cn(
           "mt-1 text-lg font-bold text-foreground",
@@ -112,8 +112,8 @@ function Metric({
   );
 
   const className = cn(
-    "block w-full rounded-lg bg-[#404040] px-4 py-3 text-left transition-colors",
-    href && "hover:bg-[#4a4a4a]",
+    "block w-full rounded-lg bg-muted px-4 py-3 text-left transition-colors",
+    href && "hover:bg-muted",
   );
 
   if (href) {

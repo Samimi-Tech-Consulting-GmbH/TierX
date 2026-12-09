@@ -29,11 +29,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <LatestReleaseProvider>
         <SelectedTenantProvider>
           <EditorChromeProvider>
-            <div className="dark brand-dark flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+            <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
               <DashboardHeader onMenuClick={() => setNavOpen(true)} />
 
               <div className="flex min-h-0 flex-1">
-                <Sidebar className="hidden w-[270px] shrink-0 lg:flex" />
+                <Sidebar className="hidden w-60 shrink-0 border-r border-sidebar-border lg:flex" />
 
                 <div
                   className={cn(
@@ -52,7 +52,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   />
                   <div
                     className={cn(
-                      "absolute inset-y-0 left-0 flex w-[270px] max-w-[85vw] flex-col bg-background shadow-xl transition-transform duration-300 ease-out motion-reduce:transition-none",
+                      "absolute inset-y-0 left-0 flex w-60 max-w-[85vw] flex-col bg-sidebar shadow-xl transition-transform duration-300 ease-out motion-reduce:transition-none",
                       navOpen ? "translate-x-0" : "-translate-x-full",
                     )}
                   >
@@ -61,7 +61,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                         type="button"
                         onClick={() => setNavOpen(false)}
                         aria-label="Close navigation"
-                        className="rounded-md p-2 text-[#d4d4d4] hover:bg-white/5"
+                        className="rounded-md p-2 text-foreground hover:bg-muted"
                       >
                         <X className="size-5" />
                       </button>
@@ -78,7 +78,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     className={
                       studioRoute
                         ? "h-full min-h-0"
-                        : "px-4 py-6 lg:px-8 lg:py-8"
+                        : "mx-auto w-full max-w-[1640px] px-4 py-6 md:px-6 lg:p-10"
                     }
                   >
                     {children}

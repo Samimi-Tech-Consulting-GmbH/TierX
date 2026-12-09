@@ -92,8 +92,8 @@ export function TenantSwitcher({
         className={cn(
           "flex w-full items-center gap-3 rounded-md px-3 py-2 text-base font-bold transition-colors",
           open
-            ? "bg-white/10 text-foreground"
-            : "text-foreground hover:bg-white/5",
+            ? "bg-muted text-foreground"
+            : "text-foreground hover:bg-muted",
         )}
       >
         {isAllTenants ? (
@@ -111,15 +111,15 @@ export function TenantSwitcher({
         <div
           role="listbox"
           className={cn(
-            "absolute left-0 z-30 w-full overflow-hidden rounded-lg border border-[#404040] bg-card shadow-lg",
+            "absolute left-0 z-30 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-raised",
             placement === "up" ? "bottom-full mb-2" : "top-full mt-2",
           )}
         >
-          <div className="relative border-b border-white/5 p-2">
+          <div className="relative border-b border-border p-2">
             <Search className="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               autoFocus
-              className="h-9 bg-[#404040] pl-9"
+              className="h-9 bg-muted pl-9"
               placeholder="Search tenants…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -140,8 +140,8 @@ export function TenantSwitcher({
                 className={cn(
                   "mb-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors",
                   isAllTenants
-                    ? "bg-primary/20 text-foreground"
-                    : "text-[#d4d4d4] hover:bg-white/5 hover:text-foreground",
+                    ? "bg-brand-container text-on-brand-container"
+                    : "text-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <Globe className="size-4 shrink-0 text-primary" />
@@ -173,7 +173,7 @@ export function TenantSwitcher({
                       "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors",
                       active
                         ? "bg-primary/20 text-foreground"
-                        : "text-[#d4d4d4] hover:bg-white/5 hover:text-foreground",
+                        : "text-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
                     <span className="min-w-0 flex-1">

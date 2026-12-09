@@ -44,7 +44,7 @@ export function ResourceLibrary({
       .includes(query.trim().toLowerCase()),
   );
   return (
-    <main className="mx-auto max-w-7xl space-y-7 p-4 md:p-8">
+    <section className="mx-auto max-w-7xl space-y-7 p-4 md:p-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
@@ -138,7 +138,7 @@ export function ResourceLibrary({
         </section>
       )}
       {children}
-    </main>
+    </section>
   );
 }
 
@@ -232,7 +232,7 @@ export function TenantSelection({
         />
       </label>
       {error && (
-        <p role="alert" className="text-xs text-amber-500">
+        <p role="alert" className="text-xs text-on-warning-container">
           {error}
         </p>
       )}

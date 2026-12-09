@@ -235,7 +235,7 @@ function tenantNavItems(tenantId: string, isPlatformAdmin: boolean): NavItem[] {
 }
 
 const ROW =
-  "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors";
+  "flex min-h-11 items-center gap-3 rounded-full px-3 text-[15px] transition-colors";
 
 export function Sidebar({
   className,
@@ -287,17 +287,17 @@ export function Sidebar({
     "development";
 
   return (
-    <aside className={cn("flex flex-col", className)}>
+    <aside className={cn("flex flex-col bg-sidebar text-sidebar-foreground", className)}>
       <div className="shrink-0 px-4 pt-4">
-        <div className="border-b border-[#404040] pb-4">
+        <div className="border-b border-border pb-4">
           <TenantSwitcher onNavigate={onNavigate} placement="down" />
         </div>
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-7 overflow-y-auto px-4 py-6">
+      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5">
         {groups.map(({ group, items: groupItems }) => (
           <div key={group}>
-            <p className="px-3 pb-2 text-xs text-muted-foreground">{group}</p>
+            <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{group}</p>
             <div className="space-y-1">
               {groupItems.map((item) => {
                 const active = navItemActive(pathname, item);
@@ -310,8 +310,8 @@ export function Sidebar({
                     className={cn(
                       ROW,
                       active
-                        ? "bg-primary font-medium text-primary-foreground"
-                        : "text-[#d4d4d4] hover:bg-white/5 hover:text-foreground",
+                        ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+                        : "text-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
                     <item.icon className="size-4 shrink-0" />
@@ -326,7 +326,7 @@ export function Sidebar({
 
       {/* Padding sits outside the rule so it stops short of the sidebar edges. */}
       <div className="shrink-0 px-4 pb-3">
-        <div className="border-t border-[#404040] pt-3">
+        <div className="border-t border-border pt-3">
           <SettingsMenu items={settingsItems} onNavigate={onNavigate} />
 
           <ProductLinks

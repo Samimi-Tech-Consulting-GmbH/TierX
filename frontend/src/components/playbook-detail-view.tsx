@@ -147,7 +147,7 @@ export function PlaybookDetailView({
         {Array.from({ length: 6 }).map((_, index) => (
           <div
             key={index}
-            className="h-10 w-full animate-pulse rounded bg-white/5"
+            className="h-10 w-full animate-pulse rounded bg-muted"
           />
         ))}
       </div>
@@ -198,7 +198,7 @@ export function PlaybookDetailView({
           {canWrite ? (
             <Link
               href={`/dashboard/${tenantId}/playbooks/new?updatePlaybook=${doc.playbook_id}`}
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-[#404040] px-4 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-muted px-4 text-sm font-bold text-foreground transition-colors hover:bg-muted"
             >
               <Pencil className="size-4" />
               Version
@@ -219,16 +219,16 @@ export function PlaybookDetailView({
           <div className="mt-5 flex flex-col items-center gap-0">
             <WorkflowNode
               tone="trigger"
-              icon={<PlayCircle className="size-4 text-white" />}
+              icon={<PlayCircle className="size-4 text-foreground" />}
               title="Trigger"
               centered
             >
-              <p className="text-xs text-white/80">
+              <p className="text-xs text-muted-foreground">
                 {alertTypes.length > 0
                   ? `Alert types: ${alertTypes.join(", ")}`
                   : "Any alert type (no routing labels)"}
               </p>
-              <p className="text-xs text-white/80">
+              <p className="text-xs text-muted-foreground">
                 {doc.is_active
                   ? "Runs on matching alerts"
                   : "Inactive — will not run"}
@@ -304,7 +304,7 @@ export function PlaybookDetailView({
             <Connector />
             <WorkflowNode
               tone="step"
-              icon={<Sparkles className="size-4 text-[#fbbf24]" />}
+              icon={<Sparkles className="size-4 text-on-warning-container" />}
               title="Analysis prompt"
             >
               <p className="line-clamp-3 text-xs text-muted-foreground">
@@ -324,7 +324,7 @@ export function PlaybookDetailView({
             <span
               className={cn(
                 "font-bold",
-                doc.is_active ? "text-[#4ade80]" : "text-muted-foreground",
+                doc.is_active ? "text-on-success-container" : "text-muted-foreground",
               )}
             >
               {doc.is_active ? "Active" : "Inactive"}
@@ -340,7 +340,7 @@ export function PlaybookDetailView({
               onClick={() => setStatusPromptOpen(true)}
               className={cn(
                 "relative h-5 w-10 shrink-0 rounded-full transition-colors",
-                doc.is_active ? "bg-[#16a34a]" : "bg-[#525252]",
+                doc.is_active ? "bg-success-container" : "bg-muted",
                 canWrite && !savingStatus
                   ? "cursor-pointer"
                   : "cursor-not-allowed opacity-60",
@@ -418,7 +418,7 @@ export function PlaybookDetailView({
             label="action payloads"
           />
         </div>
-        <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-[#171717] p-4 font-mono text-xs text-[#d4d4d4]">
+        <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-background p-4 font-mono text-xs text-foreground">
           {JSON.stringify(actions, null, 2)}
         </pre>
       </div>
@@ -432,7 +432,7 @@ export function PlaybookDetailView({
           These providers return untrusted evidence before correlation and
           analysis.
         </p>
-        <pre className="mt-3 rounded-lg bg-[#171717] p-4 font-mono text-xs text-[#d4d4d4]">
+        <pre className="mt-3 rounded-lg bg-background p-4 font-mono text-xs text-foreground">
           {JSON.stringify(enrichmentActions, null, 2)}
         </pre>
       </div>
@@ -496,7 +496,7 @@ export function PlaybookDetailView({
                 <>
                   There is no reactivate endpoint, so this re-saves the current
                   content as version {doc.version + 1} with{" "}
-                  <code className="rounded bg-[#404040] px-1 text-xs">
+                  <code className="rounded bg-muted px-1 text-xs">
                     is_active: true
                   </code>
                   . Version {doc.version} stays in the history.
@@ -637,7 +637,7 @@ function WebhookCredentialPanel({
           {providers.map((provider, index) => (
             <div
               key={provider.webhook_id}
-              className="rounded-lg bg-[#303030] p-4"
+              className="rounded-lg bg-surface-raised p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -649,7 +649,7 @@ function WebhookCredentialPanel({
                 <span
                   className={
                     provider.enabled
-                      ? "text-xs text-[#4ade80]"
+                      ? "text-xs text-on-success-container"
                       : "text-xs text-muted-foreground"
                   }
                 >
@@ -674,7 +674,7 @@ function WebhookCredentialPanel({
               ["PLAYBOOK", "Playbook override", override],
             ] as const
           ).map(([scope, label, metadata]) => (
-            <div key={scope} className="rounded-lg bg-[#303030] p-4">
+            <div key={scope} className="rounded-lg bg-surface-raised p-4">
               <p className="font-bold text-foreground">{label}</p>
               <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                 {metadata?.configured ? metadata.key_id : "Not configured"}
@@ -715,13 +715,13 @@ function WebhookCredentialPanel({
         </p>
       )}
       {revealed ? (
-        <div className="mt-4 rounded-lg border border-amber-400/30 bg-amber-400/10 p-4">
-          <p className="font-bold text-amber-200">Copy this secret now</p>
-          <p className="mt-1 text-xs text-amber-100/80">
+        <div className="mt-4 rounded-lg border border-warning/40 bg-warning-container p-4">
+          <p className="font-bold text-on-warning-container">Copy this secret now</p>
+          <p className="mt-1 text-xs text-on-warning-container">
             It is shown once and is not stored by this page.
           </p>
           <div className="mt-3 flex items-center gap-3">
-            <code className="min-w-0 flex-1 break-all rounded bg-[#171717] p-3 text-xs">
+            <code className="min-w-0 flex-1 break-all rounded bg-background p-3 text-xs">
               {revealed}
             </code>
             <CopyButton value={revealed} label="webhook secret" />
@@ -749,10 +749,10 @@ function CopyButton({ value, label }: { value: string; label: string }) {
     <button
       type="button"
       onClick={() => void copy()}
-      className="inline-flex h-8 items-center gap-2 rounded-md bg-[#404040] px-3 text-xs font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+      className="inline-flex h-8 items-center gap-2 rounded-md bg-muted px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted"
     >
       {copied ? (
-        <Check className="size-3.5 text-[#4ade80]" />
+        <Check className="size-3.5 text-on-success-container" />
       ) : (
         <Copy className="size-3.5" />
       )}
@@ -785,14 +785,14 @@ function PromptCard({ prompt }: { prompt: string }) {
       <div className="relative mt-3">
         <p
           className={cn(
-            "whitespace-pre-wrap rounded-lg bg-[#171717] p-4 text-sm text-[#d4d4d4]",
+            "whitespace-pre-wrap rounded-lg bg-background p-4 text-sm text-foreground",
             isLong && !expanded && "max-h-48 overflow-hidden",
           )}
         >
           {text || "—"}
         </p>
         {isLong && !expanded ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-b-lg bg-gradient-to-t from-[#171717] to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-b-lg bg-gradient-to-t from-background to-transparent" />
         ) : null}
       </div>
 
@@ -838,7 +838,7 @@ function WorkflowNode({
     <div
       className={cn(
         "w-full max-w-[400px] rounded-lg p-4",
-        tone === "trigger" ? "bg-primary" : "bg-[#404040]",
+        tone === "trigger" ? "bg-primary" : "bg-muted",
         centered && "text-center",
       )}
     >
@@ -846,9 +846,9 @@ function WorkflowNode({
         className={cn("flex items-center gap-2", centered && "justify-center")}
       >
         {icon}
-        <span className="text-sm font-bold text-white">{title}</span>
+        <span className="text-sm font-bold text-foreground">{title}</span>
         {badge ? (
-          <span className="ml-auto rounded bg-[#171717] px-2 py-0.5 font-mono text-[11px] text-[#d4d4d4]">
+          <span className="ml-auto rounded bg-background px-2 py-0.5 font-mono text-[11px] text-foreground">
             {badge}
           </span>
         ) : null}
@@ -861,9 +861,9 @@ function WorkflowNode({
 function Connector() {
   return (
     <div className="flex h-10 flex-col items-center justify-center">
-      <div className="h-4 w-0.5 bg-[#525252]" />
-      <ArrowDown className="size-3.5 text-[#737373]" />
-      <div className="h-4 w-0.5 bg-[#525252]" />
+      <div className="h-4 w-0.5 bg-muted" />
+      <ArrowDown className="size-3.5 text-muted-foreground" />
+      <div className="h-4 w-0.5 bg-muted" />
     </div>
   );
 }

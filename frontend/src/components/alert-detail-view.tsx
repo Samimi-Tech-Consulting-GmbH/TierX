@@ -37,8 +37,8 @@ function Field({
   mono?: boolean;
 }) {
   return (
-    <div className="rounded-lg bg-[#404040] px-4 py-3">
-      <div className="text-xs text-[#a3a3a3]">{label}</div>
+    <div className="rounded-lg bg-muted px-4 py-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
       {tone ? (
         <span className={cn(PILL, tone, "mt-1")}>{value || "—"}</span>
       ) : (
@@ -188,7 +188,7 @@ export function AlertDetailView({
         {isAdmin || alert.workflow_format === "2.0" ? (
           <Link
             href={alert.workflow_format === "2.0" && alert.run_id ? executionDebugHref(tenantId, alert.run_id, isAdmin) : `/dashboard/admin/debug/alerts/${encodeURIComponent(alert.alert_id)}`}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-[#404040] px-5 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-muted px-5 text-sm font-bold text-foreground transition-colors hover:bg-muted"
           >
             <ScanSearch className="size-4" />
             Processing trace
@@ -257,7 +257,7 @@ export function AlertDetailView({
                 href={jiraIssueUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 items-center gap-2 rounded-md bg-[#404040] px-4 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+                className="inline-flex h-9 items-center gap-2 rounded-md bg-muted px-4 text-sm font-bold text-foreground transition-colors hover:bg-muted"
               >
                 Open Jira issue
                 <ExternalLink className="size-3.5" />
@@ -302,7 +302,7 @@ export function AlertDetailView({
             {webhookContexts.map((context, index) => (
               <div
                 key={context.delivery_id ?? `${context.webhook_id}-${index}`}
-                className="rounded-lg border border-white/5 bg-[#303030] p-4"
+                className="rounded-lg border border-white/5 bg-surface-raised p-4"
               >
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -350,7 +350,7 @@ export function AlertDetailView({
                   />
                 </div>
                 {context.prompt_footer ? (
-                  <pre className="mt-4 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-[#171717] p-4 text-sm text-[#d4d4d4]">
+                  <pre className="mt-4 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-background p-4 text-sm text-foreground">
                     {context.prompt_footer}
                   </pre>
                 ) : null}
@@ -390,7 +390,7 @@ export function AlertDetailView({
             {(knowledgeBaseContext.matches ?? []).map((match) => (
               <div
                 key={match.chunk_id}
-                className="rounded-lg border border-white/5 bg-[#303030] p-4"
+                className="rounded-lg border border-white/5 bg-surface-raised p-4"
               >
                 <div className="flex flex-wrap justify-between gap-2">
                   <strong>{match.filename}</strong>
@@ -405,7 +405,7 @@ export function AlertDetailView({
                   {match.retrieval_channels?.length ? ` · ${match.retrieval_channels.join(" + ")}` : ""}
                   {match.model ? ` · ${match.model}` : ""}
                 </p>
-                <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-[#171717] p-4 text-sm text-[#d4d4d4]">
+                <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-background p-4 text-sm text-foreground">
                   {match.text}
                 </pre>
               </div>
@@ -429,7 +429,7 @@ export function AlertDetailView({
             {enrichmentActionResults.map((result) => (
               <div
                 key={result.delivery_id}
-                className="rounded-lg border border-white/5 bg-[#303030] p-4"
+                className="rounded-lg border border-white/5 bg-surface-raised p-4"
               >
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -468,7 +468,7 @@ export function AlertDetailView({
                   />
                 </div>
                 {result.context_text ? (
-                  <pre className="mt-4 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-[#171717] p-4 text-sm text-[#d4d4d4]">
+                  <pre className="mt-4 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-background p-4 text-sm text-foreground">
                     {result.context_text}
                   </pre>
                 ) : null}
@@ -530,7 +530,7 @@ function PayloadPanel({
           <button
             type="button"
             onClick={onCopy}
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-[#404040] px-4 text-sm font-bold text-foreground transition-colors hover:bg-[#4a4a4a]"
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-muted px-4 text-sm font-bold text-foreground transition-colors hover:bg-muted"
           >
             <Copy className="size-3.5" />
             Copy JSON
@@ -538,7 +538,7 @@ function PayloadPanel({
         ) : null}
       </div>
       {json ? (
-        <pre className="mt-4 max-h-[min(70vh,720px)] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#171717] p-4 font-mono text-xs text-[#d4d4d4]">
+        <pre className="mt-4 max-h-[min(70vh,720px)] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-background p-4 font-mono text-xs text-foreground">
           {json}
         </pre>
       ) : (

@@ -209,7 +209,7 @@ export default function Page() {
               }
             />
             {value.timeout_seconds > 300 && (
-              <span className="block text-xs text-amber-500">
+              <span className="block text-xs text-on-warning-container">
                 This tool may delay the workflow for up to 30 minutes.
               </span>
             )}

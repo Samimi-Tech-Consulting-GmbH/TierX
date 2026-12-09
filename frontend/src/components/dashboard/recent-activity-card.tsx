@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 type ActivityKind = "alert" | "cluster";
 
 const KIND_DOT: Record<ActivityKind, string> = {
-  alert: "border-[#f87171]",
-  cluster: "border-[#60a5fa]",
+  alert: "border-danger",
+  cluster: "border-brand",
 };
 
 export function RecentActivityCard({
@@ -33,17 +33,17 @@ export function RecentActivityCard({
   }));
 
   return (
-    <div className={cn("rounded-lg bg-card px-6 py-5", className)}>
-      <h2 className="text-lg font-bold">Recent Activity</h2>
+    <div className={cn("rounded-lg border bg-card px-6 py-5", className)}>
+      <h2 className="text-heading font-semibold">Recent Activity</h2>
 
       <div className="mt-5 space-y-4">
         {loading ? (
           Array.from({ length: 2 }).map((_, index) => (
             <div key={index} className="flex items-start gap-3">
-              <span className="mt-1 size-3 shrink-0 animate-pulse rounded-full bg-white/10" />
+              <span className="mt-1 size-3 shrink-0 animate-pulse rounded-full bg-muted" />
               <div className="min-w-0 flex-1 space-y-1.5">
-                <span className="block h-3.5 w-3/4 animate-pulse rounded bg-white/10" />
-                <span className="block h-3 w-1/3 animate-pulse rounded bg-white/5" />
+                <span className="block h-3.5 w-3/4 animate-pulse rounded bg-muted" />
+                <span className="block h-3 w-1/3 animate-pulse rounded bg-muted" />
               </div>
             </div>
           ))

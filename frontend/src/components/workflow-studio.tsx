@@ -1,5 +1,6 @@
 "use client";
 
+import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { executionDebugHref } from "@/lib/execution-navigation";
@@ -125,7 +126,7 @@ function Tile({ data, selected }: NodeProps<StudioNode>) {
           className="rounded-lg p-2"
           style={{
             color: design?.color,
-            background: `${design?.color || "#888888"}18`,
+            background: `color-mix(in srgb, ${design?.color ?? "var(--muted-foreground)"} 13%, transparent)`,
           }}
         >
           <Icon size={20} />
@@ -138,7 +139,7 @@ function Tile({ data, selected }: NodeProps<StudioNode>) {
             {design?.title || definition.type}
           </span>
         </div>
-        {subflow && <Layers size={15} className="ml-auto text-violet-400" />}
+        {subflow && <Layers size={15} className="ml-auto text-on-context-container" />}
       </div>
       <div className="border-t border-border/50 px-3.5 py-2 text-xs text-muted-foreground">
         {typeof definition.config.definition_code === "string"
@@ -166,10 +167,10 @@ function Tile({ data, selected }: NodeProps<StudioNode>) {
             top: `${((i + 1) * 100) / (ports.length + 1)}%`,
             background:
               port === "error"
-                ? "#dc2626"
+                ? "var(--tx-danger)"
                 : port === "tool"
-                  ? "#9333ea"
-                  : "#2563eb",
+                  ? "var(--tx-context)"
+                  : "var(--tx-brand)",
           }}
           title={port}
         />
@@ -246,7 +247,7 @@ export function SubflowPanel({
   return (
     <section
       aria-label="Nested playbooks and agents"
-      className="space-y-3 rounded-xl border border-violet-500/40 bg-violet-500/5 p-4"
+      className="space-y-3 rounded-xl border border-context/40 bg-context-container p-4"
     >
       <h3 className="flex items-center gap-2 font-semibold">
         <Layers size={18} />
@@ -270,7 +271,7 @@ export function SubflowPanel({
         return (
           <div key={identity} className="rounded-lg border bg-card p-3">
             <div className="flex flex-wrap items-center gap-3">
-              <Layers className="text-violet-400" size={18} />
+              <Layers className="text-on-context-container" size={18} />
               <div className="flex-1">
                 <strong>{target?.name || ref.code}</strong>
                 <p className="text-xs text-muted-foreground">
@@ -291,7 +292,7 @@ export function SubflowPanel({
                     {expanded === identity ? "Collapse" : "Preview subflow"}
                   </button>
                   <button
-                    className="flex items-center gap-1 rounded bg-violet-500/15 px-3 py-2 text-xs"
+                    className="flex items-center gap-1 rounded bg-context-container px-3 py-2 text-xs"
                     onClick={() => onOpen(target)}
                   >
                     Open {ref.kind}
@@ -414,6 +415,7 @@ export function WorkflowCanvas({
   fill?: boolean;
   states?: Record<string, string>;
 }) {
+  const { resolvedTheme } = useTheme();
   const nodes: StudioNode[] = graph.nodes.map((definition, i) => ({
     id: definition.id,
     type: "studio",
@@ -429,7 +431,7 @@ export function WorkflowCanvas({
     ...edge,
     style:
       edge.sourceHandle === "tool"
-        ? { strokeDasharray: "5 4", stroke: "#9333ea" }
+        ? { strokeDasharray: "5 4", stroke: "var(--tx-context)" }
         : undefined,
   }));
   function connect(value: Connection) {
@@ -454,6 +456,7 @@ export function WorkflowCanvas({
       aria-label="Workflow canvas"
     >
       <ReactFlow
+        colorMode={resolvedTheme === "dark" ? "dark" : "light"}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -921,7 +924,7 @@ export function WorkflowStudio({
     { key: "versions", label: "Versions" },
   ];
   return (
-    <main
+    <section
       ref={editorRoot}
       role={wide ? "dialog" : undefined}
       aria-modal={wide ? true : undefined}
@@ -1566,7 +1569,7 @@ export function WorkflowStudio({
                 )
               )}
               {credential && (
-                <section className="space-y-3 rounded-lg border border-amber-500/40 p-4">
+                <section className="space-y-3 rounded-lg border border-warning/40 p-4">
                   <h3 className="font-medium">Copy this token now</h3>
                   <p className="text-sm text-muted-foreground">
                     Shown once and held only in page memory. Do not share
@@ -1716,12 +1719,12 @@ export function WorkflowStudio({
       {readOnly && (
         <p
           role="status"
-          className="rounded-lg border border-amber-500/30 p-3 text-sm"
+          className="rounded-lg border border-warning/40 p-3 text-sm"
         >
           Historical version — read only. Return to the library to edit the
           current draft.
         </p>
       )}
-    </main>
+    </section>
   );
 }

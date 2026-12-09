@@ -57,7 +57,7 @@ export default function PlatformAdminDashboardPage() {
   return (
     <div className="space-y-8">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-display">
           Dashboard Overview
         </h1>
         <p className="text-base text-muted-foreground">

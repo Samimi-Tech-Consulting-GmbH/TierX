@@ -35,12 +35,14 @@ export function ReleaseStatusBadge({
       : null;
   if (comparison === null)
     return (
-      <span className="text-muted-foreground">(Update check unavailable)</span>
+      <span className="text-muted-foreground" title="Update check unavailable">
+        (Check unavailable)
+      </span>
     );
   if (comparison > 0)
     return <span className="text-muted-foreground">(Development version)</span>;
   if (comparison === 0)
-    return <span className="text-green-400">(Latest version)</span>;
+    return <span className="text-on-success-container">(Latest version)</span>;
   // Only link to this project's GitHub releases, even if API data is malformed.
   const expected =
     /^https:\/\/github\.com\/Samimi-Tech-Consulting-GmbH\/TierX\/releases\/tag\/v?\d+\.\d+\.\d+$/;
@@ -49,13 +51,13 @@ export function ReleaseStatusBadge({
       href={release.release_url}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-amber-400 hover:underline focus-visible:outline focus-visible:outline-2"
-        aria-label={`Update available. Latest release v${release.latest_version}`}
+      className="text-on-warning-container hover:underline focus-visible:outline focus-visible:outline-2"
+      aria-label={`Update available. Latest release v${release.latest_version}`}
     >
       (Update available)
     </a>
   ) : (
-    <span className="text-amber-400">(Update available)</span>
+    <span className="text-on-warning-container">(Update available)</span>
   );
 }
 

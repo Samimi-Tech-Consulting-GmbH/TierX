@@ -13,14 +13,14 @@ export function NavCard({ href, title, description, icon: Icon }: NavCardItem) {
   return (
     <Link
       href={href}
-      className="group flex flex-col items-center rounded-lg bg-card px-6 py-8 text-center transition-colors hover:bg-card/80"
+      className="group flex flex-col rounded-lg border bg-card p-5 transition-colors hover:border-primary"
     >
-      <span className="flex size-20 items-center justify-center rounded-full bg-primary">
-        <Icon className="size-8 text-primary-foreground" />
+      <span className="flex size-10 items-center justify-center rounded-md bg-brand-container text-on-brand-container">
+        <Icon className="size-5" aria-hidden="true" />
       </span>
-      <h2 className="mt-6 text-lg font-bold">{title}</h2>
-      <p className="mt-3 text-sm text-muted-foreground">{description}</p>
-      <span className="mt-auto flex items-center gap-2 pt-6 text-sm font-bold text-primary">
+      <h2 className="mt-4 font-semibold">{title}</h2>
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
+      <span className="mt-auto flex items-center gap-2 pt-4 text-sm font-semibold text-primary">
         Open now
         <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
       </span>

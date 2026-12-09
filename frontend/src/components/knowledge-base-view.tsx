@@ -298,7 +298,7 @@ export function KnowledgeBaseView({ tenantId }: { tenantId: string }) {
         </p>
       </div>
 
-      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+      <div className="rounded-lg border border-warning/40 bg-warning-container px-4 py-3 text-sm text-on-warning-container">
         Documents are indexed as untrusted analysis evidence. Uploads are not
         malware-scanned, and Knowledge Base text never changes alert status or
         verdict directly.
@@ -430,7 +430,7 @@ export function KnowledgeBaseView({ tenantId }: { tenantId: string }) {
               <option value="hybrid">Hybrid (Mem0 + deterministic)</option>
             </select>
           </label>
-          {searchResult?.degraded && <p role="status" className="text-sm text-amber-500">
+          {searchResult?.degraded && <p role="status" className="text-sm text-on-warning-container">
             Semantic retrieval {searchResult.semantic_status?.toLowerCase()}. Showing deterministic evidence only.
           </p>}
           <div className="flex gap-2">
