@@ -24,7 +24,7 @@ const LOGIN_ERRORS: Record<string, string> = {
     "Ungültiger oder bereits verwendeter Code. Bitte einen neuen Code eingeben.",
   "Challenge expired": "Anmeldung abgelaufen. Bitte erneut anmelden.",
   "Choose a different password":
-    "Bitte erneut anmelden und ein anderes Passwort wählen.",
+    "Bitte ein anderes Passwort wählen.",
   "Invalid email or password": "E-Mail-Adresse oder Passwort ist ungültig.",
 };
 

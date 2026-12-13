@@ -194,6 +194,35 @@ def test_rolling_limit(monkeypatch):
     assert login().status_code == 200
 
 
+def test_proxy_and_spraying(monkeypatch):
+    from types import SimpleNamespace
+
+    req = SimpleNamespace(
+        client=SimpleNamespace(host="192.0.2.10"),
+        headers={"x-forwarded-for": "192.0.2.99, 192.0.2.1"},
+    )
+    monkeypatch.setenv("AUTH_EDGE_SERVICE", "proxy")
+    monkeypatch.setattr(
+        sec.socket,
+        "getaddrinfo",
+        lambda *a, **kw: [(None, None, None, None, ("192.0.2.2", 0))],
+    )
+    assert sec.client_address(req) == "192.0.2.10"
+    req.client.host = "192.0.2.2"
+    assert sec.client_address(req) == "192.0.2.1"
+    monkeypatch.setattr(UserService, "verify_password", lambda *a: False)
+    for index in range(51):
+        with pytest.raises(sec.HTTPException) as failure:
+            sec.check_password(req, f"user{index}@example.com", "bad")
+        assert failure.value.status_code == (429 if index == 50 else 401)
+
+
+def test_seed_policy():
+    UserService.seed_platform_admin("root@example.com", "short")
+    with pytest.raises(ValueError, match="15 characters"):
+        UserService.seed_platform_admin("new@example.com", "short")
+
+
 def test_concurrent_reservations():
     def attempt(_):
         try:

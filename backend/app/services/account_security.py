@@ -4,6 +4,8 @@ import base64
 import hashlib
 import hmac
 import math
+import os
+import socket
 import secrets
 import time
 from datetime import datetime, timezone, timedelta
@@ -37,7 +39,7 @@ def reserve(key, limit, window):
     collection = get_db().auth_limits
     key = digest(key)
     ticket = secrets.token_hex(16)
-    while True:
+    for _ in range(64):
         doc = collection.find_one({"_id": key})
         now = time.time()
         entries = [e for e in doc["entries"] if e["at"] > now - window] if doc else []
@@ -63,6 +65,7 @@ def reserve(key, limit, window):
         ).matched_count:
             continue
         return key, ticket
+    raise HTTPException(429, "Too many attempts", headers={"Retry-After": "1"})
 
 
 def release(reservation):
@@ -76,14 +79,33 @@ def release(reservation):
     )
 
 
-def check_password(request, email, password, user=None):
-    # Uvicorn resolves forwarded addresses only for configured proxy peers.
+def client_address(request):
+    """Named Docker edge mode requires Uvicorn forwarding disabled.
+    Resolve on each login so recycled container IPs never retain trust.
+    """
     host = request.client.host if request.client else "unknown"
+    proxy = os.getenv("AUTH_EDGE_SERVICE")
+    if proxy and request.headers.get("x-forwarded-for"):
+        try:
+            peers = socket.getaddrinfo(proxy, None, type=socket.SOCK_STREAM)
+            if any(peer[4][0] == host for peer in peers):
+                return str(
+                    ip_address(
+                        request.headers["x-forwarded-for"].split(",")[-1].strip()
+                    )
+                )
+        except (OSError, ValueError):
+            pass
     try:
         addr = ip_address(host)
         host = str(getattr(addr, "ipv4_mapped", None) or addr)
     except ValueError:
         pass
+    return host
+
+
+def check_password(request, email, password, user=None):
+    host = client_address(request)
     ip = reserve("ip:" + host, 50, 900)
     try:
         account = reserve("password:" + email.casefold(), 5, 300)

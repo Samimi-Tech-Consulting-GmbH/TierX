@@ -83,9 +83,11 @@ def verify(body: Verification):
     return finish(user)
 
 
-def update_password(user, password):
+def update_password(user, password, challenge=None):
     if UserService.verify_password(password, user.hashed_password):
         raise HTTPException(422, "Choose a different password")
+    if challenge:
+        security.consume(challenge)
     security.change(
         user,
         "change-password",
@@ -103,8 +105,7 @@ def replace(body: Replacement):
     user, doc = security.load(body.challenge, "replace")
     if not user.must_change_password:
         raise HTTPException(401, "Challenge expired")
-    security.consume(doc)
-    return update_password(user, body.new_password)
+    return update_password(user, body.new_password, doc)
 
 
 def reauthenticate(request, current, proof):

@@ -16,7 +16,12 @@ Do not rotate it without migrating encrypted data. See the
 
 Five failed passwords in five minutes, 50 failed passwords per IP in 15
 minutes or five failed MFA checks per account in 15 minutes trigger HTTP 429
-with Retry-After. For reverse proxies set `TIERX_TRUSTED_PROXIES` to the exact
+with Retry-After. Repeated failures can temporarily block even the legitimate
+account holder. Blocked requests do not extend the window. The image example
+uses the Docker DNS name `proxy` as AUTH_EDGE_SERVICE, with Uvicorn forwarding
+disabled and nginx overwriting X-Forwarded-For. Use this mode only on a trusted
+Docker network. For other proxies using the root Compose file, set
+`TIERX_TRUSTED_PROXIES` to the exact
 trusted proxy peer addresses (comma-separated), never *; ensure the edge
 overwrites untrusted forwarding headers. Otherwise clients share the proxy
 IP budget. Configure any upstream edge separately. Security changes are
@@ -29,6 +34,11 @@ for replace. Verification can itself return a replace step. Sign in again
 after replacement. Challenges never authorize protected API requests.
 
 ## First installation
+
+Before provisioning an empty database, update legacy bootstrap passwords to
+at least 15 characters (maximum 72 UTF-8 bytes) or initialization will fail.
+Existing passwords are not revalidated on upgrade. Only operator-issued
+temporary passwords force replacement, not normal account creation.
 
 - `TIERX_INSTALLATION_ENABLED` defaults to `true`. Setting it to `false` disables
   setup writes; it does not mark an empty database installed.

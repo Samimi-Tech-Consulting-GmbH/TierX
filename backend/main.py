@@ -211,7 +211,14 @@ app.add_middleware(
 @app.exception_handler(RequestValidationError)
 async def safe_validation(request, exc):
     if any(part in request.url.path.split("/") for part in ("auth", "users", "installation")):
-        return JSONResponse(status_code=422, content={"detail": "Invalid request. New passwords require 15 characters minimum and 72 UTF-8 bytes maximum."})
+        # Never reflect input values, including malformed bodies, back to clients.
+        fields = {e["loc"][-1] for e in exc.errors() if e.get("loc")}
+        detail = "Invalid request"
+        if fields.intersection({"password", "new_password"}):
+            detail = "Invalid password. New passwords require 15 characters minimum and 72 UTF-8 bytes maximum."
+        elif "email" in fields:
+            detail = "Invalid email address"
+        return JSONResponse(status_code=422, content={"detail": detail})
     return await request_validation_exception_handler(request, exc)
 
 
