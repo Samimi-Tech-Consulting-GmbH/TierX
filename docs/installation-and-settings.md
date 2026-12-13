@@ -4,7 +4,41 @@ MongoDB, Kafka, internal addresses, JWT signing, and integration encryption keys
 are always environment-managed. Only product settings live in the platform database.
 See [image-based examples](../examples/usage/README.md) for deployment commands.
 
+## Account security
+
+Open the profile badge → Security to change passwords or enroll a local
+authenticator. MFA uses six-digit TOTP codes every 30 seconds; synchronize
+host and device clocks. Preserve `TIERX_WEBHOOK_SECRET_ENCRYPTION_KEY`
+(32 random bytes, base64url) with the database backups. Without this key
+enrollment and verification fail closed; password-only accounts still work.
+Do not rotate it without migrating encrypted data. See the
+[recovery guide](../frontend/public/account-recovery.md) for operator commands.
+
+Five failed passwords in five minutes, 50 failed passwords per IP in 15
+minutes or five failed MFA checks per account in 15 minutes trigger HTTP 429
+with Retry-After. Repeated failures can temporarily block even the legitimate
+account holder. Blocked requests do not extend the window. The image example
+uses the Docker DNS name `proxy` as AUTH_EDGE_SERVICE, with Uvicorn forwarding
+disabled and nginx overwriting X-Forwarded-For. Use this mode only on a trusted
+Docker network. For other proxies using the root Compose file, set
+`TIERX_TRUSTED_PROXIES` to the exact
+trusted proxy peer addresses (comma-separated), never *; ensure the edge
+overwrites untrusted forwarding headers. Otherwise clients share the proxy
+IP budget. Configure any upstream edge separately. Security changes are
+recorded in the platform database's security_audit collection.
+
+API: a successful POST /api/v1/auth/login returns either the usual token or
+a five-minute challenge and step. POST the challenge with code to
+/api/v1/auth/verify for mfa, or with new_password to /api/v1/auth/replace
+for replace. Verification can itself return a replace step. Sign in again
+after replacement. Challenges never authorize protected API requests.
+
 ## First installation
+
+Before provisioning an empty database, update legacy bootstrap passwords to
+at least 15 characters (maximum 72 UTF-8 bytes) or initialization will fail.
+Existing passwords are not revalidated on upgrade. Only operator-issued
+temporary passwords force replacement, not normal account creation.
 
 - `TIERX_INSTALLATION_ENABLED` defaults to `true`. Setting it to `false` disables
   setup writes; it does not mark an empty database installed.
@@ -26,7 +60,7 @@ locked fields. `POST /api/v1/installation/test` accepts product values and tests
 Ollama model availability plus real structured inference. `POST
 /api/v1/installation/complete` accepts `{email,password,values}`. Both writes
 require `X-TierX-Installation-Token`. Tokens are never query parameters or browser
-storage. The password is at least 12 characters and at most 72 UTF-8 bytes.
+storage. The password is at least 15 characters and at most 72 UTF-8 bytes.
 
 Completion reserves one durable administrator identity atomically, then creates
 the user and completes the installation. Restart recovers interrupted completion

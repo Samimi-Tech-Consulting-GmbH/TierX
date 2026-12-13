@@ -556,7 +556,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `css-box-model` | `1.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `css-color-names` | `0.0.4` | MIT | `integrations/jira-forge/package-lock.json` |
 | `css-select` | `5.2.2` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
-| `css-what` | `6.2.2` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `css-what` | `8.1.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `css.escape` | `1.5.1` | MIT | `frontend/package-lock.json` |
 | `cssstyle` | `4.6.0` | MIT | `frontend/package-lock.json` |
 | `csstype` | `3.2.4` | MIT | `frontend/package-lock.json` |
@@ -893,6 +893,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `PyJWT` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `pymongo` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
 | `pymongo` | `4.20.1` | Apache-2.0 | `kb_semantic/requirements.txt` |
+| `pyotp` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `pytest` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `pytest` | `Not resolved` | MIT | `ingestion-proxy/requirements.txt` |
 | `pytest` | `Not resolved` | MIT | `pipeline/requirements.txt` |
@@ -902,6 +903,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `python-multipart` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
 | `PyYAML` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `qdrant-client` | `1.20.0` | Apache-2.0 | `kb_semantic/requirements.txt` |
+| `qrcode` | `Not resolved` | BSD-3-Clause | `backend/requirements.txt` |
 | `queue-microtask` | `1.2.3` | MIT | `frontend/package-lock.json` |
 | `raf-schd` | `4.0.3` | MIT | `integrations/jira-forge/package-lock.json` |
 | `react` | `18.3.1` | MIT | `integrations/jira-forge/package-lock.json` |

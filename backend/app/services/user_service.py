@@ -7,6 +7,7 @@ from uuid import uuid4
 import bcrypt
 
 from app.models.user import User
+from app.schemas.user import validate_password
 from app.schemas.user import UserCreate, UserDocument, UserRole
 from app.core.errors import DuplicateResourceError, ResourceNotFoundError
 
@@ -17,18 +18,19 @@ class UserService:
     @staticmethod
     def hash_password(password: str) -> str:
         return bcrypt.hashpw(
-            password.encode("utf-8"), bcrypt.gensalt()
+            validate_password(password).encode("utf-8"), bcrypt.gensalt()
         ).decode("utf-8")
 
     @staticmethod
     def verify_password(plain: str, hashed: str) -> bool:
-        return bcrypt.checkpw(
+        return len(plain.encode()) <= 72 and bcrypt.checkpw(
             plain.encode("utf-8"), hashed.encode("utf-8")
         )
 
     @classmethod
     def _to_document(cls, user: User) -> UserDocument:
         doc_dict = user.to_mongo().to_dict()
+        doc_dict["mfa_enabled"] = user.mfa_enabled
         doc_dict["_id"] = str(doc_dict["_id"])
         return UserDocument(**doc_dict)
 

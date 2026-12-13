@@ -49,7 +49,7 @@ export default function InstallationPage() {
     {ready && <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); setReview(true); }}>
       <label className="block">Installation token<input required type="password" autoComplete="off" className="block w-full rounded border border-input bg-card p-2" value={token} onChange={(e) => setToken(e.target.value)} disabled={busy || review} /></label>
       <label className="block">Platform admin email<input required type="email" className="block w-full rounded border border-input bg-card p-2" value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy || review} /></label>
-      <label className="block">Platform admin password<input required minLength={12} maxLength={72} type="password" autoComplete="new-password" className="block w-full rounded border border-input bg-card p-2" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy || review} /></label>
+      <label className="block">Platform admin password<input required minLength={15} maxLength={72} type="password" autoComplete="new-password" className="block w-full rounded border border-input bg-card p-2" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy || review} /></label>
       <PlatformConfigurationForm values={values} locked={locked} onChange={setValues} disabled={busy || review} />
       {review ? <section className="space-y-3 rounded border border-border p-4">
         <h2>Review installation</h2><p>Administrator: {email}</p><p>TierX: {values.public_url}</p>

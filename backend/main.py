@@ -11,6 +11,8 @@ from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Request, Depends, status, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure
 
@@ -83,6 +85,8 @@ async def lifespan(app: FastAPI):
         TenantService.initialize_schema()
         from app.models.user import User
         User.ensure_indexes()
+        from app.services.account_security import ensure_indexes
+        ensure_indexes()
         await asyncio.to_thread(PlatformConfigurationService.initialize)
         app.state.installation_completed = installed(await asyncio.to_thread(PlatformConfigurationService.document))
         app.state.configuration_revision = 0
@@ -202,6 +206,20 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation(request, exc):
+    if any(part in request.url.path.split("/") for part in ("auth", "users", "installation")):
+        # Never reflect input values, including malformed bodies, back to clients.
+        fields = {e["loc"][-1] for e in exc.errors() if e.get("loc")}
+        detail = "Invalid request"
+        if fields.intersection({"password", "new_password"}):
+            detail = "Invalid password. New passwords require 15 characters minimum and 72 UTF-8 bytes maximum."
+        elif "email" in fields:
+            detail = "Invalid email address"
+        return JSONResponse(status_code=422, content={"detail": detail})
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.exception_handler(TenantSuspendedError)

@@ -137,11 +137,11 @@ export function CreateUserDialog({ onCreated }: Props) {
               <Input
                 id="user_password"
                 type="password"
-                placeholder="Min. 8 characters"
+                placeholder="Min. 15 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={8}
+                minLength={15} maxLength={72}
               />
             </div>
 

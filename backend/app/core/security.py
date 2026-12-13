@@ -16,10 +16,12 @@ def create_access_token(
     email: str,
     role: str,
     tenant_id: Optional[str] = None,
+    session_version: int = 0,
 ) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
+        "sv": session_version,
         "email": email,
         "role": role,
         "tenant_id": tenant_id,

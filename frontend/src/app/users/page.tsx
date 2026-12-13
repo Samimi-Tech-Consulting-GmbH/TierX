@@ -7,6 +7,7 @@ import { listAllUsers, listTenantUsers, listTenants } from "@/lib/api";
 import { UserRole } from "@/lib/types";
 import type { UserDocument } from "@/lib/types";
 import { CreateUserDialog } from "@/components/create-user-dialog";
+import { SecurityAction } from "@/components/account-security";
 import { formatLocaleDateTime } from "@/lib/datetime";
 import { PILL, TABLE_HEAD, TABLE_ROW } from "@/lib/cluster-display";
 import { cn } from "@/lib/utils";
@@ -91,6 +92,7 @@ export default function UsersPage() {
                   {isPlatformAdmin && <th className="px-6 py-4">Tenant</th>}
                   <th className="px-6 py-4">Status</th>
                   <th className="px-6 py-4">Created</th>
+                  {isPlatformAdmin && <th className="px-6 py-4">MFA</th>}
                 </tr>
               </thead>
               <tbody>
@@ -129,6 +131,11 @@ export default function UsersPage() {
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-muted-foreground">
                       {formatLocaleDateTime(u.created_at)}
                     </td>
+                    {isPlatformAdmin && <td className="px-6 py-4 text-sm">
+                      {u.mfa_enabled && u.role !== UserRole.PLATFORM_ADMIN && u.tenant_id ?
+                        <SecurityAction action="recover" target={u} onSaved={fetchUsers}/> :
+                        u.mfa_enabled ? "Enabled" : "Off"}
+                    </td>}
                   </tr>
                 ))}
               </tbody>

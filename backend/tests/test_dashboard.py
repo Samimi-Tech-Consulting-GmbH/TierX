@@ -13,7 +13,7 @@ from app.schemas.dashboard import (
     TenantDashboardSummary,
 )
 from app.services.dashboard_service import PlatformDashboardService
-from tests.test_tenants import client, get_auth_headers
+from tests.test_tenants import client
 
 
 def _tenant(index: int, status: str = "ACTIVE") -> Tenant:
@@ -107,7 +107,8 @@ def test_dashboard_requires_platform_admin(monkeypatch):
     assert response.status_code == 403
 
     response = client.get(
-        "/api/v1/admin/dashboard/summary", headers=get_auth_headers()
+        "/api/v1/admin/dashboard/summary", headers={"Authorization": "Bearer " +
+            create_access_token("admin", "admin@example.com", "PLATFORM_ADMIN")}
     )
     assert response.status_code == 200
 

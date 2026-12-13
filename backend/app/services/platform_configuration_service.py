@@ -97,8 +97,8 @@ class PlatformConfigurationService:
     def reserve(cls, email, password, values):
         from pydantic import TypeAdapter, EmailStr
         email = str(TypeAdapter(EmailStr).validate_python(email))
-        if not 12 <= len(password) or len(password.encode("utf-8")) > 72:
-            raise ValueError("Initial administrator password must be at least 12 characters and at most 72 UTF-8 bytes")
+        if not 15 <= len(password) or len(password.encode("utf-8")) > 72:
+            raise ValueError("Initial administrator password must be at least 15 characters and at most 72 UTF-8 bytes")
         values = validate(values)
         if cls.db().users.find_one({"email": email}):
             raise HTTPException(409, "Administrator email is already in use")

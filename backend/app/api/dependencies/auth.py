@@ -3,12 +3,26 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt as pyjwt
 
 from app.core.security import decode_access_token
+from app.models.user import User
+from starlette.concurrency import run_in_threadpool
 from app.schemas.user import AuthenticatedUser, UserRole
 
 bearer_scheme = HTTPBearer()
 
 
-def get_current_user(
+def session_user(payload):
+    user = User.objects(user_id=payload["sub"], is_active=True).first()
+    if (
+        not user
+        or user.must_change_password
+        or user.session_version != payload.get("sv", 0)
+        or ("sv" not in payload and user.mfa_enabled)
+    ):
+        raise HTTPException(401, "Session expired")
+    return user
+
+
+async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> AuthenticatedUser:
     token = credentials.credentials
@@ -25,11 +39,13 @@ def get_current_user(
             detail="Invalid token",
         )
 
+    user = await run_in_threadpool(session_user, payload)
     return AuthenticatedUser(
-        user_id=payload["sub"],
-        email=payload["email"],
-        role=payload["role"],
-        tenant_id=payload.get("tenant_id"),
+        user_id=user.user_id,
+        email=user.email,
+        role=user.role,
+        tenant_id=user.tenant_id,
+        session_version=user.session_version,
     )
 
 
