@@ -42,9 +42,17 @@ authentication. The root kind is `workflow` or `playbook`.
   Retry that exact body as the same administrator after interruption to resume staged
   work or retrieve the existing root. On 409 refresh the preview and review changes.
 
+The backend checks abandoned imports on startup and every 15 minutes. After one
+hour, it releases uncommitted code reservations and finishes exposing already
+validated, ready drafts. It does not publish them. Conflicts release reservations
+immediately; once the destination is restored, the same plan can be retried.
+An unresolved imported pin blocks publication if its node is missing or retargeted.
+Restore the indicated node and reference before publishing.
+
 Package format 1.0 uses graph format 2.0. SHA-256 covers canonical JSON excluding the
 outer checksum itself; each definition separately checksums its configuration.
 The canonical package limit is 4 MiB, with up to 100 definitions and three nested calls.
+The string form is limited to 24 Mi characters before parsing its inner JSON.
 Normal publication limits also apply after resolving destination resources.
 
 ## Synthetic transfer test
@@ -53,3 +61,5 @@ Install both backend and pipeline requirements in a test environment, then from
 `backend/` run `python -m pytest tests/test_definition_transfers.py`. The runtime
 case uses separate in-memory MongoDB instances and isolated Python worker processes
 with simulated inference. It compares node IDs and states via the Debug API.
+With `MONGO44_URL` set to an isolated test server, the concurrent commit and crash
+recovery cases also run against temporary, randomly named MongoDB databases.

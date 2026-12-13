@@ -151,11 +151,15 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin)):
     pending = draft.get("provenance", {}).get("pending_pins", {})
     if pending:
         # Local revisions need not start at one (even failed publications consume numbers).
-        for node in draft["configuration"].get("nodes", []):
-            cfg = node.get("config", {})
-            if (node["type"] in {"agent", "playbook_call"} and node["id"] in pending
-                    and cfg["definition_code"] == pending[node["id"]] and not cfg.get("revision")):
-                child = "agent" if node["type"] == "agent" else "playbook"
+        nodes = {n.get("id"): n for n in draft.get("configuration", {}).get("nodes", []) if isinstance(n, dict)}
+        for slot, code_to_pin in pending.items():
+            node = nodes.get(slot, {})
+            cfg = node.get("config") or {}
+            if (node.get("type") not in {"agent", "playbook_call"} or not isinstance(cfg, dict)
+                    or cfg.get("definition_code") != code_to_pin):
+                raise HTTPException(422, f"Restore imported reference {slot} to {code_to_pin} before publishing")
+            if not cfg.get("revision"):
+                child = "agent" if node.get("type") == "agent" else "playbook"
                 try:
                     cfg["revision"] = published(child, cfg["definition_code"])["revision"]
                 except GraphError as exc:

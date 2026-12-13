@@ -1,6 +1,9 @@
 # ruff: noqa: F811 -- pytest injects the imported setup fixture by name
 import json
+import os
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from test_shared_workflow_definitions import graph
@@ -9,6 +12,105 @@ from tierx_workflows.graph import checksum
 
 BASE = "/api/v2/admin/workflow-definitions"
 RAW = BASE + "/workflow/raw"
+
+
+@pytest.fixture(params=["memory", "mongodb"])
+def import_db(request, setup, monkeypatch):
+    """Use a unique platform database on the CI service, never installation data."""
+    from app.api.v2 import definitions
+
+    client, mongo, _ = prepare(setup, monkeypatch)
+    if request.param == "memory":
+        yield client, mongo.tierx_platform
+        return
+    if not os.getenv("MONGO44_URL"):
+        pytest.skip("Requires isolated MongoDB 4.4")
+    from pymongo import MongoClient
+
+    with MongoClient(os.environ["MONGO44_URL"], serverSelectionTimeoutMS=3000) as server:
+        db = server["tierx_transfer_test_" + uuid4().hex]
+        try:
+            db.workflow_definitions.create_index([("kind", 1), ("code", 1)], unique=True)
+            db.workflow_definitions.insert_one(mongo.tierx_platform.workflow_definitions.find_one())
+            monkeypatch.setattr(definitions, "platform", lambda: db)
+            yield client, db
+        finally:
+            server.drop_database(db.name)
+
+
+def test_recover_abandoned_attempt_and_retry(import_db, monkeypatch):
+    from app.api.v2 import definition_transfers as transfers
+
+    client, db = import_db
+    package = post(client, "workflow/raw/export")
+    token = post(client, "import/preview", package=package)["token"]
+    body = {"package": package, "token": token}
+    original = transfers.checked_plan
+
+    def crash_after_reservation(*args):
+        if db.workflow_definitions.find_one({"staged": True}):
+            raise RuntimeError("interrupted")
+        return original(*args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(transfers, "checked_plan", crash_after_reservation)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            post(client, "import/commit", **body)
+    transfers.recover_imports(db)
+    assert db.workflow_definitions.count_documents({"staged": True}) == 1
+    db.workflow_imports.update_one(
+        {"_id": token}, {"$set": {"created": datetime.now(UTC) - timedelta(hours=2)}}
+    )
+    transfers.recover_imports(db)
+    assert not db.workflow_definitions.count_documents({"staged": True})
+    assert post(client, "import/preview", package=package)["token"] == token
+    post(client, "import/commit", **body)
+    assert db.workflow_imports.find_one({"_id": token})["state"] == "complete"
+
+
+def test_transient_conflict_does_not_poison_token(setup, monkeypatch):
+    from app.api.v2 import definition_transfers as transfers
+
+    client, mongo, _ = prepare(setup, monkeypatch)
+    db = mongo.tierx_platform
+    package = post(client, "workflow/raw/export")
+    token = post(client, "import/preview", package=package)["token"]
+    body = {"package": package, "token": token}
+    original = transfers.checked_plan
+
+    def transient(*args):
+        result, drafts = original(*args)
+        if db.workflow_definitions.find_one({"staged": True}):
+            result["token"] = "changed"
+        return result, drafts
+
+    with monkeypatch.context() as patch:
+        patch.setattr(transfers, "checked_plan", transient)
+        assert client.post(BASE + "/import/commit", json=body).status_code == 409
+    assert not db.workflow_definitions.count_documents({"staged": True})
+    assert post(client, "import/commit", **body)["code"] == "raw-imported"
+
+
+@pytest.mark.parametrize("config", [None, {}, {"definition_code": "other"}])
+def test_unresolved_pin_cannot_float(setup, monkeypatch, config):
+    client, mongo, _ = prepare(setup, monkeypatch)
+    db = mongo.tierx_platform
+    changes = {"provenance.pending_pins": {"pb": "original"}}
+    if config is not None:
+        changes["configuration.nodes"] = [{"id": "pb", "type": "playbook_call", "config": config}]
+    db.workflow_definitions.update_one({"code": "raw"}, {"$set": changes})
+    assert client.post(RAW + "/publish").status_code == 422
+    assert db.workflow_definitions.find_one({"code": "raw"})["active_revision"] == 1
+
+
+def test_duplicate_is_not_tenant_scoped_and_upload_is_bounded():
+    from app.api.v2.definition_transfers import Copy, Transfer
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        Copy(code="new", name="New", tenant_id="one")
+    with pytest.raises(ValidationError):
+        Transfer(package=" " * (24 * 1024 * 1024 + 1))
 
 
 def post(client, route, **kwargs):
@@ -240,7 +342,8 @@ def test_isolated_transfer_and_debug(setup, monkeypatch):
     assert len(paths[0]) == 3 and paths[0] == paths[1]
 
 
-def test_interrupted_commit_resumes_without_exposing_staged_rows(setup, monkeypatch):
+@pytest.mark.parametrize("background", [True, False])
+def test_interrupted_commit_resumes_without_exposing_staged_rows(setup, monkeypatch, background):
     client, mongo, _ = prepare(setup, monkeypatch)
     package = post(client, "workflow/raw/export")
     preview = post(client, "import/preview", package=package)
@@ -255,6 +358,14 @@ def test_interrupted_commit_resumes_without_exposing_staged_rows(setup, monkeypa
         with pytest.raises(RuntimeError, match="interrupted"):
             post(client, "import/commit", **request)
     assert len(client.get(BASE).json()["items"]) == 1
+    if background:
+        from app.api.v2.definition_transfers import recover_imports
+
+        mongo.tierx_platform.workflow_imports.update_one(
+            {"_id": preview["token"]}, {"$set": {"created": datetime.now(UTC) - timedelta(hours=2)}}
+        )
+        recover_imports(mongo.tierx_platform)
+        assert len(client.get(BASE).json()["items"]) == 2
     post(client, "import/commit", **request)
     assert len(client.get(BASE).json()["items"]) == 2
     assert client.post(BASE + "/workflow/raw-imported/publish").status_code == 422
@@ -312,10 +423,10 @@ def test_tool_allowlist_rewrite_and_revocation(setup, monkeypatch):
     assert client.post(BASE + "/import/preview", json=request).status_code == 422
 
 
-def test_concurrent_commit_reuses_receipt(setup, monkeypatch):
+def test_concurrent_commit_reuses_receipt(import_db):
     from concurrent.futures import ThreadPoolExecutor
 
-    client, mongo, _ = prepare(setup, monkeypatch)
+    client, db = import_db
     package = post(client, "workflow/raw/export")
     token = post(client, "import/preview", package=package)["token"]
     with ThreadPoolExecutor(4) as pool:
@@ -323,4 +434,4 @@ def test_concurrent_commit_reuses_receipt(setup, monkeypatch):
             pool.map(lambda _: post(client, "import/commit", package=package, token=token), range(4))
         )
     assert all(r == results[0] for r in results)
-    assert mongo.tierx_platform.workflow_definitions.count_documents({"import_id": token}) == 1
+    assert db.workflow_definitions.count_documents({"import_id": token}) == 1

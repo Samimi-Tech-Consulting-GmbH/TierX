@@ -1,9 +1,11 @@
 """Platform-only package operations. Imported definitions have no active revisions."""
 
+import asyncio
 import json
 import logging
-from datetime import UTC, datetime
-from typing import Literal
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+from uuid import uuid4
 
 from app.api.dependencies.auth import require_platform_admin
 from app.services.definition_packages import (
@@ -14,7 +16,7 @@ from app.services.definition_packages import (
     rewrite,
     validate_package,
 )
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import DuplicateKeyError
 from tierx_runtime import env_value
@@ -27,14 +29,17 @@ Kind = Literal["workflow", "playbook"]
 log = logging.getLogger(__name__)
 
 
-class Source(BaseModel):
+class Version(BaseModel):
     model_config = ConfigDict(extra="forbid")
     revision: int | None = Field(default=None, gt=0, lt=2**63)
     draft_version: int | None = Field(default=None, gt=0, lt=2**63)
+
+
+class Source(Version):
     tenant_id: str | None = None
 
 
-class Copy(Source):
+class Copy(Version):
     code: str
     name: str = Field(min_length=1, max_length=128)
     tenant_ids: list[str] = Field(default_factory=list, max_length=1000)
@@ -42,7 +47,7 @@ class Copy(Source):
 
 class Transfer(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    package: str | dict
+    package: Annotated[str, Field(max_length=24 * 1024 * 1024)] | dict
     code: str | None = None
     name: str | None = Field(default=None, min_length=1, max_length=128)
     tenant_ids: list[str] = Field(default_factory=list, max_length=1000)
@@ -62,9 +67,10 @@ def lookup(db, kind, code, rev=None):
 
 
 def source_row(db, kind, code, source):
-    if not CODE.fullmatch(code):
-        raise HTTPException(422, "Invalid definition code")
-    row = lookup(db, kind, code, source.revision)
+    try:
+        row = lookup(db, kind, code, source.revision)
+    except GraphError as exc:
+        raise HTTPException(422, str(exc)) from exc
     if not row:
         raise HTTPException(404, "Definition not found")
     if source.draft_version and source.draft_version != row["draft_version"]:
@@ -124,8 +130,6 @@ def export_package(kind: Kind, code: str, body: Source, user=platform_admin):
     except GraphError as exc:
         raise HTTPException(422, str(exc)) from exc
     log.info("Definition export user=%s root=%s hash=%s", user.user_id, result["root"], result["checksum"])
-    from fastapi import Response
-
     return Response(
         json.dumps(result, indent=2, ensure_ascii=False),
         media_type="application/json",
@@ -183,6 +187,7 @@ def options(db, tenants, rows):
         for node, _, ref in resource_slots(row):
             uses.setdefault(ref, []).append((key, node))
     result = {}
+    schema_versions = {}
     for ref, nodes in uses.items():
         kind = ref.split(":")[0]
         candidates = set(choices[kind])
@@ -190,13 +195,17 @@ def options(db, tenants, rows):
             for _, node in nodes:
                 version = node["config"].get("schema_version")
                 if version:
-                    for tenant in tenants.values():
-                        candidates &= {
-                            "schema:" + c
-                            for c in tenant.alert_type_schemas.distinct(
-                                "schema_id", {"version": version, "deleted_at": None}
-                            )
-                        }
+                    if version not in schema_versions:
+                        approved = set(choices["schema"])
+                        for tenant in tenants.values():
+                            approved &= {
+                                "schema:" + c
+                                for c in tenant.alert_type_schemas.distinct(
+                                    "schema_id", {"version": version, "deleted_at": None}
+                                )
+                            }
+                        schema_versions[version] = approved
+                    candidates &= schema_versions[version]
         if kind == "profile" and any(n["type"] == "llm_tools" for _, n in nodes):
             candidates -= {
                 "profile:" + p for p in db.v2_llm_profiles.distinct("profile_code", {"tool_mode": "disabled"})
@@ -246,11 +255,15 @@ def matching_children(db, current, local, tenants, row, targets):
         if not snapshot or not snapshot.get("bundle"):
             return False
         bundle = snapshot["bundle"]
+        if bundle.get("root") not in bundle.get("definitions", {}):
+            return False
         children = set(bundle["definitions"]) - {bundle["root"]}
         if len(children) != len(expected):
             return False
         for ref in children - expected:
-            prior = bundle["definitions"][ref]
+            prior = bundle["definitions"].get(ref)
+            if not prior or not all(k in prior for k in ("kind", "code", "revision")):
+                return False
             old = lookup(db, prior["kind"], prior["code"], prior["revision"])
             if not old or not any(
                 t["kind"] == prior["kind"]
@@ -391,6 +404,52 @@ def preview(body: Transfer, user=platform_admin):
     return result
 
 
+def discard_staging(db, attempt):
+    """Only the current staging attempt can be abandoned, never a ready import."""
+    jobs = db.workflow_imports
+    jobs.update_one({**attempt, "state": "staging"}, {"$set": {"state": "conflict"}})
+    conflict = {**attempt, "state": "conflict"}
+    if jobs.find_one(conflict, {"_id": 1}):
+        db.workflow_definitions.delete_many(
+            {"import_id": attempt["_id"], "import_attempt": attempt["attempt"], "staged": True}
+        )
+        jobs.delete_one(conflict)
+
+
+def finish_ready(db, attempt):
+    ready = {**attempt, "state": "ready"}
+    if not db.workflow_imports.find_one(ready, {"_id": 1}):
+        return
+    db.workflow_definitions.update_many(
+        {"import_id": attempt["_id"], "import_attempt": attempt["attempt"], "staged": True},
+        {"$unset": {"deleted_at": "", "staged": ""}},
+    )
+    db.workflow_imports.update_one(ready, {"$set": {"state": "complete"}, "$unset": {"drafts": ""}})
+
+
+def recover_imports(db):
+    cutoff = datetime.now(UTC) - timedelta(hours=1)
+    query = {"state": {"$in": ["staging", "ready", "conflict"]}, "created": {"$lt": cutoff}}
+    for job in db.workflow_imports.find(query, {"attempt": 1, "state": 1}):
+        attempt = {"_id": job["_id"], "attempt": job.get("attempt")}
+        if job["state"] == "ready":
+            finish_ready(db, attempt)
+        else:
+            discard_staging(db, attempt)
+        log.info("Recovered definition import token=%s state=%s", job["_id"], job["state"])
+
+
+async def recovery_loop():
+    from app.api.v2 import definitions as studio
+
+    while True:
+        try:
+            await asyncio.to_thread(lambda: recover_imports(studio.platform()))
+        except Exception:
+            log.exception("Definition import recovery failed")
+        await asyncio.sleep(900)
+
+
 @router.post("/import/commit")
 def commit(body: Commit, user=platform_admin):
     from app.api.v2 import definitions as studio
@@ -401,6 +460,9 @@ def commit(body: Commit, user=platform_admin):
     token = body.token
     request_id = checksum([body.model_dump(), user.user_id])
     job = jobs.find_one({"_id": token})
+    if job and job["state"] == "conflict":
+        discard_staging(db, {"_id": token, "attempt": job.get("attempt")})
+        job = jobs.find_one({"_id": token})
     if not job:
         try:
             result, drafts = checked_plan(db, body, user)
@@ -414,6 +476,7 @@ def commit(body: Commit, user=platform_admin):
             {
                 "$setOnInsert": {
                     "request": request_id,
+                    "attempt": uuid4().hex,
                     "drafts": drafts,
                     "root": result["root"],
                     "created": datetime.now(UTC),
@@ -423,13 +486,15 @@ def commit(body: Commit, user=platform_admin):
             upsert=True,
         )
         job = jobs.find_one({"_id": token})
-    if job["request"] != request_id or job["state"] == "conflict":
+    if not job or job["request"] != request_id or job["state"] == "conflict":
         raise HTTPException(409, "Import changed. Refresh preview.")
+    attempt = {"_id": token, "attempt": job.get("attempt")}
+    reservation = {"import_id": token, "import_attempt": attempt["attempt"]}
     if job["state"] == "staging":
         for draft in job["drafts"]:
             try:
                 definitions.update_one(
-                    {"kind": draft["kind"], "code": draft["code"], "import_id": token},
+                    {"kind": draft["kind"], "code": draft["code"], **reservation},
                     {
                         "$setOnInsert": {
                             **draft,
@@ -441,31 +506,24 @@ def commit(body: Commit, user=platform_admin):
                     upsert=True,
                 )
             except DuplicateKeyError as exc:
-                if definitions.find_one({"kind": draft["kind"], "code": draft["code"], "import_id": token}):
+                if definitions.find_one({"kind": draft["kind"], "code": draft["code"], **reservation}):
                     continue
-                jobs.update_one(
-                    {"_id": token, "state": "staging"},
-                    {"$set": {"state": "conflict"}, "$unset": {"drafts": ""}},
-                )
-                definitions.delete_many({"import_id": token, "staged": True})
+                discard_staging(db, attempt)
                 raise HTTPException(409, "Definition reserved. Refresh preview.") from exc
         # Re-read grants, resources and dependencies after reserving the new codes.
         try:
             refreshed, _ = checked_plan(db, body, user)
         except HTTPException:
             refreshed = {}
-        if refreshed.get("token") != token and jobs.update_one(
-            {"_id": token, "state": "staging"}, {"$set": {"state": "conflict"}, "$unset": {"drafts": ""}}
-        ).matched_count:
-            definitions.delete_many({"import_id": token, "staged": True})
+        if refreshed.get("token") != token:
+            discard_staging(db, attempt)
+        else:
+            jobs.update_one({**attempt, "state": "staging"}, {"$set": {"state": "ready"}})
+        if not jobs.find_one({**attempt, "state": {"$in": ["ready", "complete"]}}, {"_id": 1}):
+            definitions.delete_many({**reservation, "staged": True})
             raise HTTPException(409, "Destination changed. Refresh preview.")
-        jobs.update_one({"_id": token, "state": "staging"}, {"$set": {"state": "ready"}})
-    if jobs.find_one({"_id": token, "state": "ready"}):
-        definitions.update_many(
-            {"import_id": token, "staged": True}, {"$unset": {"deleted_at": "", "staged": ""}}
-        )
-        jobs.update_one({"_id": token}, {"$set": {"state": "complete"}, "$unset": {"drafts": ""}})
-        log.info("Definition import user=%s token=%s", user.user_id, token)
+    finish_ready(db, attempt)
+    log.info("Definition import user=%s token=%s", user.user_id, token)
     root = lookup(db, job["root"]["kind"], job["root"]["code"])
     if not root or root.get("import_id") != token:
         raise HTTPException(409, "Imported root unavailable")
