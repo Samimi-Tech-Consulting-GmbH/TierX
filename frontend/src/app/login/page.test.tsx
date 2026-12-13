@@ -17,6 +17,15 @@ beforeEach(() => {
 });
 
 describe("login password-manager support", () => {
+  it("links local recovery and waits for MFA before navigation", async () => {
+    push.mockClear();
+    login.mockResolvedValueOnce({step:"mfa",challenge:"synthetic"});
+    render(<LoginPage />);
+    expect(screen.getByRole("link",{name:"Passwort vergessen?"})).toHaveAttribute("href","/account-recovery.md");
+    fireEvent.submit(screen.getByLabelText("Passwort").closest("form")!);
+    expect(await screen.findByLabelText("Code aus der Authenticator-App")).toHaveAttribute("autocomplete","one-time-code");
+    expect(push).not.toHaveBeenCalled();
+  });
   it("keeps the AGPL source link without placeholder legal labels", () => {
     render(<LoginPage />);
     expect(screen.getByRole("link", { name: "AGPL-Quellcode" })).toHaveAttribute("href", "/legal/source");

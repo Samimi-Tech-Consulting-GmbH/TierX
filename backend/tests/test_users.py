@@ -156,7 +156,7 @@ def test_create_tenant_admin_user(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "alice@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_ADMIN",
             "tenant_id": tenant_id,
         },
@@ -178,7 +178,7 @@ def test_create_tenant_operator_user(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "bob@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_OPERATOR",
             "tenant_id": tenant_id,
         },
@@ -195,7 +195,7 @@ def test_create_tenant_admin_without_tenant_id_fails():
         "/api/v1/admin/users",
         json={
             "email": "alice@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_ADMIN",
         },
         headers=headers,
@@ -211,7 +211,7 @@ def test_create_platform_admin_with_tenant_id_fails():
         "/api/v1/admin/users",
         json={
             "email": "superadmin@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "PLATFORM_ADMIN",
             "tenant_id": "some-tenant",
         },
@@ -228,7 +228,7 @@ def test_create_user_with_nonexistent_tenant_fails():
         "/api/v1/admin/users",
         json={
             "email": "alice@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_ADMIN",
             "tenant_id": "nonexistent-tenant-id",
         },
@@ -242,7 +242,7 @@ def test_create_duplicate_user_fails(sample_tenant):
     tenant_id = sample_tenant["tenant_id"]
     user_data = {
         "email": "dupe@example.com",
-        "password": "securepass123",
+        "password": "securepass123456",
         "role": "TENANT_ADMIN",
         "tenant_id": tenant_id,
     }
@@ -260,7 +260,7 @@ def test_list_users(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "u1@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_OPERATOR",
             "tenant_id": tenant_id,
         },
@@ -270,7 +270,7 @@ def test_list_users(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "u2@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_OPERATOR",
             "tenant_id": tenant_id,
         },
@@ -290,7 +290,7 @@ def test_list_users_filter_by_tenant(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "u1@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_OPERATOR",
             "tenant_id": tenant_id,
         },
@@ -318,7 +318,7 @@ def test_get_user_by_id(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "getme@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_ADMIN",
             "tenant_id": tenant_id,
         },
@@ -384,7 +384,7 @@ def test_tenant_admin_list_own_users(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "ta@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_ADMIN",
             "tenant_id": tenant_id,
         },
@@ -394,7 +394,7 @@ def test_tenant_admin_list_own_users(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "op@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_OPERATOR",
             "tenant_id": tenant_id,
         },
@@ -419,7 +419,7 @@ def test_tenant_admin_create_operator(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "ta@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_ADMIN",
             "tenant_id": tenant_id,
         },
@@ -433,7 +433,7 @@ def test_tenant_admin_create_operator(sample_tenant):
 
     response = client.post(
         f"/api/v1/tenants/{tenant_id}/users",
-        json={"email": "newop@example.com", "password": "securepass123", "role": "TENANT_OPERATOR"},
+        json={"email": "newop@example.com", "password": "securepass123456", "role": "TENANT_OPERATOR"},
         headers=ta_headers,
     )
     assert response.status_code == 201
@@ -450,7 +450,7 @@ def test_tenant_admin_cannot_create_tenant_admin(sample_tenant):
 
     response = client.post(
         f"/api/v1/tenants/{tenant_id}/users",
-        json={"email": "sneaky@example.com", "password": "securepass123", "role": "TENANT_ADMIN"},
+        json={"email": "sneaky@example.com", "password": "securepass123456", "role": "TENANT_ADMIN"},
         headers=ta_headers,
     )
     assert response.status_code == 403
@@ -475,7 +475,7 @@ def test_tenant_user_login_and_jwt_claims(sample_tenant):
         "/api/v1/admin/users",
         json={
             "email": "alice@example.com",
-            "password": "securepass123",
+            "password": "securepass123456",
             "role": "TENANT_ADMIN",
             "tenant_id": tenant_id,
         },
@@ -484,7 +484,7 @@ def test_tenant_user_login_and_jwt_claims(sample_tenant):
 
     login_r = client.post(
         "/api/v1/auth/login",
-        json={"email": "alice@example.com", "password": "securepass123"},
+        json={"email": "alice@example.com", "password": "securepass123456"},
     )
     assert login_r.status_code == 200
     token = login_r.json()["access_token"]

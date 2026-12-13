@@ -10,9 +10,22 @@ class UserRole(str, Enum):
     TENANT_OPERATOR = "TENANT_OPERATOR"
 
 
+from typing import Annotated
+from pydantic import AfterValidator
+
+
+def validate_password(value: str) -> str:
+    if len(value) < 15 or len(value.encode()) > 72:
+        raise ValueError("Use at least 15 characters and at most 72 UTF-8 bytes")
+    return value
+
+
+NewPassword = Annotated[str, AfterValidator(validate_password)]
+
+
 class UserCreate(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=8)
+    password: NewPassword
     role: UserRole
     tenant_id: Optional[str] = Field(
         None, description="Required for TENANT_ADMIN and TENANT_OPERATOR roles"
@@ -21,8 +34,9 @@ class UserCreate(BaseModel):
 
 class TenantUserCreate(BaseModel):
     """Schema for tenant-scoped user creation (tenant_id comes from the URL)."""
+
     email: EmailStr
-    password: str = Field(..., min_length=8)
+    password: NewPassword
     role: UserRole = Field(
         UserRole.TENANT_OPERATOR,
         description="Role to assign; TENANT_ADMIN callers can only create TENANT_OPERATOR",
@@ -30,6 +44,7 @@ class TenantUserCreate(BaseModel):
 
 
 class UserOut(BaseModel):
+    mfa_enabled: bool = False
     user_id: str
     email: EmailStr
     role: UserRole
@@ -57,6 +72,7 @@ class TokenResponse(BaseModel):
 
 
 class AuthenticatedUser(BaseModel):
+    session_version: int = 0
     user_id: str
     email: str
     role: UserRole

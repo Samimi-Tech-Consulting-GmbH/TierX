@@ -70,7 +70,7 @@ Set the following before startup (and keep `.env` outside Git):
 TIERX_BOOTSTRAP_CONFIGURED=true
 TIERX_INSTALLATION_ENABLED=false
 TIERX_PLATFORM_ADMIN_EMAIL=admin@example.com
-TIERX_PLATFORM_ADMIN_PASSWORD=<unique-password-at-least-12-characters>
+TIERX_PLATFORM_ADMIN_PASSWORD=<unique-password-at-least-15-characters>
 TIERX_PUBLIC_URL=https://tierx.example.com
 TIERX_OLLAMA_URL=http://ollama:11434
 TIERX_OLLAMA_MODEL=phi3:latest

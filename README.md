@@ -1,5 +1,7 @@
 # TierX
 
+Account access: [Password and authenticator recovery](frontend/public/account-recovery.md).
+
 [![License: AGPL v3 only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
 
 TierX is free software licensed under **GNU AGPL version 3 only**. Network users
@@ -153,7 +155,7 @@ use the canonical `TIERX_*` variables documented in `examples/usage/.env.example
 | `MONGO_ROOT_USER` | `root` | MongoDB root username |
 | `MONGO_ROOT_PASSWORD` | local-only sample | MongoDB root password |
 | `PLATFORM_ADMIN_EMAIL` | `local-admin@example.com` | Administrator bootstrapped on first startup |
-| `PLATFORM_ADMIN_PASSWORD` | local-only sample | Administrator password, 12 to 72 bytes |
+| `PLATFORM_ADMIN_PASSWORD` | local-only sample | Administrator password, 15 characters minimum, 72 UTF-8 bytes maximum |
 | `JWT_SECRET_KEY` | local-only sample | JWT signing key |
 | `WEBHOOK_SECRET_ENCRYPTION_KEY` | empty | 32 random bytes as base64url; needed for playbook webhooks |
 | `PYTHON_ENV` | `development` | Backend environment hint |

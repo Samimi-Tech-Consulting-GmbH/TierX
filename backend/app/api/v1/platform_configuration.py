@@ -23,7 +23,7 @@ class Values(BaseModel):
 class Complete(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: EmailStr
-    password: str = Field(min_length=12, max_length=72)
+    password: str = Field(min_length=15, max_length=72)
     values: Values
 
     @field_validator("password")

@@ -11,12 +11,15 @@ import {
 import { STORAGE_KEYS, hasSeenOnboarding } from "./storage";
 
 export interface AuthUser {
+  mfa_enabled?: boolean;
   user_id: string;
   email: string;
   role: string;
   tenant_id: string | null;
   is_active: boolean;
 }
+
+export type Challenge = { challenge: string; step: "mfa" | "replace" };
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -26,7 +29,12 @@ interface AuthContextType {
     email: string,
     password: string,
     remember?: boolean,
-  ) => Promise<AuthUser>;
+  ) => Promise<AuthUser | Challenge>;
+  verify: (
+    challenge: string,
+    code: string,
+    remember: boolean,
+  ) => Promise<AuthUser | Challenge>;
   logout: () => void;
 }
 
@@ -87,6 +95,25 @@ async function fetchMe(accessToken: string): Promise<AuthUser> {
   return res.json();
 }
 
+export async function authPost(
+  path: string,
+  data: object,
+  token?: string | null,
+) {
+  const res = await fetch(`${API_BASE}/api/v1/auth/${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(data),
+    cache: "no-store",
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || "Request failed");
+  return body;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -105,30 +132,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, []);
 
-  const login = useCallback(
+  const authenticate = useCallback(
     async (
-      email: string,
-      password: string,
-      remember = true,
-    ): Promise<AuthUser> => {
-      const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ detail: "Login failed" }));
-        throw new Error(body.detail ?? "Login failed");
-      }
-      const { access_token } = await res.json();
+      path: string,
+      data: object,
+      remember: boolean,
+    ): Promise<AuthUser | Challenge> => {
+      const body = await authPost(path, data);
+      if (body.challenge) return body;
+      const { access_token } = body;
+      const me = await fetchMe(access_token);
       writeToken(access_token, remember);
       setToken(access_token);
-      const me = await fetchMe(access_token);
       setUser(me);
       return me;
     },
     [],
   );
+
+  const login = (email: string, password: string, remember = true) =>
+    authenticate("login", { email, password }, remember);
+  const verify = (challenge: string, code: string, remember: boolean) =>
+    authenticate("verify", { challenge, code }, remember);
 
   const logout = useCallback(() => {
     clearToken();
@@ -137,7 +162,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, logout }}>
+    <AuthContext.Provider
+      value={{ user, token, isLoading, login, verify, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -6,28 +6,38 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Eye, EyeOff, TriangleAlert } from "lucide-react";
-import { useAuth, getPostLoginRoute } from "@/lib/auth";
+import {
+  authPost,
+  useAuth,
+  getPostLoginRoute,
+  type Challenge,
+} from "@/lib/auth";
 import { TierXLogo } from "@/components/tierx-logo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-function notProvisioned(message: string) {
-  toast.info(message);
-}
-
 const LOGIN_ERRORS: Record<string, string> = {
+  "Too many attempts": "Zu viele Versuche. Bitte später erneut versuchen.",
+  "Invalid or already used code":
+    "Ungültiger oder bereits verwendeter Code. Bitte einen neuen Code eingeben.",
+  "Challenge expired": "Anmeldung abgelaufen. Bitte erneut anmelden.",
+  "Choose a different password":
+    "Bitte erneut anmelden und ein anderes Passwort wählen.",
   "Invalid email or password": "E-Mail-Adresse oder Passwort ist ungültig.",
 };
 
 function translateLoginError(err: unknown): string {
   const detail = err instanceof Error ? err.message : "";
-  return LOGIN_ERRORS[detail] ?? "Anmeldung fehlgeschlagen. Bitte erneut versuchen.";
+  return (
+    LOGIN_ERRORS[detail] ?? "Anmeldung fehlgeschlagen. Bitte erneut versuchen."
+  );
 }
 
 export default function LoginPage() {
-  const { login, user } = useAuth();
+  const { login, verify, user } = useAuth();
+  const [pending, setPending] = useState<Challenge | null>(null);
   const router = useRouter();
 
   const [remember, setRemember] = useState(true);
@@ -40,12 +50,22 @@ export default function LoginPage() {
   }, [user, router]);
 
   useEffect(() => {
-    const base = process.env.NEXT_PUBLIC_TIERX_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "";
+    const base =
+      process.env.NEXT_PUBLIC_TIERX_API_URL ??
+      process.env.NEXT_PUBLIC_API_URL ??
+      "";
     let active = true;
-    fetch(`${base}/api/v1/installation/status`, { cache: "no-store" }).then((response) => response.json())
-      .then((status) => { if (active && status.wizard_available) router.replace("/installation"); })
-      .catch(() => { /* Existing login error handling reports API connectivity errors. */ });
-    return () => { active = false; };
+    fetch(`${base}/api/v1/installation/status`, { cache: "no-store" })
+      .then((response) => response.json())
+      .then((status) => {
+        if (active && status.wizard_available) router.replace("/installation");
+      })
+      .catch(() => {
+        /* Existing login error handling reports API connectivity errors. */
+      });
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -57,7 +77,34 @@ export default function LoginPage() {
     setError("");
     setSubmitting(true);
     try {
-      const loggedIn = await login(email, password, remember);
+      if (pending?.step === "replace") {
+        const next = String(fields.get("new_password"));
+        if (
+          next !== fields.get("confirm") ||
+          [...next].length < 15 ||
+          new TextEncoder().encode(next).length > 72
+        ) {
+          setError(
+            "Passwörter müssen übereinstimmen. Mindestens 15 Zeichen, maximal 72 UTF-8-Bytes.",
+          );
+          return;
+        }
+        await authPost("replace", {
+          challenge: pending.challenge,
+          new_password: next,
+        });
+        setPending(null);
+        toast.success("Passwort geändert. Bitte erneut anmelden.");
+        return;
+      }
+      const loggedIn = pending
+        ? await verify(pending.challenge, String(fields.get("code")), remember)
+        : await login(email, password, remember);
+      if ("challenge" in loggedIn) {
+        setPending(loggedIn);
+        setShowPassword(false);
+        return;
+      }
       router.push(getPostLoginRoute(loggedIn));
     } catch (err) {
       setError(translateLoginError(err));
@@ -67,7 +114,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div lang="de" className="grid min-h-screen w-full bg-background text-foreground lg:grid-cols-2">
+    <div
+      lang="de"
+      className="grid min-h-screen w-full bg-background text-foreground lg:grid-cols-2"
+    >
       {/* Artwork panel — 720x900 half of the 1440 design frame */}
       <div className="relative hidden overflow-hidden bg-black lg:block">
         <Image
@@ -94,7 +144,13 @@ export default function LoginPage() {
             Melden Sie sich bei Ihrem Konto an
           </p>
 
-          <form id="login-form" method="post" onSubmit={handleSubmit} className="mt-10">
+          <form
+            key={pending?.step ?? "login"}
+            id="login-form"
+            method="post"
+            onSubmit={handleSubmit}
+            className="mt-10"
+          >
             {error && (
               <div
                 role="alert"
@@ -105,74 +161,130 @@ export default function LoginPage() {
               </div>
             )}
 
-            <Label htmlFor="email" className="text-sm font-normal text-foreground">
-              Benutzername
-            </Label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              placeholder="Geben Sie Ihren Benutzernamen ein"
-              className="mt-3 h-[50px] bg-muted px-4 text-sm"
-              required
-              autoFocus
-              autoComplete="username"
-            />
-
-            <Label
-              htmlFor="password"
-              className="mt-6 text-sm font-normal text-foreground"
-            >
-              Passwort
-            </Label>
-            <div className="relative mt-3">
-              <Input
-                id="password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="Geben Sie Ihr Passwort ein"
-                className="h-[50px] bg-muted px-4 pr-11 text-sm"
-                required
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                aria-label={showPassword ? "Passwort verbergen" : "Passwort anzeigen"}
-              >
-                {showPassword ? (
-                  <EyeOff className="size-4" />
+            {pending ? (
+              <div className="space-y-4">
+                {pending.step === "mfa" ? (
+                  <>
+                    <Label htmlFor="code">Code aus der Authenticator-App</Label>
+                    <Input
+                      id="code"
+                      name="code"
+                      required
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      autoComplete="one-time-code"
+                      autoFocus
+                    />
+                  </>
                 ) : (
-                  <Eye className="size-4" />
+                  <>
+                    <p>
+                      Ersetzen Sie Ihr temporäres Passwort (mindestens 15
+                      Zeichen, maximal 72 UTF-8-Bytes).
+                    </p>
+                    <Input
+                      name="new_password"
+                      aria-label="Neues Passwort"
+                      placeholder="Neues Passwort"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      autoFocus
+                    />
+                    <Input
+                      name="confirm"
+                      aria-label="Passwort bestätigen"
+                      placeholder="Passwort bestätigen"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                    />
+                  </>
                 )}
-              </button>
-            </div>
-
-            <div className="mt-6 flex items-center justify-between gap-3">
-              <Label
-                htmlFor="remember"
-                className="gap-2 text-sm font-normal text-foreground"
-              >
-                <Checkbox
-                  id="remember"
-                  checked={remember}
-                  onCheckedChange={(value) => setRemember(Boolean(value))}
+                <button
+                  type="button"
+                  className="text-sm text-primary"
+                  disabled={submitting}
+                  onClick={() => {
+                    setPending(null);
+                    setError("");
+                  }}
+                >
+                  Zurück zur Anmeldung
+                </button>
+              </div>
+            ) : (
+              <>
+                <Label
+                  htmlFor="email"
+                  className="text-sm font-normal text-foreground"
+                >
+                  Benutzername
+                </Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="Geben Sie Ihren Benutzernamen ein"
+                  className="mt-3 h-[50px] bg-muted px-4 text-sm"
+                  required
+                  autoFocus
+                  autoComplete="username"
                 />
-                Angemeldet bleiben
-              </Label>
-              <button
-                type="button"
-                onClick={() =>
-                  notProvisioned(
-                    "Passwörter werden von Ihrer Plattform-Administration zurückgesetzt.",
-                  )
-                }
-                className="text-sm text-primary transition-colors hover:text-primary/80"
-              >
-                Passwort vergessen?
-              </button>
-            </div>
+
+                <Label
+                  htmlFor="password"
+                  className="mt-6 text-sm font-normal text-foreground"
+                >
+                  Passwort
+                </Label>
+                <div className="relative mt-3">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Geben Sie Ihr Passwort ein"
+                    className="h-[50px] bg-muted px-4 pr-11 text-sm"
+                    required
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                    aria-label={
+                      showPassword ? "Passwort verbergen" : "Passwort anzeigen"
+                    }
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
+                </div>
+
+                <div className="mt-6 flex items-center justify-between gap-3">
+                  <Label
+                    htmlFor="remember"
+                    className="gap-2 text-sm font-normal text-foreground"
+                  >
+                    <Checkbox
+                      id="remember"
+                      checked={remember}
+                      onCheckedChange={(value) => setRemember(Boolean(value))}
+                    />
+                    Angemeldet bleiben
+                  </Label>
+                  <Link
+                    href="/account-recovery.md"
+                    className="text-sm text-primary transition-colors hover:text-primary/80"
+                  >
+                    Passwort vergessen?
+                  </Link>
+                </div>
+              </>
+            )}
 
             <Button
               type="submit"
@@ -184,6 +296,8 @@ export default function LoginPage() {
                   <div className="size-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
                   Anmeldung läuft...
                 </>
+              ) : pending?.step === "replace" ? (
+                "Passwort ändern"
               ) : (
                 "Anmelden"
               )}
@@ -191,7 +305,9 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-10 text-center text-xs text-muted-foreground">
-            <Link href="/legal/source" className="underline">AGPL-Quellcode</Link>
+            <Link href="/legal/source" className="underline">
+              AGPL-Quellcode
+            </Link>
           </div>
         </div>
       </div>

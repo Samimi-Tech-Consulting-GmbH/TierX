@@ -253,7 +253,7 @@ curl -s -X POST http://localhost:8000/api/v1/admin/users \
   -H 'Content-Type: application/json' \
   -d '{
         "email": "operator@example.com",
-        "password": "changeme123",
+        "password": "replace-this-password",
         "role": "TENANT_OPERATOR",
         "tenant_id": "'"$TENANT_ID"'"
       }'
@@ -262,7 +262,7 @@ curl -s -X POST http://localhost:8000/api/v1/admin/users \
 curl -s -X POST http://localhost:8000/api/v1/admin/users \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"email":"admin2@example.com","password":"changeme123","role":"PLATFORM_ADMIN"}'
+  -d '{"email":"admin2@example.com","password":"replace-this-password","role":"PLATFORM_ADMIN"}'
 ```
 
 ### Option B — Tenant-scoped endpoint
@@ -274,7 +274,7 @@ A `TENANT_ADMIN` (or platform admin) can create users within a specific tenant. 
 curl -s -X POST http://localhost:8000/api/v1/tenants/$TENANT_ID/users \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"email":"operator2@example.com","password":"changeme123","role":"TENANT_OPERATOR"}'
+  -d '{"email":"operator2@example.com","password":"replace-this-password","role":"TENANT_OPERATOR"}'
 ```
 
 ### Verify / log in as the new user
@@ -286,7 +286,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/admin/use
 # Log in as the new user
 curl -s -X POST http://localhost:8000/api/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"operator@example.com","password":"changeme123"}'
+  -d '{"email":"operator@example.com","password":"replace-this-password"}'
 ```
 
 ---

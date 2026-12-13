@@ -244,6 +244,7 @@ export enum UserRole {
 }
 
 export interface UserDocument {
+  mfa_enabled?: boolean;
   _id?: string;
   user_id: string;
   email: string;

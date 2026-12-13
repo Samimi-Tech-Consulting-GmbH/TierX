@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleAlert, CircleCheck, Menu } from "lucide-react";
+import Link from "next/link";
 
 import { useAuth } from "@/lib/auth";
 import { usePlatformHealth } from "@/lib/use-platform-health";
@@ -67,12 +68,12 @@ export function DashboardHeader({ onMenuClick }: { onMenuClick: () => void }) {
 
             <ThemeControl />
 
-            <div className="hidden min-w-0 max-w-64 rounded-md bg-muted px-3 py-1.5 sm:block" title={user?.email}>
-              <p className="truncate text-sm text-foreground">{user?.email}</p>
+            <Link href="/account/security" className="min-w-0 max-w-64 rounded-md bg-muted px-3 py-1.5 hover:bg-accent" title="Account settings · Security">
+              <p className="hidden truncate text-sm text-foreground sm:block">{user?.email}</p>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {user?.role?.replace(/_/g, " ")}
+                <span className="hidden sm:inline">{user?.role?.replace(/_/g, " ")} · </span>Security
               </p>
-            </div>
+            </Link>
           </div>
         </>
       )}
