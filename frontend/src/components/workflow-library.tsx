@@ -21,6 +21,7 @@ export function ResourceLibrary({
   description,
   createLabel,
   onCreate,
+  importAction,
   items,
   loading,
   error,
@@ -32,6 +33,7 @@ export function ResourceLibrary({
   description: string;
   createLabel: string;
   onCreate: () => void;
+  importAction?: ReactNode;
   items: {
     id: string;
     name: string;
@@ -40,6 +42,7 @@ export function ResourceLibrary({
     status: string;
     thumbnail?: string | null;
     onOpen: () => void;
+    actions?: ReactNode;
   }[];
   loading?: boolean;
   error?: string;
@@ -62,10 +65,13 @@ export function ResourceLibrary({
             {description}
           </p>
         </div>
+        <div className="flex items-center gap-2">
+        {importAction}
         <button className={studioPrimary} onClick={onCreate}>
           <Plus size={16} />
           {createLabel}
         </button>
+        </div>
       </header>
       {navigation}
       {error && (
@@ -115,6 +121,7 @@ export function ResourceLibrary({
                 <TableHead scope="col" className="px-4">Name</TableHead>
                 <TableHead scope="col" className="px-4">Status</TableHead>
                 <TableHead scope="col" className="hidden px-4 md:table-cell">Details</TableHead>
+                {importAction && <TableHead scope="col" className="w-12">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -140,6 +147,7 @@ export function ResourceLibrary({
                   <TableCell className="hidden max-w-56 whitespace-normal px-4 text-xs text-muted-foreground [overflow-wrap:anywhere] md:table-cell">
                     {item.metadata}
                   </TableCell>
+                  {importAction && <TableCell>{item.actions}</TableCell>}
                 </TableRow>
               ))}
             </TableBody>
@@ -148,8 +156,8 @@ export function ResourceLibrary({
       ) : filtered.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => (
+            <div className="relative grid min-w-0" key={item.id}>
             <button
-              key={item.id}
               type="button"
               aria-label={item.name}
               onClick={item.onOpen}
@@ -188,6 +196,8 @@ export function ResourceLibrary({
                 </p>
               </div>
             </button>
+            <div className="absolute right-2 top-2">{item.actions}</div>
+            </div>
           ))}
         </div>
       ) : (

@@ -15,6 +15,7 @@ from tierx_workflows.definitions import compile_bundle, validate_definition
 from tierx_workflows.graph import GraphError, NODE_TYPES, checksum
 
 from app.api.dependencies.auth import require_platform_admin
+from app.api.v2.definition_transfers import router as transfers_router
 from app.api.v2.workflows import db_for, engine_enabled, resources
 from app.db.mongodb import DatabaseManager
 
@@ -145,6 +146,20 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin)):
     draft = db.workflow_definitions.find_one({"kind": kind, "code": code, "deleted_at": None}, {"_id": 0})
     if not draft or not draft["enabled"]:
         raise HTTPException(404, "Enabled definition not found")
+    if draft.get("import_id") and not draft["tenant_ids"]:
+        raise HTTPException(422, "Select tenant access before publishing this import")
+    pending = draft.get("provenance", {}).get("pending_pins", {})
+    if pending:
+        # Local revisions need not start at one (even failed publications consume numbers).
+        for node in draft["configuration"].get("nodes", []):
+            cfg = node.get("config", {})
+            if (node["type"] in {"agent", "playbook_call"} and node["id"] in pending
+                    and cfg["definition_code"] == pending[node["id"]] and not cfg.get("revision")):
+                child = "agent" if node["type"] == "agent" else "playbook"
+                try:
+                    cfg["revision"] = published(child, cfg["definition_code"])["revision"]
+                except GraphError as exc:
+                    raise HTTPException(422, str(exc)) from exc
     draft_version = draft["draft_version"]
     counter = f"{kind}:{code}"
     db.workflow_publication_sequences.update_one({"_id": counter},
@@ -171,10 +186,14 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin)):
                 "bundle": bundle, "graph": bundle["definitions"][bundle["root"]]["graph"],
                 "resources": bundle["definitions"][bundle["root"]]["resources"],
                 "published_at": now(), "checksum": checksum(bundle)}}, upsert=True)
+    activation = {"active_revision": revision}
+    if pending:
+        activation.update({"configuration": draft["configuration"], "provenance.pending_pins": {},
+                           "draft_version": draft_version + 1})
     changed = db.workflow_definitions.update_one({"kind": kind, "code": code, "draft_version": draft_version,
                                                   "enabled": True, "deleted_at": None,
                                                   "$or": [{"active_revision": {"$exists": False}}, {"active_revision": {"$lt": revision}}]},
-                                                 {"$set": {"active_revision": revision}})
+                                                 {"$set": activation})
     if not changed.matched_count:
         raise HTTPException(409, "Draft changed during publication; publish the current draft")
     return {"kind": kind, "code": code, "revision": revision, "activated": True}
@@ -182,7 +201,7 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin)):
 
 @router.delete("/{kind}/{code}", status_code=204)
 def delete(kind: str, code: str, user=Depends(require_platform_admin)):
-    platform().workflow_definitions.update_one({"kind": kind, "code": code},
+    platform().workflow_definitions.update_one({"kind": kind, "code": code, "deleted_at": None},
         {"$set": {"deleted_at": now(), "enabled": False, "updated_by": user.user_id}})
 
 
@@ -215,3 +234,6 @@ def entry_credentials(code: str, body: EntryCredential, user=Depends(require_pla
 @router.delete("/workflow/{code}/entry-credentials/{tenant_id}", status_code=204)
 def revoke_entry(code: str, tenant_id: str):
     platform().workflow_entries.update_one({"code": code, "tenant_id": tenant_id}, {"$set": {"enabled": False}})
+
+
+router.include_router(transfers_router)
