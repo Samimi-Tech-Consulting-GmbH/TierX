@@ -556,7 +556,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `css-box-model` | `1.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `css-color-names` | `0.0.4` | MIT | `integrations/jira-forge/package-lock.json` |
 | `css-select` | `5.2.2` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
-| `css-what` | `6.2.2` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `css-what` | `8.1.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `css.escape` | `1.5.1` | MIT | `frontend/package-lock.json` |
 | `cssstyle` | `4.6.0` | MIT | `frontend/package-lock.json` |
 | `csstype` | `3.2.4` | MIT | `frontend/package-lock.json` |
