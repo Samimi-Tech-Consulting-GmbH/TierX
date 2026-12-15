@@ -1,4 +1,5 @@
 "use client";
+import { InvestigationHistory } from "./investigation-history";
 import {Launch} from "@/components/workflow-launch";
 
 import { useEffect, useState } from "react";
@@ -180,12 +181,12 @@ export function AlertDetailView({
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="min-w-0 flex-1 space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight">Alert detail</h1><Launch tenant={tenantId} alerts={[alertId]}/>
+          <h1 className="text-3xl font-bold tracking-tight">Alert detail</h1>
           <p className="break-all font-mono text-xs text-muted-foreground">
             {alert.alert_id}
           </p>
         </div>
-        {/* Processing traces live under the platform-admin debug tree. */}
+        <Launch tenant={tenantId} alerts={[alertId]} />
         {isAdmin || alert.workflow_format === "2.0" ? (
           <Link
             href={alert.workflow_format === "2.0" && alert.run_id ? executionDebugHref(tenantId, alert.run_id, isAdmin) : `/dashboard/admin/debug/alerts/${encodeURIComponent(alert.alert_id)}`}
@@ -197,6 +198,7 @@ export function AlertDetailView({
         ) : null}
       </div>
 
+      <InvestigationHistory key={tenantId+":"+ alertId} tenantId={tenantId} kind="alerts" id={alertId}/>
       <div className={PANEL}>
         <h3 className={PANEL_TITLE}>
           <FileText className="size-4 text-primary" />
