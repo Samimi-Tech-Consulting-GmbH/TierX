@@ -1,4 +1,5 @@
 "use client";
+import {useSelection} from "@/components/workflow-launch";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -58,6 +59,7 @@ export function ClusterListView({
   alertBase?: string;
   homeHref: string;
 }) {
+  const workflow=useSelection("clusters",tenantId);
   const allTenants = tenantId === null;
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -222,7 +224,7 @@ export function ClusterListView({
         <div className="space-y-2">
           <h1 className="text-3xl font-bold tracking-tight">
             Cluster Analysis
-          </h1>
+          </h1>{workflow.button}
           <p className="mb-4 break-all font-mono text-xs text-muted-foreground">
             {allTenants ? "All tenants" : tenantId}
           </p>
@@ -406,8 +408,9 @@ export function ClusterListView({
                 const active = cluster.cluster_id === activeId;
                 const owner = (cluster as PlatformCluster).tenant_name ?? null;
                 return (
+                  <div className="flex items-center" key={cluster.cluster_id}>
+                    {workflow.checkbox(cluster.cluster_id,tenantId||(cluster as PlatformCluster).tenant_id)}
                   <button
-                    key={cluster.cluster_id}
                     type="button"
                     onClick={() =>
                       select(
@@ -461,7 +464,7 @@ export function ClusterListView({
                         </span>
                       ) : null}
                     </div>
-                  </button>
+                  </button></div>
                 );
               })}
             </div>

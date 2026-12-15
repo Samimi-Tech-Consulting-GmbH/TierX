@@ -23,6 +23,7 @@ import {
   Plus,
   type LucideIcon,
 } from "lucide-react";
+import {workflowRequest} from "@/lib/workflows";
 import type { FlowNode } from "@/lib/workflows";
 import { profileUnavailable, providerLabel, toolModeLabel, type ModelProfileOption } from "@/lib/workflow-model-profiles";
 import { PlaybookMultiSelect } from "./playbook-multi-select";
@@ -112,6 +113,10 @@ export const NODE_DESIGN: Record<string, Definition> = {
     icon: Webhook,
     color: "var(--tx-on-brand-container)",
   },
+  search_alerts:{title:"Search alerts",description:"Add matching alerts to context",group:"Gather context",icon:Search,color:"var(--tx-on-brand-container)"},
+  search_correlations:{title:"Search correlations",description:"Find clusters and related alerts",group:"Gather context",icon:Network,color:"var(--tx-on-brand-container)"},
+  create_alert:{title:"Create alert",description:"Turn context into an alert",group:"Receive & prepare",icon:ShieldCheck,color:"var(--tx-on-brand-container)"},
+  append_analysis:{title:"Append analysis",description:"Add history to selected alerts without changing verdicts",group:"Finish",icon:Database,color:"var(--tx-on-brand-container)"},
   entry: {
     title: "Alert entry",
     description: "Receive an alert and start this flow",
@@ -427,7 +432,9 @@ export function NodeFields({
 }) {
   const set = (key: string, item: unknown) =>
     onChange({ ...value, [key]: item });
-  const paths = [...new Set([...fieldPaths, "trigger.jira.issue_id", "trigger.jira.issue_key",
+  const [preview,setPreview]=useState("");
+  const create=value.create_alert??!["manual","schedule"].includes(String(value.trigger));
+  const paths = [...new Set([...fieldPaths,"trigger.input","alerts","correlations", "trigger.jira.issue_id", "trigger.jira.issue_key",
     "trigger.jira.project_key", "alert.alert_id", "alert.alert_analysis"])];
   const path = (key: string, label: string) => <PathInput key={key} label={label}
     paths={paths} value={String(value[key] ?? "")} onChange={(input) => {
@@ -723,10 +730,21 @@ export function NodeFields({
             }} />
         </>
       )}
+      {["search_alerts","search_correlations"].includes(node.type)&&<>
+        <label>Result limit (1–200)<input className={inputClass} type="number" min={1} max={200} value={Number(value.limit??50)} onChange={e=>set("limit",Number(e.target.value))}/></label>
+        <p className="text-xs">Use q, status, severity, alert_id, cluster_id, since_hours, created_after or created_before. Dates use ISO 8601.</p>
+        <ObjectField label="Filters" value={value.filters} save={v=>set("filters",v)}/>
+        <ObjectField label="Filters from paths (e.g. q → trigger.input.host)" value={value.filter_paths} save={v=>set("filter_paths",v)}/>
+        {node.type==="search_correlations"&&<label><input type="checkbox" checked={!!value.include_members} onChange={e=>set("include_members",e.target.checked)}/> Include member alerts</label>}
+      </>}
+      {node.type==="create_alert"&&<>{text("source_system","Source system")}{text("alert_type","Alert type")}{path("input_path","Payload object path")}</>}
+      {node.type==="append_analysis"&&<>{path("input_path","Analysis result path")}<p>Appends to manually selected alerts only. Verdicts are preserved.</p></>}
+      {["llm_analysis","llm_tools"].includes(node.type)&&<label className="block text-xs">Evidence paths (comma separated; blank uses normalized alert)
+      <input className={inputClass} placeholder="trigger.input, alerts, correlations" key={node.id} defaultValue={(value.context_paths as string[]|undefined)?.join(", ")} onChange={e=>set("context_paths",e.target.value.trim()?e.target.value.split(",").map(s=>s.trim()).filter(Boolean):undefined)}/></label>}
       {node.type === "entry" && (
         <>
           <p className="rounded-lg bg-brand-container p-3 text-xs leading-5 text-muted-foreground">
-            The entry receives an authenticated alert. Connect its success port
+            Start a run with JSON input. Connect its success port
             to the first processing step.
           </p>
           {workflowEntry && <label className="block space-y-1.5 text-xs text-muted-foreground">
@@ -736,8 +754,8 @@ export function NodeFields({
               value={String(value.trigger || "")}
               onChange={(e) =>
                 onChange({
-                  ...value,
                   trigger: e.target.value || undefined,
+                  ...(["manual","schedule"].includes(e.target.value)?{create_alert:false}:{}),
                   ...(e.target.value === "jira" ? { input_mode: "raw" } : {}),
                 })
               }
@@ -745,9 +763,21 @@ export function NodeFields({
               <option value="">Unspecified (existing workflows / subflows)</option>
               <option value="rest">REST / webhook</option>
               <option value="jira">Jira</option>
+              <option value="manual">Manual</option>
+              <option value="schedule">Schedule</option>
             </select>
           </label>}
-          <label className="block space-y-1.5 text-xs text-muted-foreground">
+          {workflowEntry&&<label className="block text-xs">Run mode<select className={inputClass} value={create?"alert":"context"} onChange={e=>set("create_alert",e.target.value==="alert")}>
+          <option value="alert">Create alert</option><option value="context">Context only</option></select></label>}
+          {value.trigger==="schedule"&&<>
+            {text("cron","Cron (minute hour day month weekday)","0 * * * *")}{text("timezone","Timezone","UTC")}
+            <button type="button" className="text-sm text-primary" onClick={()=>workflowRequest<{next:string}>("/workflows/schedule/preview","POST",value).then(r=>setPreview(r.next)).catch(e=>setPreview(String(e)))}>Preview next run</button>
+            <p className="text-xs">{preview}</p>
+            <ObjectField label="Scheduled JSON" value={value.input} save={v=>set("input",v)}/>
+            <label><input type="checkbox" checked={!!value.schedule_enabled} onChange={e=>set("schedule_enabled",e.target.checked)}/> Enable on publish</label>
+            {!!create&&<>{text("source_system","Source system")}{text("alert_type","Alert type")}</>}
+          </>}
+          {!!create&&value.trigger!=="schedule"&&<><label className="block space-y-1.5 text-xs text-muted-foreground">
             Input mode
             <select
               className={inputClass}
@@ -773,7 +803,7 @@ export function NodeFields({
                 "result._time",
               )}
             </>
-          )}
+          )}</>}
         </>
       )}
       {["validation", "normalization"].includes(node.type) && (
@@ -1374,4 +1404,13 @@ function MappingFields({
       </button>
     </fieldset>
   );
+}
+
+function ObjectField({label,value,save}:{label:string;value:unknown;save:(v:object)=>void}){
+ const [invalid,setInvalid]=useState(false);
+ return <label className="block text-xs">{label}
+ <textarea className={inputClass+" font-mono"} rows={4} defaultValue={JSON.stringify(value??{},null,2)} onChange={e=>{
+ try{const parsed=JSON.parse(e.target.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();save(parsed);setInvalid(false)}catch{setInvalid(true)}
+ }}/>
+ {invalid&&<span role="alert">Invalid JSON object. Last valid value retained.</span>}</label>
 }

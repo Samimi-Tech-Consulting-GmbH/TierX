@@ -171,10 +171,13 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin)):
                 "bundle": bundle, "graph": bundle["definitions"][bundle["root"]]["graph"],
                 "resources": bundle["definitions"][bundle["root"]]["resources"],
                 "published_at": now(), "checksum": checksum(bundle)}}, upsert=True)
+    from tierx_workflows.triggers import entry
+    # Prefilter for schedule scans; only the immutable active revision drives dispatch.
+    cfg = entry(row["configuration"]) if kind=="workflow" else {}
     changed = db.workflow_definitions.update_one({"kind": kind, "code": code, "draft_version": draft_version,
                                                   "enabled": True, "deleted_at": None,
                                                   "$or": [{"active_revision": {"$exists": False}}, {"active_revision": {"$lt": revision}}]},
-                                                 {"$set": {"active_revision": revision}})
+                                                 {"$set": {"active_revision": revision,"schedule_enabled":cfg.get("trigger")=="schedule" and cfg.get("schedule_enabled",False)}})
     if not changed.matched_count:
         raise HTTPException(409, "Draft changed during publication; publish the current draft")
     return {"kind": kind, "code": code, "revision": revision, "activated": True}

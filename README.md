@@ -1,5 +1,7 @@
 # TierX
 
+[Workflow triggers, context, manual runs and live testing](docs/workflow-triggers.md)
+
 Account access: [Password and authenticator recovery](frontend/public/account-recovery.md).
 
 [![License: AGPL v3 only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)

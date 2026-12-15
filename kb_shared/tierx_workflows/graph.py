@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from collections import defaultdict, deque
 
 NODE_TYPES = {
-    "entry",
+    "entry","search_alerts","search_correlations","create_alert","append_analysis",
     "validation",
     "normalization",
     "fingerprint",
@@ -27,7 +27,7 @@ NODE_TYPES = {
     "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool",
     "set_variables", "jira_add_comment",
 }
-MODERN_NODE_TYPES = {"playbook_call", "playbook_selector", "agent", "tool_call", "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool", "set_variables", "jira_add_comment"}
+MODERN_NODE_TYPES = {"search_alerts","search_correlations","create_alert","append_analysis","playbook_call", "playbook_selector", "agent", "tool_call", "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool", "set_variables", "jira_add_comment"}
 MUTATIONS = {
     "kb_deterministic", "kb_semantic", "persist_analysis",
     "normalization",
@@ -56,7 +56,11 @@ PORTS = {
     "dead_letter": set(),
 }
 CONFIG = {
-    "entry": {"input_mode", "source_system", "alert_type", "timestamp_path", "trigger"},
+    "entry": {"input_mode", "source_system", "alert_type", "timestamp_path", "trigger","create_alert","cron","timezone","input","schedule_enabled"},
+    "search_alerts": {"filters","filter_paths","limit"},
+    "search_correlations": {"filters","filter_paths","limit","include_members"},
+    "create_alert": {"input_path","source_system","alert_type"},
+    "append_analysis": {"input_path"},
     "validation": {"schema_id", "schema_version", "critical_fields", "field_mapping"},
     "normalization": {"schema_id", "schema_version", "field_mapping"},
     "fingerprint": {"fields", "window_hours"},
@@ -64,7 +68,7 @@ CONFIG = {
     "knowledge_base": {"top_k", "retrieval_mode"},
     "enrichment_action": {"action_code"},
     "correlation": {"lookback_hours", "debounce_ms", "grouping_hours", "group"},
-    "llm_analysis": {"profile_code", "prompt", "output_schema", "input_scope"},
+    "llm_analysis": {"profile_code", "prompt", "output_schema", "input_scope","context_paths"},
     "llm_tools": {
         "profile_code",
         "prompt",
@@ -72,7 +76,7 @@ CONFIG = {
         "tools",
         "max_rounds",
         "max_calls",
-        "input_scope",
+        "input_scope","context_paths",
     },
     "decision": {"path", "operator", "value"},
     "fork": {"branches", "join_id"},
@@ -123,6 +127,9 @@ def value_at(value, path):
         raise GraphError("Invalid field path")
     parts = path.split(".")
     for index, key in enumerate(parts):
+        if isinstance(value,list) and key.isdecimal() and int(key)<len(value):
+            value=value[int(key)]
+            continue
         if not isinstance(value, dict):
             return None
         remaining = ".".join(parts[index:])
@@ -189,6 +196,7 @@ def validate_graph(graph):
     if graph.get("format_version") not in {"1.0", "2.0"}:
         raise GraphError("Unsupported graph format")
     modern = graph["format_version"] == "2.0"
+    from .triggers import creates, validate_options
     capabilities = graph.get("input_capabilities", ["raw"])
     if not isinstance(capabilities, list) or any(
         item not in {"raw", "validation", "normalization", "fingerprint", "correlation"}
@@ -259,14 +267,15 @@ def validate_graph(graph):
             r"[a-z0-9][a-z0-9_-]{0,63}", str(cfg.get("definition_code", ""))
         ):
             raise GraphError("Definition reference required")
+        validate_options(kind,cfg)
         if kind == "entry" and cfg.get("input_mode", "envelope") not in {"raw", "envelope"}:
             raise GraphError("Invalid ingestion mode")
         if kind == "entry" and "trigger" in cfg and (
-            cfg["trigger"] not in ("rest", "jira") or
+            cfg["trigger"] not in ("rest", "jira", "manual", "schedule") or
             (cfg["trigger"] == "jira" and cfg.get("input_mode") != "raw")
         ):
-            raise GraphError("Entry trigger must be REST or Jira; Jira requires raw input")
-        if kind == "entry" and cfg.get("input_mode") == "raw" and any(
+            raise GraphError("Invalid entry trigger; Jira requires raw input")
+        if kind == "entry" and creates(cfg) and cfg.get("input_mode") == "raw" and any(
             not isinstance(cfg.get(key), str) or not cfg[key].strip()
             for key in ("source_system", "alert_type", "timestamp_path")
         ):
@@ -531,6 +540,9 @@ def validate_graph(graph):
     if reachable | tool_only != set(by_id):
         raise GraphError("Unreachable nodes")
     guaranteed = {}
+    context_only = modern and not creates(by_id[entries[0]].get("config",{}))
+    if sum(n["type"]=="create_alert" for n in nodes)>int(context_only):
+        raise GraphError("Create alert requires a context-only entry and may occur once")
     for nid in order:
         predecessors = incoming[nid]
         before = (
@@ -562,6 +574,14 @@ def validate_graph(graph):
                 "tool_call": {"normalization"}, "python_tool": {"normalization"}, "correlation": {"normalization"},
                 "llm_analysis": {"normalization"}, "llm_tools": {"normalization"},
             }
+            if context_only:
+                requirements.update({"validation":{"create_alert"},"normalization":{"create_alert"},"persist_analysis":{"create_alert"}})
+            for optional in ("python_tool","tool_call","agent","playbook_call"):
+                requirements.pop(optional,None)
+            if "context_paths" in by_id[nid].get("config",{}):
+                requirements.pop(kind,None)
+            if kind=="create_alert" and any(e["source"]==nid and e.get("sourceHandle")=="error" for e in edges):
+                raise GraphError("Create alert failures must stop the run")
         if not requirements.get(kind, set()) <= before:
             raise GraphError(f"Missing required upstream stage for {nid}")
         if (
@@ -623,6 +643,8 @@ def validate_graph(graph):
                 branch_walk(targets[0])
                 branch_sets.append(seen)
             for i, left in enumerate(branch_sets):
+                if any(by_id[x]["type"]=="create_alert" for x in left):
+                    raise GraphError("Create the alert outside parallel branches")
                 for right in branch_sets[i + 1 :]:
                     if left & right:
                         raise GraphError("Branches may meet only at their paired join")

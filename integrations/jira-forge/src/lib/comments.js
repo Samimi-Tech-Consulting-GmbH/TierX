@@ -33,7 +33,7 @@ export function commentMarker(submission, kind) {
 export function acknowledgementComment(submission, config, submittedBy) {
   return document([
     paragraph(text("TierX submission accepted")),
-    paragraph(text(`Alert UUID: ${submission.alert_id}`)),
+    paragraph(text(submission.alert_id ? `Alert UUID: ${submission.alert_id}` : `Workflow run: ${submission.run_id}`)),
     paragraph(
       text(
         `Routed alert: ${submission.source_system || "UNKNOWN"} / ${
@@ -68,7 +68,7 @@ export function finalComment(submission, config) {
     content.push(paragraph(text("Recommended actions:")));
     content.push(bulletList(result.recommended_actions));
   }
-  const resultPath = submission.alert_path;
+  const resultPath = submission.alert_path || submission.trace_path;
   content.push(paragraph(link("Open result in TierX", `${config.baseUrl}${resultPath}`)));
   content.push(paragraph(text(commentMarker(submission, "FINAL"))));
   return document(content);

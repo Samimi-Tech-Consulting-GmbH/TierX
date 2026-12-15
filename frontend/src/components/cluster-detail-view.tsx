@@ -1,4 +1,5 @@
 "use client";
+import {Launch} from "@/components/workflow-launch";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -225,7 +226,7 @@ export function ClusterDetailView({
 
   const severity = severityFromValue(cluster.severity.max);
   if (cluster.workflow_format === "2.0") return <section className="space-y-4 rounded-xl border p-6">
-    <h2 className="break-all font-mono text-xl">{cluster.cluster_id}</h2>
+    <h2 className="break-all font-mono text-xl">{cluster.cluster_id}</h2><Launch tenant={tenantId} clusters={[clusterId]}/>
     <p>{cluster.clustering_status} · {cluster.alert_count} member(s) · group: {cluster.correlation_group || "Tenant shared pool"}</p>
     <p>Analysis and verdict belong to each alert. Membership changes do not trigger hidden re-analysis.</p>
     {alertsLoading && <p>Loading members…</p>}{alertsError && <p role="alert">{alertsError}</p>}
@@ -263,7 +264,7 @@ export function ClusterDetailView({
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <h2 className="font-mono text-xl font-bold text-foreground">
             {cluster.cluster_id}
-          </h2>
+          </h2><Launch tenant={tenantId} clusters={[clusterId]}/>
           <span className={cn("text-sm font-semibold", severity.className)}>
             {severity.label}
           </span>

@@ -30,6 +30,7 @@ class Engine:
         self.stopping = False
         self.tools = WorkflowTools()
         self.tenant_cursor = 0
+        self.schedule_minutes = {}
 
     async def enqueue(self, db, run, node_id, path=(), ancestors=None, error=None,
                       variables=None, variable_error=None):
@@ -55,24 +56,26 @@ class Engine:
 
     async def initialize(self, db, run):
         entry = next(node for node in run["graph"]["nodes"] if node["type"] == "entry")
-        await for_run(db, run).v2_alerts.update_one(
-            {"alert_id": run["alert_id"]},
-            {
-                "$setOnInsert": {
-                    **run["input"],
-                    "alert_id": run["alert_id"],
-                    "tenant_id": run["tenant_id"],
-                    "cohort": run["cohort"],
-                    "created_at": run["created_at"],
-                    "status": "RECEIVED",
-                    "kafka_state": "RECEIVED",
-                    "run_id": run["run_id"],
-                    "workflow_format": run["graph"].get("format_version", "1.0"),
-                    "source_reference": run.get("source_reference"),
-                }
-            },
-            upsert=True,
-        )
+        if run.get("alert_id"):
+            await for_run(db, run).v2_alerts.update_one(
+                {"alert_id": run["alert_id"]},
+                {
+                    "$setOnInsert": {
+                        **run["input"],
+                        "alert_id": run["alert_id"],
+                        "tenant_id": run["tenant_id"],
+                        "cohort": run["cohort"],
+                        "created_at": run["created_at"],
+                        "status": "RECEIVED",
+                        "kafka_state": "RECEIVED",
+                        "run_id": run["run_id"],
+                        "workflow_format": run["graph"].get("format_version", "1.0"),
+                        "test_run": run.get("test_run",False),
+                        "source_reference": run.get("source_reference"),
+                    }
+                },
+                upsert=True,
+            )
         await self.enqueue(db, run, entry["id"], variables=run.get("inherited_variables"))
         await db.v2_runs.update_one(
             {"run_id": run["run_id"], "state": "PENDING"},
@@ -115,8 +118,14 @@ class Engine:
                 return
             node = next(n for n in run["graph"]["nodes"] if n["id"] == job["node_id"])
             scoped = for_run(db, run)
-            alert = await scoped.v2_alerts.find_one({"alert_id": run["alert_id"]}) or {}
+            alert = (await scoped.v2_alerts.find_one({"alert_id": run["alert_id"]}) or {}) if run.get("alert_id") else {}
             input_data = {key: alert.get(key) for key in ("alert_id", "tenant_id", "alert_type", "source_system", "normalized_payload", "fingerprint", "cluster_id", "validated")}
+            if run.get("trigger_type"):
+                from tierx_workflows.run_context import trigger_context,values
+                trigger=trigger_context(run)
+                if run.get("alert_id"):
+                    trigger.pop("input",None)
+                input_data.update(trigger=trigger,vars=values(job.get("run_variables",{})),selection=run.get("selection",{}))
             input_data["upstream"] = await self.tools.materialize(db, job.get("ancestors", {}))
             input_data["source_payload_sha256"] = checksum(alert.get("raw_payload"))
             await db.v2_jobs.update_one({"job_id": job["job_id"], "lease_owner": self.owner}, {"$set": {
@@ -290,7 +299,7 @@ class Engine:
         await db.v2_jobs.update_one(
             {"job_id": job["job_id"]}, {"$set": {"routed": True}}
         )
-        if run["graph"].get("format_version") == "2.0" and not run.get("parent_run_id"):
+        if run.get("alert_id") and run["graph"].get("format_version") == "2.0" and not run.get("parent_run_id"):
             current = await db.v2_runs.find_one({"run_id": run["run_id"]})
             if current["state"] not in {"PENDING", "RUNNING"}:
                 fields = {"workflow_state": current["state"], "updated_at": now()}
@@ -340,7 +349,7 @@ class Engine:
     async def tick(self):
         tenants = (
             await get_database()
-            .tenants.find({"status": "ACTIVE"}, {"tenant_id": 1, "db_name": 1})
+            .tenants.find({"status": "ACTIVE"}, {"tenant_id": 1, "db_name": 1,"settings":1,"allowed_source_systems":1})
             .to_list(None)
         )
         if tenants:
@@ -375,9 +384,19 @@ class Engine:
         await db.v2_joins.create_index("join_key", unique=True)
         await db.clusters.create_index("cluster_id", unique=True)
         await db.alerts.create_index("alert_id", unique=True)
+        await db.alerts.create_index([("created_at",-1),("alert_id",1)])
+        await db.clusters.create_index([("created_at",-1),("cluster_id",1)])
         await db.v2_runs.create_index("run_id", unique=True)
         await db.v2_runs.create_index([("graph.format_version", 1), ("state", 1)])
         await db.v2_alert_analyses.create_index("analysis_id", unique=True)
+        minute = now().replace(second=0,microsecond=0)
+        if tenant.get("tenant_id") and self.schedule_minutes.get(tenant["tenant_id"]) != minute:
+            from app.workflows.schedules import tick
+            try:
+                if await asyncio.wait_for(tick(get_database(),db,tenant,now()),timeout=3):
+                    self.schedule_minutes[tenant["tenant_id"]] = minute
+            except Exception:
+                logger.warning("Schedule scan failed; continuing job recovery")
         for run in (
             await db.v2_runs.find({"state": "PENDING", "graph.format_version": "2.0"}).limit(100).to_list(None)
         ):

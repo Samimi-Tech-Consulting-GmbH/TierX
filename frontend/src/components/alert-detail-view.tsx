@@ -1,4 +1,5 @@
 "use client";
+import {Launch} from "@/components/workflow-launch";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -179,7 +180,7 @@ export function AlertDetailView({
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="min-w-0 flex-1 space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight">Alert detail</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Alert detail</h1><Launch tenant={tenantId} alerts={[alertId]}/>
           <p className="break-all font-mono text-xs text-muted-foreground">
             {alert.alert_id}
           </p>

@@ -1,4 +1,5 @@
 "use client";
+import {Launch} from "@/components/workflow-launch";
 
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -151,7 +152,7 @@ function Tile({ data, selected }: NodeProps<StudioNode>) {
               ? `Select up to ${definition.config.max_selected} · fallback: ${definition.config.fallback || "not configured"}`
               : `Fallback: ${definition.config.fallback || "not configured"}`
             : definition.type === "entry" && definition.config.trigger
-              ? definition.config.trigger === "jira" ? "Jira trigger" : "REST / webhook trigger"
+              ? String(definition.config.trigger).toUpperCase()+" trigger"
               : design?.description || definition.id}
       </div>
       {data.state && (
@@ -933,7 +934,7 @@ export function WorkflowStudio({
     { key: "editor", label: draft.kind === "agent" ? "Agent setup" : "Editor" },
     { key: "settings", label: "Settings" },
     ...(draft.kind === "workflow"
-      ? [{ key: "entry" as const, label: "Ingestion" }]
+      && entryTrigger!=="manual" && entryTrigger!=="schedule" ? [{ key: "entry" as const, label: "Ingestion" }]
       : []),
     { key: "history", label: "Executions" },
     { key: "versions", label: "Versions" },
@@ -999,6 +1000,7 @@ export function WorkflowStudio({
                     : "Draft"}
             </span>
             <div className="flex flex-wrap gap-2">
+              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft}/>}
               <button
                 className={studioButton}
                 disabled={

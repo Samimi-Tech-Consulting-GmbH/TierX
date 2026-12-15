@@ -223,7 +223,7 @@ class Tools:
                 **job,
                 "ancestors": await self.materialize(db, job.get("ancestors", {})),
             }
-        alert = await db.v2_alerts.find_one({"alert_id": run["alert_id"]})
+        alert = await db.v2_alerts.find_one({"alert_id": run["alert_id"]}) if run.get("alert_id") else {}
         if kind == "entry":
             return {"alert_id": run["alert_id"]}, "success"
         if kind == "decision":
@@ -264,10 +264,11 @@ class Tools:
                 "replacement": replacement,
             }, "success"
         if kind == "dead_letter":
-            await db.v2_alerts.update_one(
-                {"alert_id": run["alert_id"]},
-                {"$set": {"status": "ERROR", "kafka_state": "DEAD_LETTER"}},
-            )
+            if run.get("alert_id"):
+                await db.v2_alerts.update_one(
+                    {"alert_id": run["alert_id"]},
+                    {"$set": {"status": "ERROR", "kafka_state": "DEAD_LETTER"}},
+                )
             await db.v2_dead_letters.update_one(
                 {"run_id": run["run_id"], "node_id": node["id"]},
                 {

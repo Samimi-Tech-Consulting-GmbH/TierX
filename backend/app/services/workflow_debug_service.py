@@ -15,7 +15,7 @@ ExecutionState = Literal[
 
 class WorkflowDebugService(PlatformListService):
     FIELDS = {name: 1 for name in (
-        "run_id", "alert_id", "definition_ref", "definition_code", "revision",
+        "trigger_type", "test_run", "created_by", "scheduled_at", "run_id", "alert_id", "definition_ref", "definition_code", "revision",
         "state", "created_at", "started_at", "completed_at", "release_version", "release_sha",
     )}
 
@@ -49,7 +49,7 @@ class WorkflowDebugService(PlatformListService):
             rows = list(db.v2_runs.find(query, {**cls.FIELDS, "_id": 0})
                         .sort([("created_at", -1), ("run_id", 1)]).limit(skip + limit))
             alerts = {row["alert_id"]: row for row in db.alerts.find(
-                {"alert_id": {"$in": [row.get("alert_id") for row in rows]}},
+                {"alert_id": {"$in": [row.get("alert_id") for row in rows if row.get("alert_id")]}},
                 {"_id": 0, "alert_id": 1, "alert_type": 1, "source_system": 1},
             )}
             for row in rows:

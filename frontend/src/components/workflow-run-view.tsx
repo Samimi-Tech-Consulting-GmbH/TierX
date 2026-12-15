@@ -138,14 +138,14 @@ export function WorkflowRunView({
           >
             ← Back to Debug
           </Link>
-          <Link
+          {run.alert_id&&<Link
             className="text-sm text-muted-foreground hover:text-primary"
             href={`/dashboard/${tenantId}/alerts/${run.alert_id}`}
           >
             ← Back to alert
-          </Link>
+          </Link>}
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold">Execution debug</h1>
+            <h1 className="text-2xl font-semibold">Execution debug</h1><span>{run.test_run?"Test run · ":""}{run.trigger_type}</span>
             <span
               className={`rounded-full px-3 py-1 text-xs font-medium ${run.state === "SUCCEEDED" ? "bg-success-container text-on-success-container" : run.state === "FAILED" ? "bg-danger-container text-on-danger-container" : "bg-muted"}`}
             >
