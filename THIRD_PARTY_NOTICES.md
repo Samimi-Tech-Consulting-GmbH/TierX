@@ -550,6 +550,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `convert-source-map` | `1.9.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `convert-source-map` | `2.0.0` | MIT | `frontend/package-lock.json` |
 | `cosmiconfig` | `7.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
+| `croniter` | `6.0.0` | MIT | `kb_shared/pyproject.toml` |
 | `cross-spawn` | `7.1.2` | MIT | `frontend/package-lock.json` |
 | `cryptography` | `Not resolved` | Apache-2.0 OR BSD-3-Clause | `backend/requirements.txt` |
 | `cryptography` | `Not resolved` | Apache-2.0 OR BSD-3-Clause | `pipeline/requirements.txt` |

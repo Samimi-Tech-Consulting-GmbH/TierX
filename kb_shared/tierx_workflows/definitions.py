@@ -33,6 +33,8 @@ def validate_definition(kind, configuration):
             raise GraphError("Use shared playbook calls, REST/MCP tools, and explicit KB retrieval nodes")
         if kind == "workflow" and set(graph.get("input_capabilities", ["raw"])) != {"raw"}:
             raise GraphError("Workflow ingestion provides raw input only")
+        if kind=="playbook" and any(node["type"]=="create_alert" for node in graph["nodes"]):
+            raise GraphError("Create alert is only supported in a root workflow")
         if kind == "playbook" and any(node["type"] == "entry" and "trigger" in node.get("config", {})
                                       for node in graph["nodes"]):
             raise GraphError("Only a top-level workflow can configure an entry trigger")
@@ -43,7 +45,7 @@ def validate_definition(kind, configuration):
             if entry["config"].get("trigger") != "jira":
                 raise GraphError("Direct Jira comments require a Jira entry trigger")
         return graph
-    allowed = {"profile_code", "prompt", "output_schema", "tools", "max_rounds", "max_calls", "input_scope"}
+    allowed = {"profile_code", "prompt", "output_schema", "tools", "max_rounds", "max_calls", "input_scope","context_paths"}
     if set(configuration) - allowed or not str(configuration.get("prompt", "")).strip():
         raise GraphError("Agent requires a prompt and supported settings")
     cfg = deepcopy(configuration)
@@ -61,7 +63,7 @@ def validate_definition(kind, configuration):
 
 def agent_graph(config):
     return {
-        "format_version": "2.0", "input_capabilities": ["normalization"],
+        "format_version": "2.0", "input_capabilities": ["raw"] if config.get("context_paths") else ["normalization"],
         "nodes": [
             {"id": "entry", "type": "entry", "config": {}},
             {"id": "reason", "type": "llm_tools", "config": config},
@@ -129,6 +131,33 @@ def compile_bundle(root, resolve, tenant_id, resolve_resources):
         return heights[reference]
     if height(identity) > 3:
         raise GraphError("Maximum three nested definition calls")
+    if root["kind"]=="workflow":
+        from .triggers import creates,entry
+        def validate_path(ref,has_alert,normalized):
+            graph=bundle[ref]["graph"]
+            if not has_alert:
+                if set(graph.get("input_capabilities",["raw"]))-{"raw"}:
+                    raise GraphError(f"{ref} requires an alert")
+                if any(n["type"] in {"validation","normalization","persist_analysis"} for n in graph["nodes"]) and not any(n["type"]=="create_alert" for n in graph["nodes"]):
+                    raise GraphError(f"{ref} requires an alert")
+            # Reuse graph dataflow validation for each subflow's actual call site.
+            nodes={n["id"]:n for n in graph["nodes"]}
+            edges=[e for e in graph["edges"] if e.get("sourceHandle")!="tool"]
+            from functools import lru_cache
+            @lru_cache(None)
+            def before(nid,kind):
+                incoming=[e for e in edges if e["target"]==nid]
+                if not incoming:
+                    return has_alert if kind=="create_alert" else normalized
+                return all((nodes[e["source"]]["type"]==kind and e.get("sourceHandle")!="error")
+                           or before(e["source"],kind) for e in incoming)
+            for slot,child in bundle[ref]["references"].items():
+                nid=slot.split(":")[0]
+                child_graph=bundle[child]["graph"]
+                if "normalization" in child_graph.get("input_capabilities",["normalization"]) and not before(nid,"normalization"):
+                    raise GraphError(f"Normalize the alert before {nid}, or use a context-enabled subflow")
+                validate_path(child,before(nid,"create_alert"),before(nid,"normalization"))
+        validate_path(identity,creates(entry(bundle[identity]["graph"])),False)
     validate_parallel_effects(bundle)
     result = {"root": identity, "definitions": bundle}
     if len(canonical(result)) > 4 * 1024 * 1024:
@@ -138,7 +167,7 @@ def compile_bundle(root, resolve, tenant_id, resolve_resources):
 
 def validate_parallel_effects(bundle):
     """Resolve subflow effects before allowing parallel writes to the same alert."""
-    effect_names = {"normalization": "normalization", "validation": "validation", "fingerprint": "fingerprint",
+    effect_names = {"append_analysis":"analysis","normalization": "normalization", "validation": "validation", "fingerprint": "fingerprint",
         "correlation": "correlation", "persist_analysis": "analysis", "playbook": "legacy_playbook",
         "knowledge_base": "knowledge", "kb_deterministic": "knowledge", "kb_semantic": "knowledge"}
     cache = {}

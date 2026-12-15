@@ -1,4 +1,5 @@
 "use client";
+import {useSelection} from "@/components/workflow-launch";
 
 import { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
@@ -66,6 +67,7 @@ const COLUMNS: PlatformColumn<PlatformAlert>[] = [
 ];
 
 export default function AllTenantsAlertsPage() {
+  const workflow=useSelection("alerts");
   const fetchPage = useCallback(
     (params: {
       q?: string;
@@ -77,12 +79,12 @@ export default function AllTenantsAlertsPage() {
   );
 
   return (
-    <PlatformListView<PlatformAlert>
+    <>{workflow.button}<PlatformListView<PlatformAlert>
       title="Alerts Management"
       description="Alerts from every tenant. Open one to work in the tenant that owns it."
       icon={Bell}
       searchPlaceholder="Search alert id, type or source…"
-      columns={COLUMNS}
+      columns={[{key:"select",header:"Select",render:row=>workflow.checkbox(row.alert_id,row.tenant_id)},...COLUMNS]}
       fetchPage={fetchPage}
       rowKey={(row) => `${row.tenant_id}:${row.alert_id}`}
       hrefFor={(row) =>
@@ -93,7 +95,7 @@ export default function AllTenantsAlertsPage() {
       emptyLabel="No alerts on the platform yet."
       showPeriodFilter
       renderTopContent={(filters) => <PlatformAlertKpis filters={filters} />}
-    />
+    /></>
   );
 }
 

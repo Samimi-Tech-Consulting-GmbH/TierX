@@ -60,9 +60,10 @@ async def cancel(run_id: str, tenant_id=Depends(verify_tenant_access), user=Depe
     db.v2_runs.update_many(query, {"$set": {"state": "CANCELLED", "completed_at": now, "cancelled_by": user.user_id}})
     db.v2_jobs.update_many({"run_id": {"$in": identities}, "state": {"$in": ["PENDING", "WAITING", "RUNNING"]}},
         {"$set": {"state": "CANCELLED", "routed": True, "completed_at": now}})
-    db.alerts.update_one({"alert_id": run["alert_id"], "run_id": root}, {"$set": {"workflow_state": "CANCELLED"}})
-    db.alerts.update_one({"alert_id": run["alert_id"], "run_id": root, "analysis_status": {"$ne": "SUCCEEDED"}},
-        {"$set": {"analysis_status": "FAILED", "status": "ERROR", "analysis_error": {"type": "CANCELLED"}, "updated_at": now}})
+    if run.get("alert_id"):
+        db.alerts.update_one({"alert_id": run["alert_id"], "run_id": root}, {"$set": {"workflow_state": "CANCELLED"}})
+        db.alerts.update_one({"alert_id": run["alert_id"], "run_id": root, "analysis_status": {"$ne": "SUCCEEDED"}},
+            {"$set": {"analysis_status": "FAILED", "status": "ERROR", "analysis_error": {"type": "CANCELLED"}, "updated_at": now}})
     # Best-effort immediate kill; broker deadlines still bound execution if transport fails.
     from tierx_workflows.python_client import broker_request
     calls = list(db.v2_python_calls.find({"root_run_id": root, "state": {"$in": ["PENDING", "RUNNING"]}}, {"call_id": 1}).limit(100))

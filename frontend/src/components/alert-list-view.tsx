@@ -1,4 +1,5 @@
 "use client";
+import {useSelection} from "@/components/workflow-launch";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -46,6 +47,7 @@ export function AlertListView({
   const since = sinceParam;
   const queryParam = searchParams.get("q") ?? "";
 
+  const workflow=useSelection("alerts",tenantId);
   const [draftSince, setDraftSince] = useState(sinceParam);
   const [draftQuery, setDraftQuery] = useState(queryParam);
 
@@ -134,6 +136,7 @@ export function AlertListView({
           </Select>
         </div>
 
+        {workflow.button}
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -208,7 +211,7 @@ export function AlertListView({
                   return (
                     <tr key={row.id} className="border-t border-white/5">
                       <td className="max-w-[180px] px-6 py-4">
-                        <Link
+                        {workflow.checkbox(row.alert_id,tenantId)}<Link
                           href={href}
                           className="block truncate font-mono text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >

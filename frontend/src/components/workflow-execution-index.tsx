@@ -98,7 +98,7 @@ export function WorkflowExecutionIndex({ tenantId, platformAdmin = false }: { te
         <table className="w-full text-left text-sm"><thead className="border-b bg-muted/30"><tr>{["Started", "Alert / execution", ...(platformAdmin ? ["Tenant"] : []), "Workflow version", "Status"].map(label => <th key={label} scope="col" className="p-4 font-medium">{label}</th>)}</tr></thead>
           <tbody>{data.items.map(run => <tr key={`${run.tenant_id}:${run.run_id}`} className="border-b last:border-0 hover:bg-muted/20">
             <td className="whitespace-nowrap p-4">{run.started_at ? <time dateTime={run.started_at}>{formatLocaleDateTime(run.started_at)}</time> : "—"}</td>
-            <td className="p-4"><Link className="font-mono text-xs text-primary underline-offset-4 hover:underline" href={executionDebugHref(run.tenant_id, run.run_id, platformAdmin)}>{run.alert_id || run.run_id}</Link><div className="mt-1 text-xs text-muted-foreground">{run.alert_type || "Workflow execution"} · {run.run_id}</div></td>
+            <td className="p-4"><Link className="font-mono text-xs text-primary underline-offset-4 hover:underline" href={executionDebugHref(run.tenant_id, run.run_id, platformAdmin)}>{run.alert_id || run.run_id}</Link><div className="mt-1 text-xs text-muted-foreground">{run.test_run?"Test run · ":""}{run.trigger_type || run.alert_type || "Workflow execution"} · {run.run_id}</div></td>
             {platformAdmin && <td className="p-4">{run.tenant_name}</td>}
             <td className="p-4">{run.definition_ref || run.definition_code || "—"}{!run.definition_ref && run.revision !== undefined && ` · v${run.revision}`}</td>
             <td className="p-4"><ExecutionStatus state={run.state} version={run.release_version} sha={run.release_sha} /></td>

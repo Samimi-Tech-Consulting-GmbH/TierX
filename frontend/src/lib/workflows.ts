@@ -57,7 +57,9 @@ export interface WorkflowJob {
 }
 export interface WorkflowRun {
   run_id: string;
-  alert_id: string;
+  test_run?: boolean;
+  trigger_type?: string;
+  alert_id?: string | null;
   state: string;
   created_at: string;
   started_at?: string;
