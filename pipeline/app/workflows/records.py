@@ -76,16 +76,30 @@ async def search(db, run, node, context):
     }
     query = {}
     for field, value in filters.items():
-        if not isinstance(value, (int, float, str)) or len(str(value)) > 512:
+        if type(value) not in (int, float, str) or len(str(value)) > 512:
             raise NodeFailure("INVALID_SEARCH_VALUE")
         if field == "q":
+            if "since_hours" not in filters and "created_after" not in filters:
+                query.setdefault("created_at", {})["$gte"] = run[
+                    "created_at"
+                ] - timedelta(days=30)
             query["$or"] = [
                 {key: {"$regex": re.escape(str(value)), "$options": "i"}}
                 for key in FIELDS[name].split()
                 + ["normalized_payload.title", "normalized_payload.description"]
+                if key
+                not in {
+                    "normalized_payload",
+                    "created_at",
+                    "last_seen",
+                    "alert_count",
+                    "correlation_basis",
+                }
             ]
         elif field in {"created_before", "created_after", "since_hours"}:
             try:
+                if field == "since_hours" and not 0 < float(value) <= 8760:
+                    raise ValueError()
                 instant = (
                     run["created_at"] - timedelta(hours=float(value))
                     if field == "since_hours"
@@ -146,6 +160,7 @@ async def create_alert(db, run, cfg, context):
         sort=[("version", -1)],
     )
     alert = {
+        "test_run": run.get("test_run", False),
         "alert_id": aid,
         "tenant_id": run["tenant_id"],
         "run_id": run["run_id"],

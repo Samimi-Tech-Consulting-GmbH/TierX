@@ -572,9 +572,10 @@ def run_detail(
     from tierx_workflows.run_context import trigger_context
 
     trigger=trigger_context(run)
-    if "input" in trigger and (run.get("alert_id") or debug_snapshot(trigger)["omitted"]):
+    # Never return the raw source alert, even when the execution has a trigger snapshot.
+    if "input" in trigger and run.get("alert_id"):
         trigger.pop("input")
-    run["run_context"] = {"trigger": debug_snapshot(trigger)["value"]}
+    run["run_context"] = {"trigger": debug_snapshot(trigger)["value"] or {k:v for k,v in trigger.items() if k!="input"}}
     run.pop("inherited_variables", None)
     root = db.v2_runs.find_one({"run_id": run.get("root_run_id", run_id)}) or run
     root_definition = (root.get("bundle") or {}).get("definitions", {}).get(root.get("definition_ref"), {})

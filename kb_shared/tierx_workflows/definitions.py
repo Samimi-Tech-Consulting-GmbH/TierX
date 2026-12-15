@@ -129,35 +129,62 @@ def compile_bundle(root, resolve, tenant_id, resolve_resources):
         if reference not in heights:
             heights[reference] = max((1 + height(child) for child in bundle[reference]["references"].values()), default=0)
         return heights[reference]
+
     if height(identity) > 3:
         raise GraphError("Maximum three nested definition calls")
-    if root["kind"]=="workflow":
-        from .triggers import creates,entry
-        def validate_path(ref,has_alert,normalized):
-            graph=bundle[ref]["graph"]
+    if root["kind"] == "workflow":
+        from .triggers import creates, entry
+
+        if entry(bundle[identity]["graph"]).get("trigger") != "manual" and any(
+            n["type"] == "append_analysis"
+            for item in bundle.values()
+            for n in item["graph"]["nodes"]
+        ):
+            raise GraphError("Append analysis requires a manual workflow")
+
+        def validate_path(ref, has_alert, normalized):
+            graph = bundle[ref]["graph"]
             if not has_alert:
-                if set(graph.get("input_capabilities",["raw"]))-{"raw"}:
+                if set(graph.get("input_capabilities", ["raw"])) - {"raw"}:
                     raise GraphError(f"{ref} requires an alert")
-                if any(n["type"] in {"validation","normalization","persist_analysis"} for n in graph["nodes"]) and not any(n["type"]=="create_alert" for n in graph["nodes"]):
+                if any(
+                    n["type"] in {"validation", "normalization", "persist_analysis"}
+                    for n in graph["nodes"]
+                ) and not any(n["type"] == "create_alert" for n in graph["nodes"]):
                     raise GraphError(f"{ref} requires an alert")
             # Reuse graph dataflow validation for each subflow's actual call site.
-            nodes={n["id"]:n for n in graph["nodes"]}
-            edges=[e for e in graph["edges"] if e.get("sourceHandle")!="tool"]
+            nodes = {n["id"]: n for n in graph["nodes"]}
+            edges = [e for e in graph["edges"] if e.get("sourceHandle") != "tool"]
             from functools import lru_cache
+
             @lru_cache(None)
-            def before(nid,kind):
-                incoming=[e for e in edges if e["target"]==nid]
+            def before(nid, kind):
+                incoming = [e for e in edges if e["target"] == nid]
                 if not incoming:
-                    return has_alert if kind=="create_alert" else normalized
-                return all((nodes[e["source"]]["type"]==kind and e.get("sourceHandle")!="error")
-                           or before(e["source"],kind) for e in incoming)
-            for slot,child in bundle[ref]["references"].items():
-                nid=slot.split(":")[0]
-                child_graph=bundle[child]["graph"]
-                if "normalization" in child_graph.get("input_capabilities",["normalization"]) and not before(nid,"normalization"):
-                    raise GraphError(f"Normalize the alert before {nid}, or use a context-enabled subflow")
-                validate_path(child,before(nid,"create_alert"),before(nid,"normalization"))
-        validate_path(identity,creates(entry(bundle[identity]["graph"])),False)
+                    return has_alert if kind == "create_alert" else normalized
+                return all(
+                    (
+                        nodes[e["source"]]["type"] == kind
+                        and e.get("sourceHandle") != "error"
+                    )
+                    or before(e["source"], kind)
+                    for e in incoming
+                )
+
+            for slot, child in bundle[ref]["references"].items():
+                nid = slot.split(":")[0]
+                child_graph = bundle[child]["graph"]
+                if "normalization" in child_graph.get(
+                    "input_capabilities", ["normalization"]
+                ) and not before(nid, "normalization"):
+                    raise GraphError(
+                        f"Normalize the alert before {nid}, or use a context-enabled subflow"
+                    )
+                validate_path(
+                    child, before(nid, "create_alert"), before(nid, "normalization")
+                )
+
+        validate_path(identity, creates(entry(bundle[identity]["graph"])), False)
     validate_parallel_effects(bundle)
     result = {"root": identity, "definitions": bundle}
     if len(canonical(result)) > 4 * 1024 * 1024:

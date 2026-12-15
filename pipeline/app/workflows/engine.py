@@ -70,6 +70,7 @@ class Engine:
                         "kafka_state": "RECEIVED",
                         "run_id": run["run_id"],
                         "workflow_format": run["graph"].get("format_version", "1.0"),
+                        "test_run": run.get("test_run",False),
                         "source_reference": run.get("source_reference"),
                     }
                 },
@@ -383,6 +384,8 @@ class Engine:
         await db.v2_joins.create_index("join_key", unique=True)
         await db.clusters.create_index("cluster_id", unique=True)
         await db.alerts.create_index("alert_id", unique=True)
+        await db.alerts.create_index([("created_at",-1),("alert_id",1)])
+        await db.clusters.create_index([("created_at",-1),("cluster_id",1)])
         await db.v2_runs.create_index("run_id", unique=True)
         await db.v2_runs.create_index([("graph.format_version", 1), ("state", 1)])
         await db.v2_alert_analyses.create_index("analysis_id", unique=True)
@@ -390,10 +393,10 @@ class Engine:
         if tenant.get("tenant_id") and self.schedule_minutes.get(tenant["tenant_id"]) != minute:
             from app.workflows.schedules import tick
             try:
-                await asyncio.wait_for(tick(get_database(),db,tenant,now()),timeout=3)
+                if await asyncio.wait_for(tick(get_database(),db,tenant,now()),timeout=3):
+                    self.schedule_minutes[tenant["tenant_id"]] = minute
             except Exception:
                 logger.warning("Schedule scan failed; continuing job recovery")
-            self.schedule_minutes[tenant["tenant_id"]] = minute
         for run in (
             await db.v2_runs.find({"state": "PENDING", "graph.format_version": "2.0"}).limit(100).to_list(None)
         ):

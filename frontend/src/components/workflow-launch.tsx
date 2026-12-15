@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { workflowRequest } from "@/lib/workflows";
@@ -41,6 +41,7 @@ export function Launch({
   const [choices, setChoices] = useState<Manual[]>([]);
   const [code, setCode] = useState("");
   const [submission, setSubmission] = useState("");
+  const [targets, setTargets] = useState("");
   const jira = (
     draft?.configuration as {
       nodes?: { type: string; config: { trigger?: string } }[];
@@ -49,6 +50,7 @@ export function Launch({
   const [raw, setRaw] = useState("{}");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const attempt = useRef<{ key: string; id: string } | null>(null);
   const [trace, setTrace] = useState("");
   const selection = [...alerts, ...clusters];
   const manual = choices.find((c) => c.code === code);
@@ -96,13 +98,30 @@ export function Launch({
         "/tenants/" +
         encodeURIComponent(tenant || id) +
         (draft ? "/test" : "/manual?revision=" + manual?.revision);
+      const key = JSON.stringify([
+        endpoint,
+        payload,
+        draft,
+        alerts,
+        clusters,
+        submission,
+        targets,
+      ]);
+      if (attempt.current?.key !== key)
+        attempt.current = { key, id: crypto.randomUUID() };
       const result = await workflowRequest<{ trace_url: string }>(
         endpoint,
         "POST",
         {
           payload,
           confirmed: true,
-          alert_ids: alerts,
+          request_id: attempt.current.id,
+          alert_ids: draft
+            ? targets
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean)
+            : alerts,
           cluster_ids: clusters,
           ...(draft
             ? {
@@ -113,6 +132,7 @@ export function Launch({
             : {}),
         },
       );
+      attempt.current = null;
       setTrace(result.trace_url);
       if (draft) window.open(result.trace_url, "_blank", "noopener,noreferrer");
     } catch (e) {
@@ -180,6 +200,16 @@ export function Launch({
               </summary>
               <p className="break-all text-xs">{selection.join(", ")}</p>
             </details>
+          )}
+          {draft && (
+            <label>
+              Selected alert IDs (optional, comma separated)
+              <input
+                className={field}
+                value={targets}
+                onChange={(e) => setTargets(e.target.value)}
+              />
+            </label>
           )}
           {jira && (
             <label>

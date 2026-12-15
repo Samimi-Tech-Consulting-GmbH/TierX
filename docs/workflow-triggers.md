@@ -26,11 +26,12 @@ Authenticated API paths under /api/v2/workflows:
 
 - GET /manual/tenants/{tenant}/available lists eligible workflows and revisions.
 - POST /{code}/tenants/{tenant}/manual?revision=1 takes
-  `{"confirmed":true,"payload":{"host":"demo"},"alert_ids":[],"cluster_ids":[]}`.
+  `{"request_id":"unique-id","confirmed":true,"payload":{"host":"demo"},"alert_ids":[],"cluster_ids":[]}`.
 - POST /{code}/tenants/{tenant}/test requires platform admin and additionally
   takes configuration, draft_version and optionally jira_submission_id.
 - POST /schedule/preview takes cron and timezone, returning next in UTC.
 
+Generate a fresh request_id per confirmed launch and reuse it for transport retries.
 Launch responses contain run_id, optional alert_id and trace_url. Confirmation
 does not bypass normal tenant, connector, model or Jira policies.
 

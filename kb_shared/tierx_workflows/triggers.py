@@ -87,7 +87,7 @@ def validate_options(kind, cfg):
             if (
                 not isinstance(fields, dict)
                 or set(fields) - FILTERS
-                or any(not isinstance(v, (str, int, float)) for v in fields.values())
+                or any(type(v) not in (str, int, float) for v in fields.values())
             ):
                 raise GraphError("Invalid search filters")
         if not isinstance(cfg.get("include_members", False), bool):

@@ -66,12 +66,17 @@ async def test_create_alert_after_context(environment, monkeypatch):
                 source_system="SPLUNK",
                 alert_type="demo",
             ),
+            node("map", "normalization", field_mapping={"host.hostname": "host"}),
             node("end", "complete"),
         ]
     )
     root = {**run(validate_graph(graph)), "alert_id": None, "trigger_type": "rest"}
     result = await drive(mongo, db, root)
     assert result["state"] == "SUCCEEDED", result.get("error")
+    assert (
+        mongo.tenant.alerts.find_one()["normalized_payload"]["host.hostname"]
+        == "synthetic"
+    )
     assert mongo.tenant.alerts.find_one()["alert_id"] == result["alert_id"]
     assert mongo.tenant.alerts.count_documents({}) == 1
 
@@ -133,3 +138,14 @@ def test_timezone_and_missing_alert():
                 ]
             )
         )
+
+
+def test_dst_and_list_paths():
+    from tierx_workflows.graph import value_at
+    from tierx_workflows.run_context import lookup
+
+    cfg = {"cron": "30 2 * * *", "timezone": "Europe/Berlin"}
+    assert next_time(cfg, datetime(2026, 3, 29, tzinfo=timezone.utc)).day == 30
+    assert next_time(cfg, datetime(2026, 10, 25, 0, 31, tzinfo=timezone.utc)).day == 26
+    for read in (lookup, value_at):
+        assert read({"values": [{"0": "ok"}]}, "values.0.0") == "ok"

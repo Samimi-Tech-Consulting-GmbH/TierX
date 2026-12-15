@@ -172,6 +172,7 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin)):
                 "resources": bundle["definitions"][bundle["root"]]["resources"],
                 "published_at": now(), "checksum": checksum(bundle)}}, upsert=True)
     from tierx_workflows.triggers import entry
+    # Prefilter for schedule scans; only the immutable active revision drives dispatch.
     cfg = entry(row["configuration"]) if kind=="workflow" else {}
     changed = db.workflow_definitions.update_one({"kind": kind, "code": code, "draft_version": draft_version,
                                                   "enabled": True, "deleted_at": None,

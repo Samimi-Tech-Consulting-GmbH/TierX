@@ -21,6 +21,7 @@ async def tick(platform, db, tenant, now):
         "tenant_ids": tid,
         "schedule_enabled": True,
     }
+    success = True
     for definition in await platform.workflow_definitions.find(
         query, {"code": 1, "active_revision": 1}
     ).to_list(None):
@@ -106,9 +107,12 @@ async def tick(platform, db, tenant, now):
                 {"run_id": identity}, {"$setOnInsert": row}, upsert=True
             )
         except Exception as exc:
+            success = False
             log.warning(
                 "Schedule evaluation failed: tenant=%s workflow=%s error=%s",
                 tid,
                 code,
                 type(exc).__name__,
             )
+
+    return success

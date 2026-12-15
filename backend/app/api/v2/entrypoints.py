@@ -1,5 +1,6 @@
 """Explicit workflow ingestion: stable URLs, hashed credentials, immutable runs."""
 import hashlib
+from typing import Literal
 import hmac
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -93,7 +94,8 @@ def enqueue(code, tenant_id, body, *, identity, idempotency_key=None, source_ref
         raise HTTPException(413, "Alert exceeds 256 KiB")
     if idempotency_key is not None and not 1 <= len(idempotency_key) <= 128:
         raise HTTPException(422, "Idempotency key must contain 1–128 characters")
-    digest = hashlib.sha256(canonical(payload)).hexdigest()
+    material = [body,selection,revision["revision"],revision["graph"],source_reference] if draft or transport=="manual" else payload
+    digest = hashlib.sha256(canonical(material)).hexdigest()
     identity_key = hashlib.sha256(canonical([code, tenant_id, identity, idempotency_key])).hexdigest() if idempotency_key else str(uuid4())
     run_id, alert_id = str(uuid5(NAMESPACE_URL, "tierx:run:" + identity_key)), str(uuid5(NAMESPACE_URL, "tierx:alert:" + identity_key))
     if not creates(cfg):
@@ -266,10 +268,11 @@ def jira_receipt(code: str, tenant_id: str, submission_id: str, body: WorkflowJi
 
 
 class Launch(BaseModel):
-    confirmed: bool
+    request_id: str = Field(min_length=1, max_length=128)
+    confirmed: Literal[True]
     payload: dict = Field(default_factory=dict)
-    alert_ids: list[str] = Field(default_factory=list,max_length=200)
-    cluster_ids: list[str] = Field(default_factory=list,max_length=200)
+    alert_ids: list[str] = Field(default_factory=list, max_length=200)
+    cluster_ids: list[str] = Field(default_factory=list, max_length=200)
 
 
 class DraftLaunch(Launch):
@@ -278,70 +281,164 @@ class DraftLaunch(Launch):
     jira_submission_id: str | None = None
 
 
-def selected(db,body):
+def selected(db, body):
     if not body.confirmed:
-        raise HTTPException(422,"Confirm live execution first")
-    result={}
-    for collection,field,ids in (("alerts","alert_id",body.alert_ids),("clusters","cluster_id",body.cluster_ids)):
-        values=list(dict.fromkeys(ids))
-        if values and db[collection].count_documents({field:{"$in":values}})!=len(values):
-            raise HTTPException(404,"Selection unavailable in this tenant")
-        result[collection]=values
+        raise HTTPException(422, "Confirm live execution first")
+    result = {}
+    for collection, field, ids in (
+        ("alerts", "alert_id", body.alert_ids),
+        ("clusters", "cluster_id", body.cluster_ids),
+    ):
+        values = list(dict.fromkeys(ids))
+        if values and db[collection].count_documents({field: {"$in": values}}) != len(
+            values
+        ):
+            raise HTTPException(404, "Selection unavailable in this tenant")
+        result[collection] = values
     return result
 
 
 @router.get("/manual/tenants/{tenant_id}/available")
 def available(tenant_id=Depends(verify_tenant_access)):
-    db=db_for(tenant_id)
-    items=[]
-    for row in platform().workflow_definitions.find({"kind":"workflow","tenant_ids":tenant_id,"enabled":True,"deleted_at":None,"active_revision":{"$exists":True}}):
-        rev=db.v2_revisions.find_one({"flow_id":"workflow:"+row["code"],"revision":row["active_revision"]},{"graph":1})
-        if rev and entry(rev["graph"]).get("trigger")=="manual":
-            items.append({"code":row["code"],"name":row["name"],"revision":row["active_revision"],"create_alert":creates(entry(rev["graph"]))})
-    return {"items":items}
+    db = db_for(tenant_id)
+    items = []
+    for row in platform().workflow_definitions.find(
+        {
+            "kind": "workflow",
+            "tenant_ids": tenant_id,
+            "enabled": True,
+            "deleted_at": None,
+            "active_revision": {"$exists": True},
+        }
+    ):
+        rev = db.v2_revisions.find_one(
+            {"flow_id": "workflow:" + row["code"], "revision": row["active_revision"]},
+            {"graph": 1},
+        )
+        if rev and entry(rev["graph"]).get("trigger") == "manual":
+            items.append(
+                {
+                    "code": row["code"],
+                    "name": row["name"],
+                    "revision": row["active_revision"],
+                    "create_alert": creates(entry(rev["graph"])),
+                }
+            )
+    return {"items": items}
 
 
-@router.post("/{code}/tenants/{tenant_id}/manual",status_code=202)
-def manual(code:str,body:Launch,revision:int,tenant_id=Depends(verify_tenant_access),user=Depends(get_current_user)):
-    db,rev=active(code,tenant_id)
-    if entry(rev["graph"]).get("trigger")!="manual":
-        raise HTTPException(409,"Manual trigger required")
-    return enqueue(code,tenant_id,body.payload,identity=user.user_id,transport="manual",
-                   selection=selected(db,body),expected_revision=revision)
+@router.post("/{code}/tenants/{tenant_id}/manual", status_code=202)
+def manual(
+    code: str,
+    body: Launch,
+    revision: int,
+    tenant_id=Depends(verify_tenant_access),
+    user=Depends(get_current_user),
+):
+    db, rev = active(code, tenant_id)
+    if entry(rev["graph"]).get("trigger") != "manual":
+        raise HTTPException(409, "Manual trigger required")
+    return enqueue(
+        code,
+        tenant_id,
+        body.payload,
+        identity=user.user_id,
+        transport="manual",
+        idempotency_key="manual:"
+        + hashlib.sha256(body.request_id.encode()).hexdigest(),
+        selection=selected(db, body),
+        expected_revision=revision,
+    )
 
 
-@router.post("/{code}/tenants/{tenant_id}/test",status_code=202)
-def test_run(code:str,tenant_id:str,body:DraftLaunch,user=Depends(require_platform_admin)):
-    db=db_for(tenant_id)
-    draft=platform().workflow_definitions.find_one({"code":code,"kind":"workflow","enabled":True,
-        "tenant_ids":tenant_id,"deleted_at":None,"draft_version":body.draft_version})
+@router.post("/{code}/tenants/{tenant_id}/test", status_code=202)
+def test_run(
+    code: str, tenant_id: str, body: DraftLaunch, user=Depends(require_platform_admin)
+):
+    db = db_for(tenant_id)
+    draft = platform().workflow_definitions.find_one(
+        {
+            "code": code,
+            "kind": "workflow",
+            "enabled": True,
+            "tenant_ids": tenant_id,
+            "deleted_at": None,
+            "draft_version": body.draft_version,
+        }
+    )
     if not draft:
-        raise HTTPException(409,"Save the current tenant grant and reload this draft")
-    number=-body.draft_version
+        raise HTTPException(409, "Save the current tenant grant and reload this draft")
+    number = -body.draft_version
     try:
-        bundle=compile_bundle({**draft,"revision":number,"configuration":body.configuration},published,
-            tenant_id,lambda graph:resources(db,graph,tenant_id))
-    except (GraphError,ValueError,TypeError) as exc:
-        raise HTTPException(422,str(exc)) from exc
-    root=bundle["definitions"][bundle["root"]]
-    rev={"flow_id":"workflow:"+code,"revision":number,"graph":root["graph"],"resources":root["resources"],"bundle":bundle}
-    origin=None
-    if entry(rev["graph"]).get("trigger")=="jira":
+        bundle = compile_bundle(
+            {**draft, "revision": number, "configuration": body.configuration},
+            published,
+            tenant_id,
+            lambda graph: resources(db, graph, tenant_id),
+        )
+    except (GraphError, ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    root = bundle["definitions"][bundle["root"]]
+    rev = {
+        "flow_id": "workflow:" + code,
+        "revision": number,
+        "graph": root["graph"],
+        "resources": root["resources"],
+        "bundle": bundle,
+    }
+    origin = None
+    if entry(rev["graph"]).get("trigger") == "jira":
         if body.jira_submission_id:
-            origin=platform().workflow_jira_submissions.find_one(
-                {"submission_id":body.jira_submission_id,"workflow_code":code,"tenant_id":tenant_id},
-                {**{k:1 for k in ("submission_id","integration_id","cloud_id","issue_id","issue_key","project_key","type")},"_id":0})
+            origin = platform().workflow_jira_submissions.find_one(
+                {
+                    "submission_id": body.jira_submission_id,
+                    "workflow_code": code,
+                    "tenant_id": tenant_id,
+                },
+                {
+                    **{
+                        k: 1
+                        for k in (
+                            "submission_id",
+                            "integration_id",
+                            "cloud_id",
+                            "issue_id",
+                            "issue_key",
+                            "project_key",
+                            "type",
+                        )
+                    },
+                    "_id": 0,
+                },
+            )
             if not origin:
-                raise HTTPException(404,"Jira submission not found for this workflow and tenant")
-        elif any(n["type"] in {"notify_jira","jira_add_comment"} for d in bundle["definitions"].values() for n in d["graph"]["nodes"]):
-            raise HTTPException(422,"An existing Jira submission ID is required for live Jira delivery")
-    return enqueue(code,tenant_id,body.payload,identity=user.user_id,draft=(db,rev),source_reference=origin,
-        transport=entry(rev["graph"]).get("trigger","rest"),selection=selected(db,body))
+                raise HTTPException(
+                    404, "Jira submission not found for this workflow and tenant"
+                )
+        elif any(
+            n["type"] in {"notify_jira", "jira_add_comment"}
+            for d in bundle["definitions"].values()
+            for n in d["graph"]["nodes"]
+        ):
+            raise HTTPException(
+                422, "An existing Jira submission ID is required for live Jira delivery"
+            )
+    return enqueue(
+        code,
+        tenant_id,
+        body.payload,
+        identity=user.user_id,
+        draft=(db, rev),
+        source_reference=origin,
+        idempotency_key="test:" + hashlib.sha256(body.request_id.encode()).hexdigest(),
+        transport=entry(rev["graph"]).get("trigger", "rest"),
+        selection=selected(db, body),
+    )
 
 
 @router.post("/schedule/preview")
-def preview(body:dict,user=Depends(require_platform_admin)):
+def preview(body: dict, user=Depends(require_platform_admin)):
     try:
-        return {"next":next_time(body)}
+        return {"next": next_time(body)}
     except GraphError as exc:
-        raise HTTPException(422,str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc

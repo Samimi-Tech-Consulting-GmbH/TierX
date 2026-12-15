@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from collections import defaultdict, deque
 
 NODE_TYPES = {
-    "entry",
+    "entry","search_alerts","search_correlations","create_alert","append_analysis",
     "validation",
     "normalization",
     "fingerprint",
@@ -27,7 +27,7 @@ NODE_TYPES = {
     "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool",
     "set_variables", "jira_add_comment",
 }
-MODERN_NODE_TYPES = {"playbook_call", "playbook_selector", "agent", "tool_call", "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool", "set_variables", "jira_add_comment"}
+MODERN_NODE_TYPES = {"search_alerts","search_correlations","create_alert","append_analysis","playbook_call", "playbook_selector", "agent", "tool_call", "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool", "set_variables", "jira_add_comment"}
 MUTATIONS = {
     "kb_deterministic", "kb_semantic", "persist_analysis",
     "normalization",
@@ -68,7 +68,7 @@ CONFIG = {
     "knowledge_base": {"top_k", "retrieval_mode"},
     "enrichment_action": {"action_code"},
     "correlation": {"lookback_hours", "debounce_ms", "grouping_hours", "group"},
-    "llm_analysis": {"profile_code", "prompt", "output_schema", "input_scope"},
+    "llm_analysis": {"profile_code", "prompt", "output_schema", "input_scope","context_paths"},
     "llm_tools": {
         "profile_code",
         "prompt",
@@ -76,7 +76,7 @@ CONFIG = {
         "tools",
         "max_rounds",
         "max_calls",
-        "input_scope",
+        "input_scope","context_paths",
     },
     "decision": {"path", "operator", "value"},
     "fork": {"branches", "join_id"},
@@ -97,12 +97,6 @@ CONFIG = {
     "set_variables": {"assignments"},
     "jira_add_comment": {"connection_code", "issue_path", "comment", "comment_path"},
 }
-
-
-NODE_TYPES.update(CONFIG)
-MODERN_NODE_TYPES.update({"search_alerts","search_correlations","create_alert","append_analysis"})
-for _model in ("llm_tools","llm_analysis"):
-    CONFIG[_model].add("context_paths")
 
 
 class GraphError(ValueError):
