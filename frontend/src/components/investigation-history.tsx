@@ -96,18 +96,17 @@ export function ResultFields({
 
 function Result({ analysis }: { analysis: Analysis }) {
   const [raw, setRaw] = useState(false);
-  const fields = record(analysis.result) ? analysis.result : {};
-  const verdict = analysis.verdict || fields.verdict || fields.final_verdict;
+  const fields = record(analysis.result) ? {...analysis.result} : null;
+  const headline = fields?.headline;
+  if (fields && typeof headline === "string") delete fields.headline;
   return (
     <section className="space-y-4 rounded-lg border bg-background p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="text-sm font-semibold">
-            {typeof verdict === "string"
-              ? human(verdict)
-              : "No verdict recorded"}
+            {typeof headline === "string" ? headline : "Analysis result"}
           </h4>
-          <div className="text-xs text-muted-foreground">
+          <div className="break-all text-xs text-muted-foreground">
             {[analysis.model, analysis.alert_id].filter(Boolean).join(" · ")}
           </div>
         </div>
@@ -119,7 +118,7 @@ function Result({ analysis }: { analysis: Analysis }) {
           Show raw result
         </button>
       </div>
-      <ResultFields value={analysis.result} />
+      {(!fields || Object.keys(fields).length>0) && <ResultFields value={fields ?? analysis.result} />}
       <Dialog open={raw} onOpenChange={setRaw}>
         <DialogContent className="sm:max-w-3xl">
           <DialogTitle>Raw result</DialogTitle>
@@ -185,7 +184,7 @@ function RunRow({
         onClick={() => setOpen(!open)}
       >
         <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-xs text-muted-foreground">
+          <p className="break-all text-xs text-muted-foreground">
             {formatLocaleDateTime(run.created_at)} ·{" "}
             {run.test_run ? "Test run · " : ""}
             {run.definition_ref}{" "}
@@ -194,7 +193,7 @@ function RunRow({
           <p className="break-words text-sm font-semibold">
             {verdict || (pending ? "Awaiting verdict" : "No verdict recorded")}
           </p>
-          {typeof title === "string" && (
+          {typeof title === "string" && (!open || typeof fields.headline!=="string") && (
             <p className="line-clamp-2 break-words text-sm text-muted-foreground">
               {title}
             </p>

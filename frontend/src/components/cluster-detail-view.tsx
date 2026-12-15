@@ -227,9 +227,14 @@ export function ClusterDetailView({
 
   const severity = severityFromValue(cluster.severity.max);
   if (cluster.workflow_format === "2.0") return <section className="space-y-4 rounded-xl border p-6">
-    <h2 className="break-all font-mono text-xl">{cluster.cluster_id}</h2><Launch tenant={tenantId} clusters={[clusterId]}/>
-    <p>{cluster.clustering_status} · {cluster.alert_count} member(s) · group: {cluster.correlation_group || "Tenant shared pool"}</p>
-    <p>Analysis and verdict belong to each alert. Membership changes do not trigger hidden re-analysis.</p>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0 space-y-1">
+        <h2 className="text-xl font-semibold">{cluster.alert_count === 1 ? "Single alert" : `Correlation · ${cluster.alert_count} alerts`}</h2>
+        <p className="break-all font-mono text-xs text-muted-foreground">{cluster.cluster_id}</p>
+        <p className="text-sm text-muted-foreground">Group: {cluster.correlation_group || "Tenant shared pool"} · {titleCase(cluster.status)} · {severity.label}</p>
+      </div>
+      <Launch tenant={tenantId} clusters={[clusterId]} />
+    </div>
     <InvestigationHistory key={tenantId+":"+ clusterId} tenantId={tenantId} kind="clusters" id={clusterId}/>
     <h3 className="font-semibold">Member alerts</h3>
     {alertsLoading && <p>Loading members…</p>}{alertsError && <p role="alert">{alertsError}</p>}
