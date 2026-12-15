@@ -77,6 +77,16 @@ async def cancel(run_id: str, tenant_id=Depends(verify_tenant_access), user=Depe
     return {"root_run_id": root, "state": "CANCELLED", "warning": "Already dispatched external requests cannot be recalled."}
 
 
+@router.get("/{kind}/{record_id}/investigations")
+def investigations(kind: Literal["alerts", "clusters"], record_id: str,
+                   skip: int = Query(0, ge=0), limit: int = Query(10, ge=1, le=25),
+                   tenant_id=Depends(verify_tenant_access)):
+    from app.services.investigation_history import history
+    db = db_for(tenant_id)
+    record = found(db[kind], {"alert_id" if kind == "alerts" else "cluster_id": record_id})
+    return history(db, tenant_id, kind, record, skip, limit)
+
+
 @router.get("/alerts/{alert_id}/workflow-analyses")
 def analyses(alert_id: str, skip: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
              tenant_id=Depends(verify_tenant_access), user=Depends(get_current_user)):

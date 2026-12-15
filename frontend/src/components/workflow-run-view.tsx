@@ -20,9 +20,11 @@ import { executionDebugHome } from "@/lib/execution-navigation";
 export function WorkflowRunView({
   tenantId,
   runId,
+  embedded = false,
 }: {
   tenantId: string;
   runId: string;
+  embedded?: boolean;
 }) {
   const { user } = useAuth();
   const key = `${tenantId}:${runId}`;
@@ -120,6 +122,10 @@ export function WorkflowRunView({
         )}
       </section>
     );
+  if (embedded) return <>
+    {error && <p role="alert">{error}</p>}
+    <WorkflowExecutionMap key={key} execution={execution} />
+  </>;
   const elapsed = Math.max(
     0,
     (run.completed_at ? new Date(run.completed_at).getTime() : refreshedAt) -

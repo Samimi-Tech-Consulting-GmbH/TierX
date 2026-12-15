@@ -1,4 +1,5 @@
 "use client";
+import {InvestigationHistory} from "./investigation-history";
 import {Launch} from "@/components/workflow-launch";
 
 import { useEffect, useState } from "react";
@@ -197,6 +198,7 @@ export function AlertDetailView({
         ) : null}
       </div>
 
+      <InvestigationHistory key={tenantId+alertId} tenantId={tenantId} kind="alerts" id={alertId}/>
       <div className={PANEL}>
         <h3 className={PANEL_TITLE}>
           <FileText className="size-4 text-primary" />
