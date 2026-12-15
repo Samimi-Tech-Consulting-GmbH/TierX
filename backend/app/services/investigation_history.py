@@ -72,11 +72,13 @@ def history(db, tenant_id, kind, record, skip, limit):
         .limit(limit)
     )
     by_root = {r["run_id"]: [] for r in runs}
+    # Restrict evidence lookups to this page's roots. The membership check
+    # below keeps records for other targets of a joint run out of this view.
+    member_set = set(ids)
     if ids and runs:
         rows = db.v2_alert_analyses.find(
             {
                 "root_run_id": {"$in": list(by_root)},
-                "alert_id": {"$in": ids},
                 "persistence_state": {"$ne": "DISCARDED"},
             },
             {
@@ -91,6 +93,8 @@ def history(db, tenant_id, kind, record, skip, limit):
             },
         ).sort([("created_at", -1), ("analysis_id", -1)])
         for row in rows:
+            if row["alert_id"] not in member_set:
+                continue
             row.pop("_id", None)
             root = row.pop("root_run_id")
             row["result"] = result_view(row.get("result"))
@@ -106,6 +110,8 @@ def history(db, tenant_id, kind, record, skip, limit):
         )
         records = by_root[run["run_id"]]
         output = run.pop("output", None)
+        # A completion node frequently echoes an analysis or just its ID.
+        # Prefer the stored result; use output for context-only executions.
         if not records and output is not None:
             records.append({"result": result_view(output)})
         run["analyses"] = records

@@ -27,10 +27,13 @@ type Run = {
 };
 type Page = { items: Run[]; total: number };
 
+const PAGE_SIZE = 10;
+const inProgress = (state: string) =>
+  ["PENDING", "RUNNING", "WAITING"].includes(state);
 const human = (s: string) =>
   s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 const record = (v: unknown): v is Record<string, unknown> =>
-  !!v && typeof v === "object" && !Array.isArray(v);
+  !!v && v != null && typeof v === "object" && !Array.isArray(v);
 
 export function ResultFields({
   value,
@@ -39,6 +42,8 @@ export function ResultFields({
   value: unknown;
   depth?: number;
 }) {
+  if (depth > 12)
+    return <span>Further nesting available in the raw result.</span>;
   if (value == null) return <span className="text-muted-foreground">—</span>;
   if (Array.isArray(value))
     return value.length ? (
@@ -156,7 +161,7 @@ function RunRow({
     fields.narrative ||
     fields.assessment ||
     first?.result;
-  const pending = ["PENDING", "RUNNING", "WAITING"].includes(run.state);
+  const pending = inProgress(run.state);
   const status =
     run.state === "SUCCEEDED"
       ? "Completed"
@@ -255,10 +260,13 @@ export function InvestigationHistory({
     "/" +
     encodeURIComponent(id) +
     "/investigations?skip=" +
-    skip;
+    skip +
+    "&limit=" +
+    PAGE_SIZE;
   const page = data?.path === path ? data.page : null;
   useEffect(() => {
     const controller = new AbortController();
+    let failures = 0;
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
@@ -269,13 +277,15 @@ export function InvestigationHistory({
           controller.signal,
         );
         if (controller.signal.aborted) return;
+        failures = 0;
         setError("");
         setData({ path, page });
-        if (page.items.some((r) => ["PENDING", "RUNNING"].includes(r.state)))
+        if (page.items.some((r) => inProgress(r.state)))
           timer = setTimeout(load, 5000);
       } catch {
-        if (!controller.signal.aborted)
-          setError("Analysis history unavailable. Try refreshing.");
+        if (controller.signal.aborted) return;
+        setError("Analysis history unavailable. Try refreshing.");
+        if (++failures <= 3) timer = setTimeout(load, 5000 * failures);
       }
     }
     void load();
@@ -328,14 +338,21 @@ export function InvestigationHistory({
           cluster={kind === "clusters"}
         />
       ))}
-      {page && page.total > 10 && (
+      {page && page.total > PAGE_SIZE && (
         <div className="flex justify-between border-t p-4 text-sm">
-          <button disabled={!skip} onClick={() => setSkip(skip - 10)}>
+          <button
+            className="rounded border px-3 py-1 hover:bg-muted disabled:opacity-50"
+            aria-label="Newer runs"
+            disabled={!skip}
+            onClick={() => setSkip(skip - PAGE_SIZE)}
+          >
             Newer
           </button>
           <button
-            disabled={skip + 10 >= page.total}
-            onClick={() => setSkip(skip + 10)}
+            className="rounded border px-3 py-1 hover:bg-muted disabled:opacity-50"
+            aria-label="Older runs"
+            disabled={skip + PAGE_SIZE >= page.total}
+            onClick={() => setSkip(skip + PAGE_SIZE)}
           >
             Older
           </button>

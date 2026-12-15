@@ -388,7 +388,7 @@ class Engine:
         await db.clusters.create_index([("created_at",-1),("cluster_id",1)])
         await db.v2_runs.create_index("run_id", unique=True)
         for field in ("selection.alerts", "selection.clusters", "alert_id"):
-            await db.v2_runs.create_index([(field, 1), ("created_at", -1)])
+            await db.v2_runs.create_index([(field, 1), ("created_at", -1), ("run_id", -1)])
         await db.v2_alert_analyses.create_index([("root_run_id", 1), ("alert_id", 1)])
         await db.v2_runs.create_index([("graph.format_version", 1), ("state", 1)])
         await db.v2_alert_analyses.create_index("analysis_id", unique=True)

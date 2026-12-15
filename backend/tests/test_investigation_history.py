@@ -69,3 +69,36 @@ def test_alert_cluster_history_and_isolation(setup):
         client.get(path.replace("one", "two") + "clusters/c/investigations").status_code
         == 403
     )
+
+
+def test_history_limits_and_ties(setup):
+    from app.services.investigation_history import history, result_view
+
+    _, mongo, _ = setup
+    db = mongo.tenant_one
+    for run_id in ["a", "b"]:
+        db.v2_runs.insert_one(
+            {
+                "tenant_id": "one",
+                "run_id": run_id,
+                "graph": {"format_version": "2.0"},
+                "alert_id": "x",
+                "created_at": 1,
+            }
+        )
+    db.v2_alert_analyses.insert_one(
+        {
+            "root_run_id": "b",
+            "alert_id": "x",
+            "persistence_state": "DISCARDED",
+            "result": {"headline": "ignored"},
+        }
+    )
+
+    def page(offset):
+        return history(db, "one", "alerts", {"alert_id": "x"}, offset, 1)["items"]
+
+    assert page(0)[0]["run_id"] == "b" and not page(0)[0]["analyses"]
+    assert page(1)[0]["run_id"] == "a" and page(2) == []
+    assert "notice" in result_view({"text": "x" * 262145})
+    assert result_view({"text": "readable", "prompt": "hidden"}) == {"text": "readable"}

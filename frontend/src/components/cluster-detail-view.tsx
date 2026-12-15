@@ -1,5 +1,5 @@
 "use client";
-import {InvestigationHistory,ResultFields} from "./investigation-history";
+import { InvestigationHistory, ResultFields } from "./investigation-history";
 import {Launch} from "@/components/workflow-launch";
 
 import { useCallback, useEffect, useState } from "react";
@@ -230,7 +230,7 @@ export function ClusterDetailView({
     <h2 className="break-all font-mono text-xl">{cluster.cluster_id}</h2><Launch tenant={tenantId} clusters={[clusterId]}/>
     <p>{cluster.clustering_status} · {cluster.alert_count} member(s) · group: {cluster.correlation_group || "Tenant shared pool"}</p>
     <p>Analysis and verdict belong to each alert. Membership changes do not trigger hidden re-analysis.</p>
-    <InvestigationHistory key={tenantId+clusterId} tenantId={tenantId} kind="clusters" id={clusterId}/>
+    <InvestigationHistory key={tenantId+":"+ clusterId} tenantId={tenantId} kind="clusters" id={clusterId}/>
     <h3 className="font-semibold">Member alerts</h3>
     {alertsLoading && <p>Loading members…</p>}{alertsError && <p role="alert">{alertsError}</p>}
     <ul>{alerts.map(alert => <li key={alert.alert_id} className="my-3 rounded border p-3">
@@ -441,7 +441,7 @@ export function ClusterDetailView({
         </div>
       ) : null}
 
-      <InvestigationHistory key={tenantId+clusterId} tenantId={tenantId} kind="clusters" id={clusterId}/>
+      <InvestigationHistory key={tenantId+":"+ clusterId} tenantId={tenantId} kind="clusters" id={clusterId}/>
       <AnalysisRunsCard
         runs={runs}
         total={runTotal}
