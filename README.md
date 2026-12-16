@@ -23,43 +23,72 @@ so alert data and model calls stay where you decide they go.
 
 ## How it works
 
+TierX has no fixed pipeline. A platform administrator draws each workflow on a
+canvas in the **Workflow Studio** (built on React Flow), picks nodes from a
+palette, connects them and publishes the result. The nodes are predefined; how
+they are combined is up to you. Nothing runs until a workflow is published and
+granted to a tenant.
+
+The diagram shows one typical triage workflow, not the only possible one:
+
 ```mermaid
 flowchart LR
-    A[Alert<br/>REST or Jira] --> B[Validation<br/>and field mapping]
-    B --> C[Dedup<br/>fingerprint]
-    C --> D[Grouping<br/>correlation]
-    D --> E[Playbook<br/>LLM, tools, knowledge base]
-    E --> F[Stored analysis<br/>result and reasoning]
-    C -. duplicate .-> X[Run ends:<br/>DUPLICATED_ALERT]
-    B -. invalid .-> Y[Dead letter]
+    A["Alert entry<br/>REST or Jira"] --> B["Validate<br/>and Normalize"]
+    B --> C["Deduplicate<br/>fingerprint"]
+    C --> D["Correlate & cluster<br/>grouping"]
+    D --> E["Playbook router<br/>LLM, tools, knowledge base"]
+    E --> F["Save analysis<br/>result and reasoning"]
+    C -. duplicate .-> X["Run ends:<br/>DUPLICATED_ALERT"]
+    B -. invalid .-> Y["Dead letter"]
 ```
 
-Each step is a node in a workflow graph that a platform administrator builds
-and publishes in the Workflow Studio. Nothing runs until a workflow is
-published and granted to a tenant.
+What happens in this example:
 
-- **Alert.** A system posts one JSON alert to a fixed, authenticated URL that
+- **Alert entry.** A system posts one JSON alert to a fixed, authenticated URL that
   belongs to one workflow and one tenant. The Jira Forge app can submit an
   alert from a Jira issue instead.
-- **Validation and field mapping.** Required fields are checked and source
-  fields are mapped to ECS-style names such as `host.name` and `source.ip`.
-- **Dedup.** A fingerprint is computed over configured normalized fields. A
-  second alert with the same fingerprint inside the window (24 hours by
-  default) is not analyzed again; its run ends with `DUPLICATED_ALERT` and
+- **Validate and Normalize.** Required fields are checked and source fields
+  are mapped to ECS-style names such as `host.name` and `source.ip`.
+- **Deduplicate.** A fingerprint is computed over configured normalized
+  fields. A second alert with the same fingerprint inside the window (24 hours
+  by default) is not analyzed again; its run ends with `DUPLICATED_ALERT` and
   stays visible.
-- **Grouping.** Alerts that share an exact entity value (for example host,
+- **Correlate & cluster.** Alerts that share an exact entity value (for example host,
   user or IP) or a MITRE technique ID within the lookback window (24 hours by
   default) are placed in the same cluster. There is no similarity scoring.
-- **Playbook.** A playbook is a nested graph: knowledge-base retrieval, LLM
-  calls, agents with an approved tool list, REST/MCP tool calls. It is chosen
-  by alert type, or by a model from a list of candidates, with a required
-  fallback.
-- **Stored analysis.** The result is validated against the node's JSON schema
+- **Playbook router.** A playbook is itself a graph, built in the same editor and
+  called from the workflow. It is chosen by alert type, or by a model from a
+  list of candidates, with a required fallback.
+- **Save analysis.** The result is validated against the node's JSON schema
   and stored on the alert with an immutable history. By default it contains a
   headline, a narrative, kill-chain stages, a confidence (`HIGH`, `MEDIUM`,
   `LOW`) and recommended actions. A playbook can define its own output schema,
   for example with a `verdict` field; the alert view shows that field when it
   is present.
+
+### The building blocks
+
+The palette groups its nodes like this, under the names shown in the editor:
+
+| Group | Nodes |
+| --- | --- |
+| Receive & prepare | Alert entry, Validate, Normalize, Deduplicate, Create alert, Set variables |
+| Gather context | Deterministic knowledge, Semantic knowledge, Knowledge enrichment, Tool call (REST/MCP), Python tool, Registered action, Playbook subflow, Playbook router, Resolve playbook, Search alerts, Search correlations |
+| Investigate | Correlate & cluster, Analyze (one LLM call), Agent, Specialist agent |
+| Control flow | Condition, Parallel branches, Join branches, Catch & fallback |
+| Finish | Save analysis, Append analysis, Notify Jira, Add Jira comment, Webhook output, Output, Dead letter |
+
+You can leave steps out, reorder them, run branches in parallel, route on a
+field value, or call several playbooks from one workflow. Workflows,
+playbooks and agents share the same node kit, and each node also has an
+advanced JSON view. Templates give you a starting point that you copy and
+change.
+
+A few rules always apply: graphs are acyclic, parallel branches need their
+matching join, steps that reason over an alert need it to be normalized
+first, playbooks nest at most three levels deep, and tenant, authentication
+and safety checks cannot be removed from a graph. A published revision is immutable; running alerts
+keep the revision they started with.
 
 The model result never closes an alert on its own. An analyst records the
 final decision (`TRUE_POSITIVE`, `FALSE_POSITIVE`, `BENIGN` or `INCONCLUSIVE`)
