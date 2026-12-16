@@ -1,4 +1,6 @@
-from fastapi import Depends, HTTPException, status
+import re
+
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt as pyjwt
 
@@ -8,6 +10,37 @@ from starlette.concurrency import run_in_threadpool
 from app.schemas.user import AuthenticatedUser, UserRole
 
 bearer_scheme = HTTPBearer()
+
+# TENANT_VIEWER is denied by default. It may only send GET requests to the
+# paths below: its own identity, the tenant name shown in the shell, and the
+# alerts and clusters of its tenant with their analysis results. Tenant
+# ownership is still checked per route by verify_tenant_access. A new route is
+# closed to viewers until it is added here on purpose.
+_ID = r"[^/]+"
+_TENANT = rf"/tenants/{_ID}"
+VIEWER_READ_PATHS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"/api/v1/auth/me",
+        rf"/api/v1{_TENANT}",
+        rf"/api/v1{_TENANT}/alerts",
+        rf"/api/v1{_TENANT}/alerts/{_ID}",
+        rf"/api/v1{_TENANT}/alerts/{_ID}/analysis/runs",
+        rf"/api/v1{_TENANT}/clusters",
+        rf"/api/v1{_TENANT}/clusters/{_ID}",
+        rf"/api/v1{_TENANT}/clusters/{_ID}/alerts",
+        rf"/api/v1{_TENANT}/clusters/{_ID}/summary/history",
+        rf"/api/v1{_TENANT}/clusters/{_ID}/analysis/runs",
+        rf"/api/v2{_TENANT}/(?:alerts|clusters)/{_ID}/investigations",
+        rf"/api/v2{_TENANT}/alerts/{_ID}/workflow-analyses",
+        rf"/api/v2{_TENANT}/alerts/{_ID}/feedback",
+        rf"/api/v2{_TENANT}/clusters/{_ID}",
+    )
+)
+
+
+def viewer_may_request(method: str, path: str) -> bool:
+    return method == "GET" and any(p.fullmatch(path) for p in VIEWER_READ_PATHS)
 
 
 def session_user(payload):
@@ -23,6 +56,7 @@ def session_user(payload):
 
 
 async def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> AuthenticatedUser:
     token = credentials.credentials
@@ -40,6 +74,13 @@ async def get_current_user(
         )
 
     user = await run_in_threadpool(session_user, payload)
+    if user.role == UserRole.TENANT_VIEWER.value and not viewer_may_request(
+        request.method, request.url.path
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="TENANT_VIEWER can only read alerts and clusters.",
+        )
     return AuthenticatedUser(
         user_id=user.user_id,
         email=user.email,

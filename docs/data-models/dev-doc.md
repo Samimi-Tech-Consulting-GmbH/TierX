@@ -229,13 +229,25 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/admin/ten
 
 ## 5. Add a user
 
-There are **three roles**:
+There are **four roles**:
 
 | Role              | Scope             | Can be created by                              |
 | ----------------- | ----------------- | --------------------------------------------- |
 | `PLATFORM_ADMIN`  | Global, no tenant | Another `PLATFORM_ADMIN` only                 |
 | `TENANT_ADMIN`    | One tenant        | `PLATFORM_ADMIN`                              |
 | `TENANT_OPERATOR` | One tenant        | `PLATFORM_ADMIN` or that tenant's `TENANT_ADMIN` |
+| `TENANT_VIEWER`   | One tenant, read-only | `PLATFORM_ADMIN` or that tenant's `TENANT_ADMIN` |
+
+`TENANT_VIEWER` can read the alerts and clusters of its tenant together with
+their analysis results and recorded feedback. Every other request is refused
+with `403`: it cannot record decisions or feedback, start workflows, open
+Debug, playbooks, the schema registry, the knowledge base, dead letters or
+tenant settings, and it cannot change its own password or authenticator. The
+allowed paths are listed in `VIEWER_READ_PATHS` in
+`backend/app/api/dependencies/auth.py`; a route that is not listed there is
+closed to viewers. Login rate limits apply to a viewer account as to any
+other, so repeated wrong passwords temporarily block it for everyone who
+shares it.
 
 Rules enforced by the API:
 
@@ -268,7 +280,7 @@ curl -s -X POST http://localhost:8000/api/v1/admin/users \
 ### Option B — Tenant-scoped endpoint
 
 A `TENANT_ADMIN` (or platform admin) can create users within a specific tenant. The
-`tenant_id` comes from the URL. A `TENANT_ADMIN` may only create `TENANT_OPERATOR`s.
+`tenant_id` comes from the URL. A `TENANT_ADMIN` may only create `TENANT_OPERATOR` and `TENANT_VIEWER` users.
 
 ```bash
 curl -s -X POST http://localhost:8000/api/v1/tenants/$TENANT_ID/users \

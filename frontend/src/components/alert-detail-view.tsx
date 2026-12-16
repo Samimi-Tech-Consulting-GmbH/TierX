@@ -22,6 +22,7 @@ import { alertTypeLabel, severityOf, statusTone } from "@/lib/alert-display";
 import { PANEL, PANEL_NOTE, PANEL_TITLE, PILL } from "@/lib/cluster-display";
 import { executionDebugHref } from "@/lib/execution-navigation";
 import { scopedApi, scopedRoutes, type TenantScope } from "@/lib/tenant-scope";
+import { useReadOnly } from "@/lib/read-only";
 import { Button } from "@/components/ui/button";
 import { AlertAnalysisPanel } from "@/components/alert-analysis-panel";
 import { WorkflowAlertAnalysis } from "@/components/workflow-alert-analysis";
@@ -68,6 +69,7 @@ export function AlertDetailView({
   scope: TenantScope;
 }) {
   const isAdmin = scope === "admin";
+  const readOnly = useReadOnly();
 
   const [alert, setAlert] = useState<AlertDocument | null>(null);
   const [loading, setLoading] = useState(true);
@@ -187,7 +189,7 @@ export function AlertDetailView({
           </p>
         </div>
         <Launch tenant={tenantId} alerts={[alertId]} />
-        {isAdmin || alert.workflow_format === "2.0" ? (
+        {!readOnly && (isAdmin || alert.workflow_format === "2.0") ? (
           <Link
             href={alert.workflow_format === "2.0" && alert.run_id ? executionDebugHref(tenantId, alert.run_id, isAdmin) : `/dashboard/admin/debug/alerts/${encodeURIComponent(alert.alert_id)}`}
             className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-muted px-5 text-sm font-bold text-foreground transition-colors hover:bg-muted"

@@ -241,6 +241,8 @@ export enum UserRole {
   PLATFORM_ADMIN = "PLATFORM_ADMIN",
   TENANT_ADMIN = "TENANT_ADMIN",
   TENANT_OPERATOR = "TENANT_OPERATOR",
+  /** Read-only access to the alerts and clusters of one tenant. */
+  TENANT_VIEWER = "TENANT_VIEWER",
 }
 
 export interface UserDocument {

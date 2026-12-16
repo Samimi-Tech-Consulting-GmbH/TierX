@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, Menu } from "lucide-react";
 import Link from "next/link";
 
 import { useAuth } from "@/lib/auth";
+import { isReadOnlyRole } from "@/lib/read-only";
 import { usePlatformHealth } from "@/lib/use-platform-health";
 import { cn } from "@/lib/utils";
 import { ThemeControl } from "./theme-control";
@@ -68,12 +69,21 @@ export function DashboardHeader({ onMenuClick }: { onMenuClick: () => void }) {
 
             <ThemeControl />
 
-            <Link href="/account/security" className="min-w-0 max-w-64 rounded-md bg-muted px-3 py-1.5 hover:bg-accent" title="Account settings · Security">
-              <p className="hidden truncate text-sm text-foreground sm:block">{user?.email}</p>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <span className="hidden sm:inline">{user?.role?.replace(/_/g, " ")} · </span>Security
-              </p>
-            </Link>
+            {isReadOnlyRole(user?.role) ? (
+              <div className="min-w-0 max-w-64 rounded-md bg-muted px-3 py-1.5">
+                <p className="hidden truncate text-sm text-foreground sm:block">{user?.email}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="hidden sm:inline">{user?.role?.replace(/_/g, " ")} · </span>Read only
+                </p>
+              </div>
+            ) : (
+              <Link href="/account/security" className="min-w-0 max-w-64 rounded-md bg-muted px-3 py-1.5 hover:bg-accent" title="Account settings · Security">
+                <p className="hidden truncate text-sm text-foreground sm:block">{user?.email}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="hidden sm:inline">{user?.role?.replace(/_/g, " ")} · </span>Security
+                </p>
+              </Link>
+            )}
           </div>
         </>
       )}
