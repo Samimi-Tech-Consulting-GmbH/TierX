@@ -8,6 +8,8 @@ class UserRole(str, Enum):
     PLATFORM_ADMIN = "PLATFORM_ADMIN"
     TENANT_ADMIN = "TENANT_ADMIN"
     TENANT_OPERATOR = "TENANT_OPERATOR"
+    # Read-only access to the alerts and clusters of one tenant.
+    TENANT_VIEWER = "TENANT_VIEWER"
 
 
 from typing import Annotated
@@ -28,7 +30,7 @@ class UserCreate(BaseModel):
     password: NewPassword
     role: UserRole
     tenant_id: Optional[str] = Field(
-        None, description="Required for TENANT_ADMIN and TENANT_OPERATOR roles"
+        None, description="Required for every role except PLATFORM_ADMIN"
     )
 
 
@@ -39,7 +41,7 @@ class TenantUserCreate(BaseModel):
     password: NewPassword
     role: UserRole = Field(
         UserRole.TENANT_OPERATOR,
-        description="Role to assign; TENANT_ADMIN callers can only create TENANT_OPERATOR",
+        description="Role to assign; TENANT_ADMIN callers can only create TENANT_OPERATOR or TENANT_VIEWER",
     )
 
 

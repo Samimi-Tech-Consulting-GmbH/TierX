@@ -16,7 +16,7 @@ router = APIRouter(
     tags=["Tenant Users"],
 )
 
-ROLES_TENANT_ADMIN_CAN_CREATE = {UserRole.TENANT_OPERATOR}
+ROLES_TENANT_ADMIN_CAN_CREATE = {UserRole.TENANT_OPERATOR, UserRole.TENANT_VIEWER}
 
 
 @router.get("", response_model=List[UserDocument])
@@ -41,7 +41,7 @@ def create_tenant_user(
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="TENANT_ADMIN can only create users with TENANT_OPERATOR role.",
+            detail="TENANT_ADMIN can only create users with TENANT_OPERATOR or TENANT_VIEWER role.",
         )
 
     if body.role == UserRole.PLATFORM_ADMIN:

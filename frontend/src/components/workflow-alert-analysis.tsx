@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ResultFields } from "./investigation-history";
 import { workflowRequest } from "@/lib/workflows";
 import type { AlertDocument } from "@/lib/types";
+import { useReadOnly } from "@/lib/read-only";
 
 export function WorkflowAlertAnalysis({
   tenantId,
@@ -18,6 +19,7 @@ export function WorkflowAlertAnalysis({
     [busy, setBusy] = useState(false);
   const [verdict, setVerdict] = useState(alert.verdict || "INCONCLUSIVE");
   const base = `/tenants/${tenantId}/alerts/${alert.alert_id}`;
+  const readOnly = useReadOnly();
   useEffect(() => {
     const controller = new AbortController();
     workflowRequest<{ items: unknown[] }>(
@@ -70,6 +72,23 @@ export function WorkflowAlertAnalysis({
       setBusy(false);
     }
   }
+  if (readOnly)
+    return (
+      <section className="space-y-3 rounded-xl border p-5">
+        <h2 className="font-semibold">Analyst decision</h2>
+        <p className="text-sm text-muted-foreground">
+          {alert.verdict
+            ? "Analyst verdict: " + alert.verdict.replace(/_/g, " ")
+            : "No analyst verdict recorded."}{" "}
+          Your account is read-only.
+        </p>
+        {message && <p role="status">{message}</p>}
+        <details>
+          <summary>Recorded feedback ({feedback.length})</summary>
+          <ResultFields value={feedback} />
+        </details>
+      </section>
+    );
   return (
     <section className="space-y-3 rounded-xl border p-5">
       <h2 className="font-semibold">Analyst decision</h2>

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { STORAGE_KEYS, hasSeenOnboarding } from "./storage";
+import { ReadOnlyProvider, isReadOnlyRole } from "./read-only";
 
 export interface AuthUser {
   mfa_enabled?: boolean;
@@ -45,7 +46,10 @@ export function getHomeRoute(
   user: Pick<AuthUser, "role" | "tenant_id">,
 ): string {
   if (user.role === "PLATFORM_ADMIN") return "/dashboard/admin";
-  if (user.tenant_id) return `/dashboard/${user.tenant_id}`;
+  if (user.tenant_id)
+    return isReadOnlyRole(user.role)
+      ? `/dashboard/${user.tenant_id}/alerts`
+      : `/dashboard/${user.tenant_id}`;
   return "/login";
 }
 
@@ -165,7 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{ user, token, isLoading, login, verify, logout }}
     >
-      {children}
+      <ReadOnlyProvider role={user?.role}>{children}</ReadOnlyProvider>
     </AuthContext.Provider>
   );
 }

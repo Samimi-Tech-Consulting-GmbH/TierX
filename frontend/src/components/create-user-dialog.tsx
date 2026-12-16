@@ -96,6 +96,7 @@ export function CreateUserDialog({ onCreated }: Props) {
     UserRole.PLATFORM_ADMIN,
     UserRole.TENANT_ADMIN,
     UserRole.TENANT_OPERATOR,
+    UserRole.TENANT_VIEWER,
   ];
 
   const showTenantPicker =

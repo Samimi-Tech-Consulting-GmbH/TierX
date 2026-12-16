@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { workflowRequest } from "@/lib/workflows";
+import { useReadOnly } from "@/lib/read-only";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -54,6 +55,7 @@ export function Launch({
   const [trace, setTrace] = useState("");
   const selection = [...alerts, ...clusters];
   const manual = choices.find((c) => c.code === code);
+  const readOnly = useReadOnly();
   async function show() {
     setOpen(true);
     setTrace("");
@@ -141,6 +143,7 @@ export function Launch({
       setBusy(false);
     }
   }
+  if (readOnly) return null;
   return (
     <>
       <Button variant="outline" type="button" onClick={show}>
@@ -285,8 +288,9 @@ export function useSelection(
   });
   const ids = tenant && selected.tenant !== tenant ? [] : selected.ids;
   const owner = tenant || selected.tenant;
+  const readOnly = useReadOnly();
   function checkbox(id: string, tid?: string | null) {
-    if (!tid) return null;
+    if (!tid || readOnly) return null;
     const checked = owner === tid && ids.includes(id);
     return (
       <input
@@ -310,7 +314,7 @@ export function useSelection(
   return {
     checkbox,
     button:
-      owner && (tenant || ids.length > 0) ? (
+      !readOnly && owner && (tenant || ids.length > 0) ? (
         <div className="flex items-center gap-2">
           <Launch
             key={owner}

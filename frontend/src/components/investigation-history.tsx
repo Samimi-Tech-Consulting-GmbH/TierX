@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Code2, GitBranch, RefreshCw } from "lucide-react";
 import { workflowRequest } from "@/lib/workflows";
+import { useReadOnly } from "@/lib/read-only";
 import { formatLocaleDateTime } from "@/lib/datetime";
 import { WorkflowRunView } from "./workflow-run-view";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -141,6 +142,7 @@ function RunRow({
   cluster: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const readOnly = useReadOnly();
   const first = run.analyses[0];
   const fields = record(first?.result) ? first.result : {};
   const verdict = [
@@ -231,7 +233,9 @@ function RunRow({
               No result stored for this run.
             </p>
           )}
-          <WorkflowRunView tenantId={tenantId} runId={run.run_id} embedded />
+          {!readOnly && (
+            <WorkflowRunView tenantId={tenantId} runId={run.run_id} embedded />
+          )}
         </div>
       )}
     </article>
@@ -263,6 +267,7 @@ export function InvestigationHistory({
     "&limit=" +
     PAGE_SIZE;
   const page = data?.path === path ? data.page : null;
+  const readOnly = useReadOnly();
   useEffect(() => {
     const controller = new AbortController();
     let failures = 0;
@@ -307,7 +312,8 @@ export function InvestigationHistory({
             )}
           </h2>
           <p className="text-xs text-muted-foreground">
-            Newest first · Expand a run to inspect its results and pipeline.
+            Newest first · Expand a run to inspect its results
+            {readOnly ? "." : " and pipeline."}
           </p>
         </div>
         <button
