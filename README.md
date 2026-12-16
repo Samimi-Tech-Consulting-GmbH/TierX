@@ -1,40 +1,280 @@
 # TierX
 
-[Workflow triggers, context, manual runs and live testing](docs/workflow-triggers.md)
-
-Account access: [Password and authenticator recovery](frontend/public/account-recovery.md).
-
 [![License: AGPL v3 only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
 
-TierX is free software licensed under **GNU AGPL version 3 only**. Network users
-can open the in-application Source Code page to reach the exact source tag for
-the deployed build. Build and installation details are in [`SOURCE.md`](SOURCE.md).
+TierX is a self-hosted, open-source platform that takes in security alerts,
+suppresses duplicates, groups related alerts, and runs an investigation
+playbook with an LLM on each alert, storing a structured result with its
+reasoning.
 
-Copyright © 2026 SAMIMI Tech Consulting GmbH.
+<!-- Screenshot / GIF placeholder.
+     Add the recording as docs/images/tierx-demo.gif and replace this comment
+     with a Markdown image that points to it. Suggested alt text:
+     "An alert moving from ingestion to a stored analysis in TierX".
+-->
 
-The Jira integration is documented in
-[`integrations/jira-forge/README.md`](integrations/jira-forge/README.md). It
-routes one raw alert into an explicitly configured workflow URL while keeping
-the ingestion proxy private.
-The platform-managed graph runtime, fixed workflow URLs, nested playbooks,
-agents, and REST/MCP tools are documented in [Workflow Studio](docs/workflows.md).
-Platform-admin-authored [Python tools](docs/python-tools.md) run in disposable
-containers through a separately provisioned rootless execution broker.
-Workflows are the only execution system; an administrator must publish a workflow
-and grant its tenant access before sending alerts. No default workflow is seeded.
+## The problem
 
-## Installation
+A SOC receives more alerts than its analysts can investigate. Many of them are
+repeats of the same event or different views of one incident, and each one
+still needs the same first steps: gather context, read the evidence, write down
+an assessment. TierX automates those first steps on infrastructure you operate,
+so alert data and model calls stay where you decide they go.
 
-There are two supported ways to run TierX:
+## How it works
 
-- from released images, for evaluation and customer-operated deployments
-- from a source checkout, for development and debugging
+TierX has no fixed pipeline. A platform administrator draws each workflow on a
+canvas in the **Workflow Studio** (built on React Flow), picks nodes from a
+palette, connects them and publishes the result. The nodes are predefined; how
+they are combined is up to you. Nothing runs until a workflow is published and
+granted to a tenant.
+
+The diagram shows one typical triage workflow, not the only possible one:
+
+```mermaid
+flowchart LR
+    A["Alert entry<br/>REST or Jira"] --> B["Validate<br/>and Normalize"]
+    B --> C["Deduplicate<br/>fingerprint"]
+    C --> D["Correlate & cluster<br/>grouping"]
+    D --> E["Playbook router<br/>LLM, tools, knowledge base"]
+    E --> F["Save analysis<br/>result and reasoning"]
+    C -. duplicate .-> X["Run ends:<br/>DUPLICATED_ALERT"]
+    B -. invalid .-> Y["Dead letter"]
+```
+
+What happens in this example:
+
+- **Alert entry.** A system posts one JSON alert to a fixed, authenticated URL that
+  belongs to one workflow and one tenant. The Jira Forge app can submit an
+  alert from a Jira issue instead.
+- **Validate and Normalize.** Required fields are checked and source fields
+  are mapped to ECS-style names such as `host.name` and `source.ip`.
+- **Deduplicate.** A fingerprint is computed over configured normalized
+  fields. A second alert with the same fingerprint inside the window (24 hours
+  by default) is not analyzed again; its run ends with `DUPLICATED_ALERT` and
+  stays visible.
+- **Correlate & cluster.** Alerts that share an exact entity value (for example host,
+  user or IP) or a MITRE technique ID within the lookback window (24 hours by
+  default) are placed in the same cluster. There is no similarity scoring.
+- **Playbook router.** A playbook is itself a graph, built in the same editor and
+  called from the workflow. It is chosen by alert type, or by a model from a
+  list of candidates, with a required fallback.
+- **Save analysis.** The result is validated against the node's JSON schema
+  and stored on the alert with an immutable history. By default it contains a
+  headline, a narrative, kill-chain stages, a confidence (`HIGH`, `MEDIUM`,
+  `LOW`) and recommended actions. A playbook can define its own output schema,
+  for example with a `verdict` field; the alert view shows that field when it
+  is present.
+
+### The building blocks
+
+The palette groups its nodes like this, under the names shown in the editor:
+
+| Group | Nodes |
+| --- | --- |
+| Receive & prepare | Alert entry, Validate, Normalize, Deduplicate, Create alert, Set variables |
+| Gather context | Deterministic knowledge, Semantic knowledge, Knowledge enrichment, Tool call (REST/MCP), Python tool, Registered action, Playbook subflow, Playbook router, Resolve playbook, Search alerts, Search correlations |
+| Investigate | Correlate & cluster, Analyze (one LLM call), Agent, Specialist agent |
+| Control flow | Condition, Parallel branches, Join branches, Catch & fallback |
+| Finish | Save analysis, Append analysis, Notify Jira, Add Jira comment, Webhook output, Output, Dead letter |
+
+You can leave steps out, reorder them, run branches in parallel, route on a
+field value, or call several playbooks from one workflow. Workflows,
+playbooks and agents share the same node kit, and each node also has an
+advanced JSON view. Templates give you a starting point that you copy and
+change.
+
+A few rules always apply: graphs are acyclic, parallel branches need their
+matching join, steps that reason over an alert need it to be normalized
+first, playbooks nest at most three levels deep, and tenant, authentication
+and safety checks cannot be removed from a graph. A published revision is immutable; running alerts
+keep the revision they started with.
+
+The model result never closes an alert on its own. An analyst records the
+final decision (`TRUE_POSITIVE`, `FALSE_POSITIVE`, `BENIGN` or `INCONCLUSIVE`)
+with a rationale. Every run can be inspected node by node under **Debug**,
+including the pinned workflow revision and each model and tool call.
+
+Details: [Workflows, playbooks, agents and tools](docs/workflows.md) and
+[Starting workflows](docs/workflow-triggers.md).
+
+## Quickstart
+
+This starts the full stack from a source checkout. A one-command demo that
+also loads sample alerts is planned (see [Roadmap](#roadmap)); today the first
+workflow is configured by hand in the UI.
+
+**Requirements:** Docker with Compose v5.2.0 or newer, 8 GiB or more of memory
+for Docker, and free disk for the image builds and the model download. The
+default model runs on CPU, where one analysis can take several minutes.
+
+### 1. Start the stack
+
+```bash
+git clone https://github.com/Samimi-Tech-Consulting-GmbH/TierX.git
+cd TierX
+make setup
+make health
+```
+
+`make setup` copies `.env.example` to `.env` if there is none, builds the
+images, starts every service and pulls the model named in `OLLAMA_MODEL`
+(`phi3:latest`). The first run takes a while. All ports bind to `127.0.0.1`.
+
+The stack uses fixed container names (`tierx_backend`, `tierx_mongodb`, …) and
+ports `3000`, `8000`, `8001`, `9092`, `11434` and `27017`. Stop any other TierX
+source stack on the same machine first.
+
+### 2. Sign in
+
+Open <http://localhost:3000> and sign in with `PLATFORM_ADMIN_EMAIL` and
+`PLATFORM_ADMIN_PASSWORD` from your `.env`. The values in `.env.example` are
+for local use only.
+
+### 3. Configure the first workflow
+
+No tenant, model profile, playbook or workflow is created for you.
+
+1. **Tenant.** Create a tenant, add `SPLUNK` to its allowed source systems and
+   set it to active.
+2. **Model profile.** Under **Settings → Model profiles**, create a profile
+   with the code `local-analysis`, provider Ollama, endpoint
+   `http://ollama:11434` and model `phi3:latest`. Grant it to the tenant, save,
+   then run **Test saved profile**.
+3. **Playbook.** Under **Playbooks**, create a copy of the template *Generic
+   evidence-based triage*, grant it to the tenant and publish it.
+4. **Workflow.** Under **Workflows**, create a copy of the template *Raw alert
+   → playbook → stored analysis*, grant it to the tenant and publish it. Its
+   entry expects a Splunk-shaped result object.
+5. **Entry credential.** In the workflow's **Ingestion** tab, generate the
+   entry credential. The token is shown once. Note the ingestion path.
+
+### 4. Send an alert
+
+```bash
+curl -X POST "http://localhost:8000/api/v2/workflows/<workflow-code>/tenants/<tenant-id>/ingest" \
+  -H "Authorization: Bearer <entry-token>" \
+  -H "Idempotency-Key: example-0001" \
+  -H "Content-Type: application/json" \
+  -d '{"result": {"host": "ws-example-01", "src": "192.0.2.10", "user": "j.doe", "severity": "4", "_time": "2026-01-15T10:00:00Z"}}'
+```
+
+A `202` response returns the alert ID and run ID. Open the tenant's
+**Alerts** page to see the alert and, once the model has finished, its
+analysis. Send the same body again with a new `Idempotency-Key` to see the
+duplicate being stopped; change `_time` and keep the host to see two alerts
+grouped into one cluster.
+
+Use only synthetic data here: documentation IP ranges such as `192.0.2.0/24`
+and names under `example.com`.
+
+The [Alert Simulator](examples/workflow-sandbox/README.md) is a small local
+tool (Node.js 20+) that sends synthetic alerts, duplicate pairs and batches to
+a workflow URL and watches the runs.
+
+## Integrations
+
+TierX does not ship connectors for specific SIEM or EDR products. It
+integrates through these interfaces:
+
+| Direction | What exists today |
+| --- | --- |
+| Alerts in | Authenticated REST endpoint per workflow and tenant: `POST /api/v2/workflows/{code}/tenants/{tenant_id}/ingest`. Any system that can send JSON over HTTP can use it; the workflow's entry and mapping nodes define the expected shape. |
+| Alerts in | [Jira Forge app](integrations/jira-forge/README.md): **Send to TierX** on a Jira Cloud issue submits the alert JSON found in the issue. |
+| Triggers | REST, Jira, manual runs from the Alerts and Clusters pages, and cron schedules. See [Starting workflows](docs/workflow-triggers.md). |
+| Context during a run | REST and MCP tools with approved JSON schemas and per-tenant grants ([example provider](examples/workflow-providers/README.md)); a tenant knowledge base with deterministic and optional semantic retrieval ([docs](docs/knowledge-base.md)); platform-authored [Python tools](docs/python-tools.md) in a separately provisioned isolated runner (Linux only). |
+| Results out | A **Notify Jira** node comments on the originating issue; a **Webhook** node delivers a chosen output through an approved connector. Results are also available through the API and the UI. |
+
+## LLM backend
+
+Models are configured as **model profiles** (Settings → Model profiles) and
+chosen per workflow step. A profile is granted to tenants and must pass
+**Test saved profile** before a workflow can use it.
+
+| Provider | Endpoint | Credentials |
+| --- | --- | --- |
+| Ollama | Ollama origin without a path, such as `http://ollama:11434` | none |
+| vLLM | Serving URL ending in `/v1` | API key if the server requires one |
+| OpenAI-compatible | API base path of your server, commonly ending in `/v1` | API key if the server requires one |
+| OpenAI | Fixed official endpoint | API key |
+| Anthropic | Fixed official endpoint | API key |
+
+### Use an external endpoint instead of the local Ollama container
+
+You do not have to load a model on the machine that runs TierX. Create the
+model profile against a server you already operate:
+
+- **External Ollama.** Set the endpoint to that server's origin, for example
+  `http://ollama.internal.example:11434`, and the model to the exact name
+  installed there. TierX never pulls or replaces a model on an external server.
+- **OpenAI-compatible server.** Choose the provider *OpenAI-compatible*, set
+  the endpoint to the API base path, for example
+  `https://llm.internal.example/v1`, enter the model ID the server advertises,
+  and add an API key if it needs one. The server must support structured
+  output with a JSON schema; a profile that does not pass the test cannot be
+  used.
+
+Rules the code enforces:
+
+- The endpoint must be reachable from the TierX containers. `localhost` in a
+  profile means the container itself. For a server on the Docker host, use
+  `http://host.docker.internal:<port>`; on Linux that name needs an explicit
+  host-gateway mapping.
+- Plain HTTP is accepted only for hosts that resolve to private or loopback
+  addresses. Any HTTPS endpoint requires the profile's explicit external-data
+  approval, because normalized alert fields and evidence are sent there.
+- Storing an API key requires `WEBHOOK_SECRET_ENCRYPTION_KEY` (see
+  [Configuration](#configuration)). Keys are encrypted and write-only.
+- There is no automatic fallback to another provider or model.
+
+The source stack still starts its own `ollama` container and pulls
+`OLLAMA_MODEL`, even when your profiles point elsewhere. To run without a
+local Ollama container, use the released-image topology
+[`compose.external-ollama.yaml`](examples/usage/compose.external-ollama.yaml),
+described in [`examples/usage/README.md`](examples/usage/README.md).
+
+More detail: [Choose models per step](docs/workflows.md#choose-models-per-step).
+
+## Configuration
+
+The source stack reads `.env`; [`.env.example`](.env.example) holds local
+development defaults and comments for every variable. Canonical `TIERX_*` names
+take precedence over the unprefixed ones
+([`docs/tierx-compatibility.md`](docs/tierx-compatibility.md)).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PLATFORM_ADMIN_EMAIL` | `local-admin@example.com` | Administrator created on first startup |
+| `PLATFORM_ADMIN_PASSWORD` | local-only sample | Administrator password, 15 characters minimum, 72 UTF-8 bytes maximum |
+| `JWT_SECRET_KEY` | local-only sample | JWT signing key |
+| `MONGO_ROOT_USER`, `MONGO_ROOT_PASSWORD` | `root`, local-only sample | MongoDB root account |
+| `WEBHOOK_SECRET_ENCRYPTION_KEY` | empty | 32 random bytes as base64url. Needed to store model-profile API keys and connector credentials, for authenticator (MFA) enrollment, and for playbook webhooks |
+| `OLLAMA_MODEL` | `phi3:latest` | Model pulled by the `init` container |
+| `OLLAMA_MODEL_DIGEST` | pinned `phi3` digest | Installation preflight and analysis reject a model whose digest differs |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | API base URL used by the browser |
+| `CORS_ORIGINS` | `http://localhost:3000` | Origins allowed to call the API |
+| `PYTHON_ENV` | `development` | Set a non-development value outside local use |
+
+Generate the encryption key with:
+
+```bash
+openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
+```
+
+The sample values are for local development only. Test and production
+deployments must supply their own generated secrets. The application has no
+built-in JWT or administrator credential fallback; startup fails when required
+values are missing. Product settings such as the public URL and the default
+Ollama origin are managed in the UI or by environment; see
+[Installation and platform configuration](docs/installation-and-settings.md).
+
+## Other ways to run TierX
 
 ### From released images
 
-Requires Docker Engine and Compose v2.20+ (the examples rely on Compose
-`include`). Published application images target Linux x86-64; on ARM hosts use
-amd64 emulation or build the images locally. Node 20+ is needed only for the
+For evaluation and customer-operated deployments. Requires Docker Engine and
+Compose v2.20+. Published images target Linux x86-64; on ARM hosts use amd64
+emulation or build the images locally. Node 20+ is needed only for the
 optional setup helper.
 
 ```sh
@@ -44,245 +284,117 @@ node setup.mjs --release vX.Y.Z
 docker compose -f compose.all-in-one.yaml up -d
 ```
 
-The helper writes `.env` with generated secrets (file mode 0600) and pins the
-release. Without Node, copy `.env.example` to `.env` and fill in the secrets
-yourself, and set `TIERX_RELEASE` to its numeric release tag without `v` (for
-example `0.2.11`). Required generated secrets are `TIERX_MONGO_ROOT_PASSWORD`,
-`TIERX_JWT_SECRET_KEY` and `TIERX_WEBHOOK_SECRET_ENCRYPTION_KEY`.
-Use an exact release tag that includes the installer; older images
-such as v0.2.0 do not. The all-in-one variant wants at least 4 CPU cores,
-12 GiB RAM and 30 GiB of free disk. The external-Ollama topology,
-environment-only bootstrap, model digest pinning, HTTPS, backups and upgrades
-are covered in [`examples/usage/README.md`](examples/usage/README.md).
-
-Python tools need additional **Linux-only dedicated rootless runtime** setup.
-The all-in-one command alone does not enable them. Follow the self-contained
-[Python runner installation and smoke check](examples/usage/python-runner/README.md)
-for account/cgroup provisioning, pinned images, private credentials, the runner
-Compose overlay and verification. Do not mount the application Docker socket.
-
-### First-run setup
-
-A fresh deployment starts uninstalled: normal APIs answer
-`503 INSTALLATION_REQUIRED` and the processing services wait. Open
-`http://localhost:8080/installation`, copy the one-time setup token from the backend logs
-(`docker compose -f compose.all-in-one.yaml logs backend`), choose the first administrator and the
-product settings, then complete the wizard. The installer closes afterwards
-and rejects further writes. Setting `TIERX_BOOTSTRAP_CONFIGURED=true` together
-with the administrator, public URL and Ollama values installs from environment
-alone. Both flows, the settings API and the token replacement procedure are
-specified in
+The helper writes `.env` with generated secrets and pins the release. A fresh
+deployment starts uninstalled: open `http://localhost:8080/installation`, copy
+the one-time setup token from the backend logs and complete the wizard. The
+all-in-one variant wants at least 4 CPU cores, 12 GiB RAM and 30 GiB of free
+disk. Environment-only installation, the external-Ollama topology, model
+digest pinning, HTTPS, backups and upgrades are covered in
+[`examples/usage/README.md`](examples/usage/README.md) and
 [`docs/installation-and-settings.md`](docs/installation-and-settings.md).
 
-### From source (developer setup)
-
-The local development workflow is wrapped in the provided `Makefile`. You
-need Docker running, Compose v5.2.0 or newer, and enough free disk and memory for the
-Ollama model downloads (8 GiB or more for Docker). CI exercises the manifests
-against Compose v5.2.0; older releases have evaluated the nested environment
-fallbacks in `compose.yaml` incorrectly, so keep Compose current.
-
-The project reads environment values from `.env`. A sample file is included
-as `.env.example`. Create the environment and start every service:
-
-```bash
-make setup
-make health
-```
-
-The first run builds the application and downloads the configured Ollama
-model. In this mode the platform administrator is bootstrapped from
-`PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` instead of the installer.
-All published development ports bind only to `127.0.0.1`. The sample values
-are for local development only: test and production deployments must supply
-generated secrets and run with `PYTHON_ENV` set to a non-development value.
-The application has no built-in JWT or administrator credential fallback;
-startup fails when these required values are missing.
-
-## Project Structure
-
-```text
-.
-├── backend/              # FastAPI service
-├── frontend/             # Next.js frontend: login, installer, dashboard
-├── ingestion-proxy/      # Authenticated alert ingestion in front of Kafka
-├── pipeline/             # Kafka alert pipeline and workflow engine
-├── kb_semantic/          # Optional semantic Knowledge Base indexing service
-├── kb_shared/            # Shared Knowledge Base package
-├── init/                 # One-off initialization job for Ollama/model setup
-├── integrations/         # Jira Forge integration
-├── docs/                 # Feature and contract documentation
-├── examples/usage/       # Released-image Compose examples and setup helper
-├── tools/                # Development and release tooling
-├── compose.yaml          # Base Docker Compose services
-├── compose.override.yaml # Local development overrides
-├── compose.prod.yaml     # Production-style overrides
-└── Makefile              # Common project commands
-```
-
-## Stack Services
-
-The base `compose.yaml` defines the following services:
-
-- `frontend` — Next.js application with login, first-run installation,
-  onboarding and the analyst dashboard (alerts, clusters, schema registry,
-  playbooks, knowledge base, admin settings)
-- `backend` — FastAPI service with authentication, the installation and
-  platform settings APIs, and tenant and alert handling
-- `pipeline` — durable workflow scheduler executing the published graph's
-  validation, mapping, deduplication, correlation and analysis nodes
-- `ingestion-proxy` — retained transport service; legacy ingestion endpoints
-  return `410`. Send new alerts through fixed workflow ingestion URLs
-- `knowledge-base-processor` — background processor for Knowledge Base uploads
-- `kb-semantic` — semantic Knowledge Base indexing service (retrieval/indexing
-  flags default to false, but this source-stack container starts normally)
-- `mongodb`, `kafka`, `ollama`, `qdrant` — persistence, event topics, local
-  LLM serving, and the vector store behind the optional semantic KB
-- `init` — one-off job that checks Ollama and pulls the configured model on
-  first startup
-
-The released-image examples instead name the initialization job `model-init`
-and start semantic services only with `--profile semantic`.
-
-## Configuration
-
-Environment resolution prefers canonical `TIERX_*` names, then unprefixed
-names; see
-[`docs/tierx-compatibility.md`](docs/tierx-compatibility.md). The variables
-that matter most for a local source setup are below. Released-image installs
-use the canonical `TIERX_*` variables documented in `examples/usage/.env.example`.
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `MONGO_ROOT_USER` | `root` | MongoDB root username |
-| `MONGO_ROOT_PASSWORD` | local-only sample | MongoDB root password |
-| `PLATFORM_ADMIN_EMAIL` | `local-admin@example.com` | Administrator bootstrapped on first startup |
-| `PLATFORM_ADMIN_PASSWORD` | local-only sample | Administrator password, 15 characters minimum, 72 UTF-8 bytes maximum |
-| `JWT_SECRET_KEY` | local-only sample | JWT signing key |
-| `WEBHOOK_SECRET_ENCRYPTION_KEY` | empty | 32 random bytes as base64url; needed for playbook webhooks |
-| `PYTHON_ENV` | `development` | Backend environment hint |
-| `OLLAMA_MODEL` | `phi3:latest` | Model pulled by the init container |
-| `OLLAMA_MODEL_DIGEST` | pinned `phi3` digest | Preflight and analysis reject digest mismatch; init may pull the tag |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Frontend API base URL |
-
-Generate the webhook key with
-`openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`. The remaining Kafka,
-LLM, webhook, enrichment and Knowledge Base knobs are commented in
-[`.env.example`](.env.example).
-
-## Running Locally
-
-Start the local development stack:
-
-```bash
-make up
-```
-
-This uses `compose.yaml` together with `compose.override.yaml`, which enables:
-
-- port mappings for all main services
-- live source mounts for `backend/` and `frontend/`
-- backend auto-reload with Uvicorn
-- the frontend development command
-
-On the first run, startup may take longer because the `init` container checks
-Ollama and may download the model defined by `OLLAMA_MODEL`.
-
-Once the stack is up, the main endpoints are:
-
-- Frontend: `http://localhost:3000`
-- Backend health check: `http://localhost:8000/api/v1/health`
-- Ingestion proxy: `http://localhost:8001`
-- MongoDB: `localhost:27017`
-- Kafka (Docker-network clients): `kafka:9092`; the published localhost port is
-  not a supported host-client endpoint because Kafka advertises its internal name
-- Ollama API: `http://localhost:11434`
-
-## Common Commands
-
-Use the `Makefile` for day-to-day tasks:
+### Development commands
 
 ```bash
 make up        # Start the local development stack
-make up-prod   # Start with production-style overrides
 make down      # Stop the stack
-make restart   # Restart the development stack
 make logs      # Follow logs from all services
-make build     # Rebuild local images
 make status    # Show container status
-make config    # Print merged Docker Compose config
-make clean CONFIRM=destroy # Destructively remove stack volumes
+make test      # Run backend, ingestion-proxy and pipeline tests, and the frontend lint
+make lint      # Compile-check the backend and lint the frontend
+make up-prod   # Start with production-style overrides (local trials only)
+make clean CONFIRM=destroy   # Remove the stack's volumes, including all data
 ```
 
-Run the implemented checks:
+`make up` uses `compose.yaml` with `compose.override.yaml`: published ports,
+live source mounts and auto-reload. Local endpoints:
 
-```bash
-make test
-make lint
+- Frontend: `http://localhost:3000`
+- Backend health check: `http://localhost:8000/api/v1/health`
+- Ollama API: `http://localhost:11434`
+- MongoDB: `localhost:27017`
+
+`make up-prod` is not a production-ready network configuration; customer
+installations should use the released images.
+
+### Repository layout
+
+```text
+backend/           FastAPI service: auth, admin and tenant APIs, workflow ingestion
+frontend/          Next.js UI: dashboard, Workflow Studio, Debug, installer
+pipeline/          Workflow scheduler and node runtime
+kb_shared/         Shared workflow and knowledge-base packages
+kb_semantic/       Optional semantic knowledge-base indexing service
+python_runner/     Broker and job image for isolated Python tools
+ingestion-proxy/   Retained transport service; its legacy endpoints return 410
+integrations/      Jira Forge app
+init/              One-off job that pulls the Ollama model
+examples/          Released-image setup, Alert Simulator, example providers and workflows
+docs/              Feature and contract documentation
+tools/             Development and release tooling
 ```
 
-Both commands fail when a check fails.
+### Troubleshooting
 
-Playbooks may optionally request signed tenant context during enrichment. The
-configuration, HMAC contract, credential APIs, receiver examples, and hosted
-testing reference endpoint are documented in
-[`docs/playbook-context-webhooks.md`](docs/playbook-context-webhooks.md).
-That URL-bearing playbook contract is retained for historical compatibility.
-New platform-managed action integrations and their normalized-alert provider
-contract are documented in
-[`docs/enrichment-action-provider-contract.md`](docs/enrichment-action-provider-contract.md).
+- An API answers `503 INSTALLATION_REQUIRED`: the deployment is not installed
+  yet. Finish first-run setup or supply a complete environment bootstrap.
+- `make setup` is slow on first start: the images are building or Ollama is
+  downloading the model.
+- Containers stay unhealthy: inspect `make logs`. The frontend waits for the
+  backend, and the backend's readiness needs a running `pipeline` service.
+- A port is already in use: stop the conflicting process or change the
+  mapping in `compose.override.yaml`.
 
-Tenant Knowledge Base upload, deterministic processing/search, playbook opt-in,
-and untrusted-evidence prompt contract are documented in
-[`docs/knowledge-base.md`](docs/knowledge-base.md).
+## Project status
 
-Canonical TierX names and permanent rollback-compatible aliases are listed in
-[`docs/tierx-compatibility.md`](docs/tierx-compatibility.md).
+TierX is under active development; the latest tagged release is `v0.2.33`.
+Interfaces and data models can still change between releases.
 
-## Production-Style Run
+What the code does today:
 
-To start the stack with the production override file:
+- Workflow Studio with workflows, nested playbooks and agents, immutable
+  published revisions and per-tenant grants
+- Multi-tenant alert ingestion over REST and from Jira Cloud
+- Field mapping, fingerprint dedup and exact-match correlation into clusters
+- LLM analysis with schema-validated output on Ollama, vLLM, OpenAI-compatible
+  servers, OpenAI and Anthropic
+- Agents with bounded rounds and tool calls; REST, MCP and isolated Python tools
+- Tenant knowledge base with deterministic and optional semantic retrieval
+- Run inspection, analysis history, analyst decisions and feedback
+- Account security with TOTP authenticator enrollment and login rate limits
 
-```bash
-make up-prod
-```
+Known limits:
 
-This uses `compose.yaml` together with `compose.prod.yaml`. In that mode:
+- No workflow, playbook, tenant or model profile is installed by default.
+- No product-specific SIEM or EDR connectors.
+- Released images are built for Linux x86-64 only.
+- Waiting for a human response, learning from analyst feedback, automatic
+  benign-rule approval and automatic false-positive closure are not
+  implemented.
+- Automated response actions (containment, remediation) are out of scope.
 
-- the frontend is exposed on port `3000`
-- the backend is not published to the host
-- source-code mounts are not used
-- resource limits are declared for the services
+### Roadmap
 
-This profile is meant for local production-style trials. Customer-operated
-installations should use the released-image setup described above.
-It is not a production-ready networking configuration: the frontend binds on all
-interfaces, and the browser API URL must be made reachable explicitly.
+Planned, not available yet:
 
-## Stopping and Resetting
+- **Planned:** a one-command demo (`make demo`) that starts an isolated stack,
+  creates a tenant, model profile, playbook and workflow, and loads synthetic
+  sample alerts.
+- **Planned:** synthetic sample alerts under `examples/alerts/`, including
+  duplicates and related alerts.
 
-To stop the stack:
+## License and contact
 
-```bash
-make down
-```
+TierX is free software licensed under **GNU AGPL version 3 only**; see
+[`LICENSE`](LICENSE). Network users can open the in-application Source Code
+page to reach the exact source tag of the deployed build. Build details are in
+[`SOURCE.md`](SOURCE.md); third-party licenses are listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-To remove Docker volumes, including persisted MongoDB, Kafka, and Ollama data,
-provide the explicit destructive confirmation:
+Copyright © 2026 SAMIMI Tech Consulting GmbH.
 
-```bash
-make clean CONFIRM=destroy
-```
-
-Use `make clean` carefully because it removes local persisted data.
-
-## Troubleshooting
-
-- A normal API answers `503 INSTALLATION_REQUIRED`: the deployment is not
-  installed yet. Finish first-run setup or supply a complete environment
-  bootstrap
-  ([`docs/installation-and-settings.md`](docs/installation-and-settings.md)).
-- If `make up` appears slow on first start, Ollama is probably downloading the configured model.
-- If containers stay unhealthy, inspect logs with `make logs`.
-- If Ollama fails to start or pull models, make sure Docker has enough RAM and disk available.
-- If ports `3000`, `8000`, `8001`, `9092`, `11434`, or `27017` are already in use, stop the conflicting process or change the port mappings in `compose.override.yaml`.
+- Questions and bug reports:
+  [GitHub issues](https://github.com/Samimi-Tech-Consulting-GmbH/TierX/issues)
+- Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- Account access help:
+  [Password and authenticator recovery](frontend/public/account-recovery.md)
