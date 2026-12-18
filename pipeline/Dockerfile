@@ -6,7 +6,7 @@ ARG APP_RELEASE_VERSION=development
 ENV APP_RELEASE_SHA=${APP_RELEASE_SHA} APP_RELEASE_VERSION=${APP_RELEASE_VERSION}
 
 # Install curl for healthcheck
-RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 COPY kb_shared /kb_shared
 COPY pipeline/requirements.lock .

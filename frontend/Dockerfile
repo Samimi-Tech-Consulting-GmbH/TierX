@@ -1,4 +1,7 @@
-FROM node:24-alpine AS deps
+FROM node:24-alpine3.25 AS base
+RUN apk upgrade --no-cache
+
+FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -8,7 +11,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 CMD ["npm", "run", "dev"]
 
-FROM node:24-alpine AS builder
+FROM base AS builder
 WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=""
 ARG NEXT_PUBLIC_APP_RELEASE_SHA="development"
@@ -29,7 +32,11 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:24-alpine AS runner
+FROM alpine:3.25.1 AS runner
+# The standalone server needs Node, not npm or its bundled build dependencies.
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates libstdc++
+COPY --from=base /usr/local/bin/node /usr/local/bin/node
+RUN node --version
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

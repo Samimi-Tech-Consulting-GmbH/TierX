@@ -1,7 +1,7 @@
-FROM alpine:3.24.4
+FROM alpine:3.25.1
 
 # Install curl and jq for api requests
-RUN apk add --no-cache curl jq
+RUN apk upgrade --no-cache && apk add --no-cache curl jq
 
 WORKDIR /app
 COPY init.sh .
