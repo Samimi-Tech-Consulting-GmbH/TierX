@@ -12,7 +12,7 @@ jobs:
   packages:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
@@ -94,7 +94,7 @@ jobs:
           - {image: "mongo:7.0.50"}
           - {image: "apache/kafka:4.4.0"}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - if: matrix.file
         run: docker build -f "${{ matrix.file }}" -t "${{ matrix.image }}" "${{ matrix.context }}"
       - name: Inventory container vulnerabilities (including unfixed advisories)
