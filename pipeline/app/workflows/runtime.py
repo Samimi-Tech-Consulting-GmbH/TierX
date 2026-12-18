@@ -246,8 +246,10 @@ class WorkflowTools(Tools):
         if kind=="create_alert":
             return await records.create_alert(db,run,cfg,context),"success"
         if kind=="append_analysis":
-            await reserve(db,run,checksum([job["job_id"],"append"]))
-            return await records.append_analysis(db,run,job,cfg,context),"success"
+            raise NodeFailure("ALERT_APPEND_RETIRED")
+        if kind=="save_cluster_analysis":
+            await reserve(db,run,checksum([job["job_id"],"cluster-analysis"]))
+            return await records.save_cluster_analysis(db,run,job,cfg,context),"success"
         if kind == "set_variables":
             try:
                 writes = assign(context, job.get("run_variables", {}), cfg["assignments"], node["id"], job["job_id"])
@@ -310,10 +312,12 @@ class WorkflowTools(Tools):
             if root["state"] in {"FAILED", "CANCELLED"}:
                 raise NodeFailure("ROOT_RUN_" + root["state"])
             await db.v2_alert_analyses.update_one({"_id": identity}, {"$setOnInsert": record}, upsert=True)
-            committed = await db.v2_alerts.update_one({"alert_id": alert["alert_id"], "workflow_state": {"$nin": ["CANCELLED", "FAILED"]}, "$or": [
-                {"analysis_requested_at": {"$lte": root["created_at"]}}, {"analysis_requested_at": {"$exists": False}}]},
+            committed = await db.v2_alerts.update_one({"alert_id": alert["alert_id"], "workflow_state": {"$nin": ["CANCELLED", "FAILED"]}, "alert_analysis": None},
                 {"$set": {"alert_analysis": record, "analysis_requested_at": root["created_at"], "status": "ANALYZED", "analysis_status": "SUCCEEDED", "updated_at": now()}})
             if not committed.matched_count:
+                if await db.v2_alerts.find_one({"alert_id": alert["alert_id"], "alert_analysis.analysis_id": identity}):
+                    return {"analysis_id": identity, "state": "SUCCEEDED"}, "success"
+                await db.v2_alert_analyses.update_one({"_id": identity}, {"$set": {"persistence_state": "DISCARDED", "discard_reason": "ORIGINAL_ALREADY_RECORDED"}})
                 latest = await db.v2_runs.find_one({"run_id": root["run_id"]})
                 if not latest or latest["state"] in {"FAILED", "CANCELLED"}:
                     reason = "ROOT_RUN_" + (latest["state"] if latest else "MISSING")

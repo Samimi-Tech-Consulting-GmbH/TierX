@@ -29,12 +29,10 @@ const field = "w-full rounded-md border bg-background p-2 text-sm";
 export function Launch({
   draft,
   tenant,
-  alerts = [],
   clusters = [],
 }: {
   draft?: Draft;
   tenant?: string;
-  alerts?: string[];
   clusters?: string[];
 }) {
   const [open, setOpen] = useState(false);
@@ -43,6 +41,11 @@ export function Launch({
   const [code, setCode] = useState("");
   const [submission, setSubmission] = useState("");
   const [targets, setTargets] = useState("");
+  const isManual = (
+    draft?.configuration as {
+      nodes?: { type: string; config: { trigger?: string } }[];
+    }
+  )?.nodes?.some((n) => n.type === "entry" && n.config.trigger === "manual");
   const jira = (
     draft?.configuration as {
       nodes?: { type: string; config: { trigger?: string } }[];
@@ -53,7 +56,7 @@ export function Launch({
   const [error, setError] = useState("");
   const attempt = useRef<{ key: string; id: string } | null>(null);
   const [trace, setTrace] = useState("");
-  const selection = [...alerts, ...clusters];
+  const selection = clusters;
   const manual = choices.find((c) => c.code === code);
   const readOnly = useReadOnly();
   async function show() {
@@ -89,7 +92,7 @@ export function Launch({
       setRaw(JSON.stringify(payload, null, 2));
       if (
         !window.confirm(
-          "Run live? This may create alerts, append analyses, call models or external tools, and post Jira comments.",
+          "Run live? This may create alerts, save cluster analyses, call models or external tools, and post Jira comments.",
         )
       )
         return;
@@ -104,7 +107,6 @@ export function Launch({
         endpoint,
         payload,
         draft,
-        alerts,
         clusters,
         submission,
         targets,
@@ -118,13 +120,12 @@ export function Launch({
           payload,
           confirmed: true,
           request_id: attempt.current.id,
-          alert_ids: draft
+          cluster_ids: draft
             ? targets
                 .split(",")
                 .map((x) => x.trim())
                 .filter(Boolean)
-            : alerts,
-          cluster_ids: clusters,
+            : clusters,
           ...(draft
             ? {
                 configuration: draft.configuration,
@@ -198,15 +199,13 @@ export function Launch({
           )}
           {selection.length > 0 && (
             <details>
-              <summary>
-                {alerts.length} alerts · {clusters.length} clusters in one run
-              </summary>
+              <summary>{clusters.length} clusters in one run</summary>
               <p className="break-all text-xs">{selection.join(", ")}</p>
             </details>
           )}
-          {draft && (
+          {draft && isManual && (
             <label>
-              Selected alert IDs (optional, comma separated)
+              Selected cluster IDs (optional, comma separated)
               <input
                 className={field}
                 value={targets}
@@ -281,6 +280,7 @@ export function Launch({
 export function useSelection(
   kind: "alerts" | "clusters",
   tenant?: string | null,
+  onChange?: () => void,
 ) {
   const [selected, setSelected] = useState<{ tenant: string; ids: string[] }>({
     tenant: "",
@@ -314,14 +314,23 @@ export function useSelection(
   return {
     checkbox,
     button:
-      !readOnly && owner && (tenant || ids.length > 0) ? (
+      !readOnly &&
+      owner &&
+      (ids.length > 0 || (kind === "clusters" && tenant)) ? (
         <div className="flex items-center gap-2">
-          <Launch
-            key={owner}
-            tenant={owner}
-            alerts={kind === "alerts" ? ids : []}
-            clusters={kind === "clusters" ? ids : []}
-          />
+          {kind === "alerts" ? (
+            <GroupAlerts
+              key={owner + ids.join(":")}
+              tenant={owner}
+              ids={ids}
+              done={() => {
+                setSelected({ tenant: "", ids: [] });
+                onChange?.();
+              }}
+            />
+          ) : (
+            <Launch key={owner + ids.join(":")} tenant={owner} clusters={ids} />
+          )}
           {ids.length > 0 && (
             <button
               className="text-xs underline"
@@ -333,4 +342,132 @@ export function useSelection(
         </div>
       ) : null,
   };
+}
+
+function GroupAlerts({
+  tenant,
+  ids,
+  done,
+}: {
+  tenant: string;
+  ids: string[];
+  done: () => void;
+}) {
+  const [mode, setMode] = useState(""),
+    [name, setName] = useState(""),
+    [target, setTarget] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const [groups, setGroups] = useState<{ cluster_id: string; name: string }[]>(
+    [],
+  );
+  const base = "/tenants/" + encodeURIComponent(tenant);
+  async function show() {
+    setMode("existing");
+    setError("");
+    setTarget("");
+    setGroups([]);
+    try {
+      const rows = [];
+      for (let skip = 0; ; skip += 100) {
+        const page = await workflowRequest<{
+          items: typeof groups;
+          total: number;
+        }>(
+          base +
+            "/investigation-list/clusters?manual=true&limit=100&skip=" +
+            skip,
+          "GET",
+        );
+        rows.push(...page.items);
+        if (rows.length >= page.total || !page.items.length) break;
+      }
+      setGroups(rows);
+    } catch {
+      setError("Could not load manual clusters.");
+    }
+  }
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await workflowRequest(
+        base +
+          "/manual-clusters" +
+          (mode === "existing"
+            ? "/" + encodeURIComponent(target) + "/members"
+            : ""),
+        "POST",
+        { alert_ids: ids, ...(mode === "new" ? { name: name.trim() } : {}) },
+      );
+      done();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not update membership.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setMode("new");
+          setError("");
+        }}
+      >
+        Create cluster ({ids.length})
+      </Button>
+      <Button variant="outline" onClick={show}>
+        Add to cluster
+      </Button>
+      <Dialog
+        open={!!mode}
+        onOpenChange={(v) => {
+          if (!v && !busy) setMode("");
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>
+            {mode === "new" ? "Create cluster" : "Add to cluster"}
+          </DialogTitle>
+          <DialogDescription>
+            {ids.length} selected · Existing memberships stay unchanged.
+          </DialogDescription>
+          {mode === "new" ? (
+            <input
+              className={field}
+              aria-label="Cluster name"
+              placeholder="Cluster name"
+              maxLength={120}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          ) : (
+            <select
+              aria-label="Manual cluster"
+              className={field}
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            >
+              <option value="">Choose a manual cluster</option>
+              {groups.map((g) => (
+                <option key={g.cluster_id} value={g.cluster_id}>
+                  {g.name} · {g.cluster_id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <Button
+            disabled={busy || !(mode === "new" ? name.trim() : target)}
+            onClick={save}
+          >
+            {busy ? "Saving…" : "Save membership"}
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }

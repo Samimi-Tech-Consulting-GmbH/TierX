@@ -116,7 +116,7 @@ export const NODE_DESIGN: Record<string, Definition> = {
   search_alerts:{title:"Search alerts",description:"Add matching alerts to context",group:"Gather context",icon:Search,color:"var(--tx-on-brand-container)"},
   search_correlations:{title:"Search correlations",description:"Find clusters and related alerts",group:"Gather context",icon:Network,color:"var(--tx-on-brand-container)"},
   create_alert:{title:"Create alert",description:"Turn context into an alert",group:"Receive & prepare",icon:ShieldCheck,color:"var(--tx-on-brand-container)"},
-  append_analysis:{title:"Append analysis",description:"Add history to selected alerts without changing verdicts",group:"Finish",icon:Database,color:"var(--tx-on-brand-container)"},
+  save_cluster_analysis:{title:"Save cluster analysis",description:"Save a result for each selected cluster",group:"Finish",icon:Database,color:"var(--tx-on-brand-container)"},
   entry: {
     title: "Alert entry",
     description: "Receive an alert and start this flow",
@@ -738,7 +738,7 @@ export function NodeFields({
         {node.type==="search_correlations"&&<label><input type="checkbox" checked={!!value.include_members} onChange={e=>set("include_members",e.target.checked)}/> Include member alerts</label>}
       </>}
       {node.type==="create_alert"&&<>{text("source_system","Source system")}{text("alert_type","Alert type")}{path("input_path","Payload object path")}</>}
-      {node.type==="append_analysis"&&<>{path("input_path","Analysis result path")}<p>Appends to manually selected alerts only. Verdicts are preserved.</p></>}
+      {node.type==="save_cluster_analysis"&&<>{path("input_path","Analysis result path")}<p>Only manually selected clusters receive this result. Member alerts stay unchanged.</p></>}
       {["llm_analysis","llm_tools"].includes(node.type)&&<label className="block text-xs">Evidence paths (comma separated; blank uses normalized alert)
       <input className={inputClass} placeholder="trigger.input, alerts, correlations" key={node.id} defaultValue={(value.context_paths as string[]|undefined)?.join(", ")} onChange={e=>set("context_paths",e.target.value.trim()?e.target.value.split(",").map(s=>s.trim()).filter(Boolean):undefined)}/></label>}
       {node.type === "entry" && (

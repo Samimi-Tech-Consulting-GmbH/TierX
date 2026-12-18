@@ -76,7 +76,7 @@ The palette groups its nodes like this, under the names shown in the editor:
 | Gather context | Deterministic knowledge, Semantic knowledge, Knowledge enrichment, Tool call (REST/MCP), Python tool, Registered action, Playbook subflow, Playbook router, Resolve playbook, Search alerts, Search correlations |
 | Investigate | Correlate & cluster, Analyze (one LLM call), Agent, Specialist agent |
 | Control flow | Condition, Parallel branches, Join branches, Catch & fallback |
-| Finish | Save analysis, Append analysis, Notify Jira, Add Jira comment, Webhook output, Output, Dead letter |
+| Finish | Save analysis, Save cluster analysis, Notify Jira, Add Jira comment, Webhook output, Output, Dead letter |
 
 You can leave steps out, reorder them, run branches in parallel, route on a
 field value, or call several playbooks from one workflow. Workflows,
