@@ -629,6 +629,9 @@ export interface AnalysisRetryResponse {
 }
 
 export interface ClusterDocument {
+  manual?: boolean;
+  name?: string;
+  membership_events?: {at:string;actor:string;added:string[]}[];
   workflow_format?: string | null;
   correlation_group?: string | null;
   cluster_id: string;

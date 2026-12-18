@@ -117,3 +117,113 @@ def feedback_save(alert_id: str, body: Feedback, tenant_id=Depends(verify_tenant
     db.workflow_feedback.insert_one(dict(row))
     # Feedback is evidence, not an automatic model update or approved benign rule.
     return row
+
+class GroupMembers(BaseModel):
+    alert_ids: list[str] = Field(min_length=1, max_length=200)
+
+
+class GroupCreate(GroupMembers):
+    name: str = Field(min_length=1, max_length=120)
+
+
+@router.post("/manual-clusters", status_code=201)
+def create_group(
+    body: GroupCreate,
+    tenant_id=Depends(verify_tenant_access),
+    user=Depends(get_current_user),
+):
+    from app.services.investigation_lists import group_alerts
+
+    return group_alerts(
+        db_for(tenant_id), tenant_id, user.user_id, body.alert_ids, name=body.name
+    )
+
+
+@router.post("/manual-clusters/{cluster_id}/members")
+def add_members(
+    cluster_id: str,
+    body: GroupMembers,
+    tenant_id=Depends(verify_tenant_access),
+    user=Depends(get_current_user),
+):
+    from app.services.investigation_lists import group_alerts
+
+    return group_alerts(
+        db_for(tenant_id), tenant_id, user.user_id, body.alert_ids, cid=cluster_id
+    )
+
+
+@router.get("/alerts/{alert_id}/memberships")
+def memberships(alert_id: str, tenant_id=Depends(verify_tenant_access)):
+    db = db_for(tenant_id)
+    found(db.alerts, {"alert_id": alert_id})
+    return {
+        "items": list(
+            db.clusters.find(
+                {"alert_ids": alert_id},
+                {
+                    "_id": 0,
+                    "cluster_id": 1,
+                    "manual": 1,
+                    "name": 1,
+                    "correlation_group": 1,
+                    "alert_count": 1,
+                },
+            )
+        )
+    }
+
+
+class ListOptions(BaseModel):
+    q: str = Field("", max_length=160)
+    status: str = Field("", max_length=80)
+    verdict: str = Field("", max_length=80)
+    severity: str = Field("", max_length=40)
+    source: str = Field("", max_length=80)
+    manual: bool | None = None
+    after: datetime | None = None
+    skip: int = Field(0, ge=0, le=100000)
+    limit: int = Field(25, ge=1, le=100)
+
+
+@router.get("/investigation-list/{kind}")
+def investigation_list(
+    kind: Literal["alerts", "clusters"],
+    opts: ListOptions = Query(),
+    tenant_id=Depends(verify_tenant_access),
+    user=Depends(get_current_user),
+):
+    from app.services.investigation_lists import page
+    from app.services.platform_list_service import PlatformListService as Platform
+
+    if tenant_id == "_all":
+        if user.role != "PLATFORM_ADMIN":
+            raise HTTPException(403, "Platform access required")
+
+        def fetch(tenant):
+            total, items = page(
+                Platform._database(tenant),
+                tenant.tenant_id,
+                kind,
+                opts,
+                0,
+                opts.skip + opts.limit,
+            )
+            for item in items:
+                item["tenant_name"] = tenant.display_name
+            return total, items
+
+        items, total = Platform._merge(
+            tenants=Platform._active_tenants(),
+            worker=fetch,
+            skip=opts.skip,
+            limit=opts.limit,
+            q="",
+            id_field="alert_id" if kind == "alerts" else "cluster_id",
+            timestamp_field="at",
+        )
+    else:
+        total, items = page(
+            db_for(tenant_id), tenant_id, kind, opts, opts.skip, opts.limit
+        )
+    return {"items": items, "total": total}

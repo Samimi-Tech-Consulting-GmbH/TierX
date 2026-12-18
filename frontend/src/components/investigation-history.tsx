@@ -97,7 +97,7 @@ export function ResultFields({
 
 function Result({ analysis }: { analysis: Analysis }) {
   const [raw, setRaw] = useState(false);
-  const fields = record(analysis.result) ? {...analysis.result} : null;
+  const fields = record(analysis.result) ? { ...analysis.result } : null;
   const headline = fields?.headline;
   if (fields && typeof headline === "string") delete fields.headline;
   return (
@@ -119,7 +119,9 @@ function Result({ analysis }: { analysis: Analysis }) {
           Show raw result
         </button>
       </div>
-      {(!fields || Object.keys(fields).length>0) && <ResultFields value={fields ?? analysis.result} />}
+      {(!fields || Object.keys(fields).length > 0) && (
+        <ResultFields value={fields ?? analysis.result} />
+      )}
       <Dialog open={raw} onOpenChange={setRaw}>
         <DialogContent className="sm:max-w-3xl">
           <DialogTitle>Raw result</DialogTitle>
@@ -190,16 +192,17 @@ function RunRow({
             {formatLocaleDateTime(run.created_at)} ·{" "}
             {run.test_run ? "Test run · " : ""}
             {run.definition_ref}{" "}
-            {cluster && (run.direct ? " · Direct" : " · Member alert")}
+            {cluster && (run.direct ? " · Cluster run" : " · Member alert")}
           </p>
           <p className="break-words text-sm font-semibold">
             {verdict || (pending ? "Awaiting verdict" : "No verdict recorded")}
           </p>
-          {typeof title === "string" && (!open || typeof fields.headline!=="string") && (
-            <p className="line-clamp-2 break-words text-sm text-muted-foreground">
-              {title}
-            </p>
-          )}
+          {typeof title === "string" &&
+            (!open || typeof fields.headline !== "string") && (
+              <p className="line-clamp-2 break-words text-sm text-muted-foreground">
+                {title}
+              </p>
+            )}
           {cluster && run.member_ids.length > 0 && (
             <p className="truncate font-mono text-xs text-muted-foreground">
               {run.member_ids.length === 1
@@ -251,6 +254,7 @@ export function InvestigationHistory({
   kind: "alerts" | "clusters";
   id: string;
 }) {
+  const clusterHistory = kind === "clusters";
   const [skip, setSkip] = useState(0),
     [revision, refresh] = useState(0);
   const [data, setData] = useState<{ path: string; page: Page } | null>(null);
@@ -304,15 +308,16 @@ export function InvestigationHistory({
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold">
             <GitBranch className="size-5 text-primary" />
-            Analysis history{" "}
-            {page && (
+            {clusterHistory ? "Analysis history" : "Original analysis"}{" "}
+            {clusterHistory && page && (
               <span className="text-sm text-muted-foreground">
                 ({page.total})
               </span>
             )}
           </h2>
           <p className="text-xs text-muted-foreground">
-            Newest first · Expand a run to inspect its results
+            {clusterHistory ? "Newest first · " : ""}Expand a run to inspect its
+            results
             {readOnly ? "." : " and pipeline."}
           </p>
         </div>

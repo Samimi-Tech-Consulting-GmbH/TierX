@@ -92,7 +92,7 @@ def validate_options(kind, cfg):
                 raise GraphError("Invalid search filters")
         if not isinstance(cfg.get("include_members", False), bool):
             raise GraphError("Invalid member setting")
-    if kind in {"create_alert", "append_analysis"} and not isinstance(
+    if kind in {"create_alert", "save_cluster_analysis"} and not isinstance(
         cfg.get("input_path"), str
     ):
         raise GraphError("An input path is required")

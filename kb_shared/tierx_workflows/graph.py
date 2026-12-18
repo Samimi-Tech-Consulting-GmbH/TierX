@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from collections import defaultdict, deque
 
 NODE_TYPES = {
-    "entry","search_alerts","search_correlations","create_alert","append_analysis",
+    "entry","search_alerts","search_correlations","create_alert","save_cluster_analysis",
     "validation",
     "normalization",
     "fingerprint",
@@ -27,7 +27,7 @@ NODE_TYPES = {
     "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool",
     "set_variables", "jira_add_comment",
 }
-MODERN_NODE_TYPES = {"search_alerts","search_correlations","create_alert","append_analysis","playbook_call", "playbook_selector", "agent", "tool_call", "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool", "set_variables", "jira_add_comment"}
+MODERN_NODE_TYPES = {"search_alerts","search_correlations","create_alert","save_cluster_analysis","playbook_call", "playbook_selector", "agent", "tool_call", "kb_deterministic", "kb_semantic", "persist_analysis", "notify_jira", "webhook", "python_tool", "set_variables", "jira_add_comment"}
 MUTATIONS = {
     "kb_deterministic", "kb_semantic", "persist_analysis",
     "normalization",
@@ -60,7 +60,7 @@ CONFIG = {
     "search_alerts": {"filters","filter_paths","limit"},
     "search_correlations": {"filters","filter_paths","limit","include_members"},
     "create_alert": {"input_path","source_system","alert_type"},
-    "append_analysis": {"input_path"},
+    "save_cluster_analysis": {"input_path"},
     "validation": {"schema_id", "schema_version", "critical_fields", "field_mapping"},
     "normalization": {"schema_id", "schema_version", "field_mapping"},
     "fingerprint": {"fields", "window_hours"},

@@ -391,6 +391,9 @@ class Engine:
             await db.v2_runs.create_index([(field, 1), ("created_at", -1), ("run_id", -1)])
         await db.v2_alert_analyses.create_index([("root_run_id", 1), ("alert_id", 1)])
         await db.v2_runs.create_index([("graph.format_version", 1), ("state", 1)])
+        await db.clusters.create_index("alert_ids")
+        await db.v2_cluster_analyses.create_index([("cluster_id", 1), ("created_at", -1)])
+        await db.v2_cluster_analyses.create_index([("root_run_id", 1), ("cluster_id", 1)])
         await db.v2_alert_analyses.create_index("analysis_id", unique=True)
         minute = now().replace(second=0,microsecond=0)
         if tenant.get("tenant_id") and self.schedule_minutes.get(tenant["tenant_id"]) != minute:
