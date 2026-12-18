@@ -1,0 +1,107 @@
+name: Dependency security
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: pip install uv==0.10.2 pip-audit==2.10.1
+      - name: Validate hashed locks against manifests
+        run: |
+          sh tools/lock-runtime.sh
+          git diff --exit-code -- '*/requirements.lock'
+      - name: Audit runtime and test dependencies
+        run: |
+          for lock in */requirements.lock; do
+            pip-audit --disable-pip -r "$lock"
+          done
+          for service in backend pipeline ingestion-proxy kb_semantic; do
+            (
+              cd "$service"
+              uv pip compile --no-build --generate-hashes --no-emit-package tierx-kb requirements-test.txt -q -o "$RUNNER_TEMP/$service-test.txt"
+              pip-audit --disable-pip -r "$RUNNER_TEMP/$service-test.txt"
+            )
+          done
+      - name: Audit npm lockfiles including development packages
+        run: |
+          for directory in frontend integrations/jira-forge examples/workflow-sandbox; do
+            npm --prefix "$directory" audit
+          done
+      - name: Report available runtime lock updates without modifying the repository
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          sh tools/lock-runtime.sh --upgrade
+          if git diff --quiet -- '*/requirements.lock'; then
+            echo 'Runtime locks are up to date.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::warning::Runtime updates available. Review the lock refresh in the job summary.'
+            {
+              echo '### Candidate runtime updates (not applied)'
+              echo '~~~diff'
+              git diff -U0 -- '*/requirements.lock' | grep -E '^diff --git|^[-+][a-zA-Z0-9]' || exit 1
+              echo '~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Verify installer topics, consumer restart and offset persistence
+        run: |
+          node examples/usage/setup.mjs --release v0.0.0
+          compose=(docker compose --env-file examples/usage/.env -f examples/usage/compose.common.yaml)
+          "${compose[@]}" up -d --wait --wait-timeout 180 kafka
+          "${compose[@]}" run --rm --no-deps -T kafka-init
+          "${compose[@]}" exec -T kafka test -s /var/lib/kafka/data/meta.properties
+          "${compose[@]}" exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --describe --topic received
+          docker build -f pipeline/Dockerfile -t ghcr.io/samimi-tech-consulting-gmbh/tierx-pipeline:0.0.0 .
+          "${compose[@]}" run --pull never --rm --no-deps -T pipeline python - < tools/kafka_smoke.py
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {context: ".", file: backend/Dockerfile, image: "tierx-backend:scan"}
+          - {context: ".", file: pipeline/Dockerfile, image: "tierx-pipeline:scan"}
+          - {context: ".", file: ingestion-proxy/Dockerfile, image: "tierx-ingestion:scan"}
+          - {context: ".", file: kb_semantic/Dockerfile, image: "tierx-semantic:scan"}
+          - {context: ".", file: python_runner/Dockerfile.broker, image: "tierx-broker:scan"}
+          - {context: ".", file: python_runner/Dockerfile.job, image: "tierx-job:scan"}
+          - {context: frontend, file: frontend/Dockerfile, image: "tierx-frontend:scan"}
+          - {context: init, file: init/Dockerfile, image: "tierx-init:scan"}
+          - {image: "mongo:7.0.50"}
+          - {image: "apache/kafka:4.4.0"}
+    steps:
+      - uses: actions/checkout@v5
+      - if: matrix.file
+        run: docker build -f "${{ matrix.file }}" -t "${{ matrix.image }}" "${{ matrix.context }}"
+      - name: Inventory container vulnerabilities (including unfixed advisories)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: ${{ matrix.image }}
+          scanners: vuln
+          format: table
+          exit-code: "0"

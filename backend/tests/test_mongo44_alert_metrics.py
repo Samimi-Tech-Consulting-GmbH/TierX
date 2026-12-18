@@ -17,7 +17,11 @@ MONGO44_URL = os.getenv("MONGO44_URL")
 def test_alert_stats_execute_on_real_mongodb_44_without_get_field():
     client = MongoClient(MONGO44_URL, serverSelectionTimeoutMS=5000)
     version = client.server_info()["version"]
-    assert version.startswith("4.4."), version
+    expected = os.getenv("MONGO_TEST_VERSION")
+    if expected:
+        assert version == expected, version
+    else:
+        assert version.startswith("4.4."), version
     database = client[f"tierx_kpi_test_{uuid4().hex}"]
     try:
         database.alerts.insert_many(
