@@ -1,0 +1,84 @@
+name: Dependency security
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: pip install uv==0.10.2 pip-audit==2.10.1
+      - name: Validate hashed locks against manifests
+        run: |
+          sh tools/lock-runtime.sh
+          git diff --exit-code -- '*/requirements.lock'
+      - name: Audit runtime and test dependencies
+        run: |
+          for lock in */requirements.lock; do
+            pip-audit --disable-pip -r "$lock"
+          done
+          for service in backend pipeline ingestion-proxy kb_semantic; do
+            (
+              cd "$service"
+              uv pip compile --no-build --generate-hashes --no-emit-package tierx-kb requirements-test.txt -q -o "$RUNNER_TEMP/test-requirements.txt"
+              pip-audit --disable-pip -r "$RUNNER_TEMP/test-requirements.txt"
+            )
+          done
+      - name: Audit npm lockfiles including development packages
+        run: |
+          for directory in frontend integrations/jira-forge examples/workflow-sandbox; do
+            npm --prefix "$directory" audit
+          done
+
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify database and broker with synthetic data
+        run: |
+          docker compose --env-file .env.example -f compose.yaml up -d --wait --wait-timeout 180 kafka mongodb
+          docker compose --env-file .env.example -f compose.yaml build pipeline
+          docker compose --env-file .env.example -f compose.yaml run --rm --no-deps -T pipeline python - < tools/kafka_smoke.py
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {context: ".", file: backend/Dockerfile, image: "tierx-backend:scan"}
+          - {context: ".", file: pipeline/Dockerfile, image: "tierx-pipeline:scan"}
+          - {context: ".", file: ingestion-proxy/Dockerfile, image: "tierx-ingestion:scan"}
+          - {context: ".", file: kb_semantic/Dockerfile, image: "tierx-semantic:scan"}
+          - {context: ".", file: python_runner/Dockerfile.broker, image: "tierx-broker:scan"}
+          - {context: ".", file: python_runner/Dockerfile.job, image: "tierx-job:scan"}
+          - {context: frontend, file: frontend/Dockerfile, image: "tierx-frontend:scan"}
+          - {context: init, file: init/Dockerfile, image: "tierx-init:scan"}
+          - {image: "mongo:7.0.50"}
+          - {image: "apache/kafka:4.4.0"}
+    steps:
+      - uses: actions/checkout@v5
+      - if: matrix.file
+        run: docker build -f "${{ matrix.file }}" -t "${{ matrix.image }}" "${{ matrix.context }}"
+      - name: Inventory container vulnerabilities (including unfixed advisories)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: ${{ matrix.image }}
+          scanners: vuln
+          format: table
+          exit-code: "0"

@@ -1,7 +1,6 @@
-FROM node:20-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-COPY scripts/minimatch-compat.mjs ./scripts/minimatch-compat.mjs
 RUN npm ci
 
 FROM deps AS development
@@ -9,7 +8,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 CMD ["npm", "run", "dev"]
 
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=""
 ARG NEXT_PUBLIC_APP_RELEASE_SHA="development"
@@ -30,7 +29,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

@@ -1,4 +1,4 @@
-FROM alpine:3.19
+FROM alpine:3.24.4
 
 # Install curl and jq for api requests
 RUN apk add --no-cache curl jq

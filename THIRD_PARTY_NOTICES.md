@@ -520,6 +520,12 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `axe-core` | `4.14.1` | MPL-2.0 | `frontend/package-lock.json` |
 | `axobject-query` | `4.1.0` | Apache-2.0 | `frontend/package-lock.json` |
 | `babel-plugin-macros` | `3.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
+| `balanced-match` | `1.0.2` | MIT | `frontend/package-lock.json` |
+| `balanced-match` | `1.0.2` | MIT | `frontend/package-lock.json` |
+| `balanced-match` | `1.0.2` | MIT | `frontend/package-lock.json` |
+| `balanced-match` | `1.0.2` | MIT | `frontend/package-lock.json` |
+| `balanced-match` | `1.0.2` | MIT | `frontend/package-lock.json` |
+| `balanced-match` | `1.0.2` | MIT | `frontend/package-lock.json` |
 | `balanced-match` | `4.0.4` | MIT | `frontend/package-lock.json` |
 | `balanced-match` | `4.0.4` | MIT | `integrations/jira-forge/package-lock.json` |
 | `baseline-browser-mapping` | `2.11.23` | Apache-2.0 | `frontend/package-lock.json` |
@@ -527,6 +533,12 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `bind-event-listener` | `3.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `boolbase` | `1.0.0` | ISC | `integrations/jira-forge/package-lock.json` |
 | `bowser-ultralight` | `1.0.6` | MIT | `integrations/jira-forge/package-lock.json` |
+| `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
+| `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
+| `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
+| `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
+| `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
+| `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
 | `brace-expansion` | `5.1.0` | MIT | `frontend/package-lock.json` |
 | `brace-expansion` | `5.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `braces` | `3.0.3` | MIT | `frontend/package-lock.json` |
@@ -547,6 +559,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `clsx` | `2.1.1` | MIT | `frontend/package-lock.json` |
 | `color-convert` | `2.0.1` | MIT | `frontend/package-lock.json` |
 | `color-name` | `1.1.4` | MIT | `frontend/package-lock.json` |
+| `concat-map` | `0.0.1` | MIT | `frontend/package-lock.json` |
 | `convert-source-map` | `1.9.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `convert-source-map` | `2.0.0` | MIT | `frontend/package-lock.json` |
 | `cosmiconfig` | `7.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
@@ -708,7 +721,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `httpx` | `Not resolved` | BSD-3-Clause | `pipeline/requirements.txt` |
 | `httpx` | `0.28.1` | BSD-3-Clause | `kb_semantic/requirements.txt` |
 | `httpx` | `0.28.1` | BSD-3-Clause | `kb_shared/pyproject.toml` |
-| `httpx2` | `Not resolved` | BSD-3-Clause | `ingestion-proxy/requirements.txt` |
 | `iconv-lite` | `0.6.3` | MIT | `frontend/package-lock.json` |
 | `iconv-lite` | `0.6.3` | MIT | `integrations/jira-forge/package-lock.json` |
 | `iframe-resizer` | `4.4.5` | MIT | `integrations/jira-forge/package-lock.json` |
@@ -812,11 +824,15 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `min-indent` | `1.0.1` | MIT | `frontend/package-lock.json` |
 | `minimatch` | `11.0.11` | BlueOak-1.0.0 | `frontend/package-lock.json` |
 | `minimatch` | `11.0.11` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
+| `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
+| `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
+| `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
+| `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
+| `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
 | `minimist` | `1.2.8` | MIT | `frontend/package-lock.json` |
 | `minipass` | `7.1.3` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `mongoengine` | `Not resolved` | MIT | `backend/requirements.txt` |
-| `mongomock` | `Not resolved` | ISC | `backend/requirements.txt` |
-| `mongomock` | `4.3.0` | ISC | `pipeline/requirements.txt` |
 | `motor` | `Not resolved` | Apache-2.0 | `ingestion-proxy/requirements.txt` |
 | `motor` | `Not resolved` | Apache-2.0 | `pipeline/requirements.txt` |
 | `ms` | `2.1.3` | MIT | `frontend/package-lock.json` |
@@ -895,12 +911,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `pymongo` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
 | `pymongo` | `4.20.1` | Apache-2.0 | `kb_semantic/requirements.txt` |
 | `pyotp` | `Not resolved` | MIT | `backend/requirements.txt` |
-| `pytest` | `Not resolved` | MIT | `backend/requirements.txt` |
-| `pytest` | `Not resolved` | MIT | `ingestion-proxy/requirements.txt` |
-| `pytest` | `Not resolved` | MIT | `pipeline/requirements.txt` |
-| `pytest-asyncio` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
-| `pytest-asyncio` | `Not resolved` | Apache-2.0 | `ingestion-proxy/requirements.txt` |
-| `pytest-asyncio` | `Not resolved` | Apache-2.0 | `pipeline/requirements.txt` |
 | `python-multipart` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
 | `PyYAML` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `qdrant-client` | `1.20.0` | Apache-2.0 | `kb_semantic/requirements.txt` |
