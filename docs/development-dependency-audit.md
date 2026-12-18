@@ -41,7 +41,11 @@ the repository's shared library without resolving additional dependencies.
 After editing manifests, run `sh tools/lock-runtime.sh` with uv 0.10.2. Pass
 `--upgrade` to refresh transitive pins. Review the generated diff, run
 `python3 tools/generate_license_artifacts.py` and commit the artifacts together.
-Dependabot proposes weekly changes; review them before merging.
+Dependabot proposes weekly manifest changes. The scheduled security workflow
+also resolves all five runtime locks with `--upgrade` and reports candidate
+changes in its summary. Apply the refresh manually in a reviewed PR. The job
+cannot push or publish updates. Base digests pin the starting images, but
+distribution security updates are resolved at build time.
 
 Dependency security CI checks npm, audits the runtime locks and test resolutions
 with pip-audit, and inventories OS and application findings in the Trivy image
@@ -53,8 +57,11 @@ them separately from the blocking package checks. No dependency source patches.
 - Back up MongoDB and verify a restore before moving to the updated patch within
   the same major version. Do not mount an older major's data directly on 7.0.
 - Follow the [Kafka 4.4 upgrade guide](https://kafka.apache.org/44/getting-started/upgrade/).
+  Migrate ZooKeeper clusters to KRaft before upgrading to Kafka 4.x.
   Check KRaft mode and metadata version (at least 3.3), the existing cluster ID,
-  log paths and persistent mounts. Stop producers and drain consumers for
+  log paths and persistent mounts. Both Compose variants explicitly use
+  `/var/lib/kafka/data`. If an existing broker uses another path, stop the
+  upgrade until the old logs and metadata are safely migrated. Stop producers and drain consumers for
   single-node maintenance. Snapshot the data and metadata together. Never
   reformat an existing cluster. Confirm topics, offsets and a synthetic round
   trip before separately finalizing metadata. Restore pre-upgrade snapshots for

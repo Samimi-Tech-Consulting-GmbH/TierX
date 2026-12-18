@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install ./kb_shared 'pytest>=9.0.3,<10'
+      - run: pip install ./kb_shared pytest==9.0.3
       - run: pytest python_runner/ -q
       - run: docker build -f python_runner/Dockerfile.job -t tierx-python-job:test .
       - run: TIERX_TEST_PYTHON_IMAGE=tierx-python-job:test pytest python_runner/test_container_acceptance.py -q
@@ -48,18 +48,27 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mongo: "4.4.30"
+            client: mongo
+          - mongo: "7.0.50"
+            client: mongosh
     services:
       mongodb:
-        image: mongo:4.4.30
+        image: mongo:${{ matrix.mongo }}
         ports:
           - 27017:27017
         options: >-
-          --health-cmd "mongo --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-cmd "${{ matrix.client }} --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
     env:
       MONGO44_URL: mongodb://127.0.0.1:27017
+      MONGO_TEST_VERSION: ${{ matrix.mongo }}
     defaults:
       run:
         working-directory: backend
@@ -163,7 +172,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install 'pytest>=9.0.3,<10'
+      - run: pip install pytest==9.0.3
       - run: pytest examples/workflow-providers/test_server.py -q
 
   workflow-sandbox:
@@ -214,8 +223,8 @@ jobs:
           test "$(.github/scripts/next-version.sh v0.1.0 patch)" = "0.1.1"
           test "$(.github/scripts/next-version.sh v0.9.9 minor)" = "0.10.0"
           test "$(.github/scripts/next-version.sh v1.9.9 major)" = "2.0.0"
-          ! .github/scripts/next-version.sh v0.1 patch
-          ! .github/scripts/next-version.sh v0.1.0 unsupported
+          if .github/scripts/next-version.sh v0.1 patch; then exit 1; fi
+          if .github/scripts/next-version.sh v0.1.0 unsupported; then exit 1; fi
       - name: Scan Git history for secrets
         run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 detect --source=/repo --no-banner --redact
       - name: Verify TierX branding and license artifacts
