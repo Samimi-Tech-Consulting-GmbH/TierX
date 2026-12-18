@@ -46,7 +46,7 @@ jobs:
       - run: pip install -r requirements-test.txt
       - run: PYTHONPATH=. pytest tests/ -q
 
-  backend:
+  backend-tests:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -82,6 +82,15 @@ jobs:
       - run: pip install -r requirements-test.txt
       - run: PYTHONPATH=. pytest tests/
       - run: python -m compileall -q .
+
+  # Keep the protected branch's stable check name across database versions.
+  backend:
+    needs: backend-tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all MongoDB test jobs to succeed
+        run: test "${{ needs.backend-tests.result }}" = success
 
   frontend:
     runs-on: ubuntu-latest
