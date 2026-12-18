@@ -288,3 +288,10 @@ def test_tenant_admin_can_create_viewer_but_not_admin(tenant_record):
         },
     )
     assert refused.status_code == 403
+
+@pytest.mark.parametrize("suffix", ["", "/cluster-1/members"])
+def test_viewer_cannot_group_alerts(suffix):
+    response = client.post(f"/api/v2/tenants/{TENANT}/manual-clusters{suffix}",
+                           headers=headers(), json={"name":"Test","alert_ids":["alert-1"]})
+    assert response.status_code == 403
+    assert response.json()["detail"] == VIEWER_DENIED

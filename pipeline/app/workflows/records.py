@@ -132,13 +132,7 @@ async def search(db, run, node, context):
             {"cluster_id": {"$in": ids}}, {"alert_ids": 1}
         ).to_list(len(ids))
         selected = {aid for group in groups for aid in group.get("alert_ids", [])}
-        members = (
-            await db.alerts.find({"cluster_id": {"$in": ids}}, {"alert_id": 1})
-            .sort("alert_id", 1)
-            .limit(201)
-            .to_list(201)
-        )
-        selected.update(m["alert_id"] for m in members)
+        # The correlation writer commits cluster membership before the alert backlink.
         refs["alerts"] = sorted(selected)[:200]
         truncated |= len(selected) > 200
     return {"record_refs": refs, "count": len(ids), "truncated": truncated}
@@ -227,4 +221,37 @@ async def save_cluster_analysis(db, run, job, cfg, context):
         await db.v2_cluster_analyses.update_one(
             {"_id": identity}, {"$setOnInsert": record}, upsert=True
         )
+        # Rebuild small list summaries from committed rows, even on a retry
+        # after a worker crash. Concurrent workers cannot regress either value.
+        match = {"cluster_id": cid}
+        count = await db.v2_cluster_analyses.count_documents(match)
+        saved = await db.v2_cluster_analyses.find_one(
+            {"_id": identity}, {"created_at": 1, "verdict": 1}
+        )
+        await db.clusters.update_one(
+            match,
+            {
+                "$max": {
+                    "cluster_analysis_count": count,
+                    "last_cluster_analysis_at": saved["created_at"],
+                }
+            },
+        )
+        if isinstance(saved.get("verdict"), str) and saved["verdict"].strip():
+            order = saved["created_at"].isoformat(timespec="milliseconds") + identity
+            await db.clusters.update_one(
+                {
+                    **match,
+                    "$or": [
+                        {"cluster_verdict_order": {"$lt": order}},
+                        {"cluster_verdict_order": None},
+                    ],
+                },
+                {
+                    "$set": {
+                        "latest_cluster_verdict": saved["verdict"][:256],
+                        "cluster_verdict_order": order,
+                    }
+                },
+            )
     return {"saved": len(ids), "cluster_ids": ids}

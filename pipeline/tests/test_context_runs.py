@@ -38,7 +38,7 @@ async def test_context_search_append(environment):
         "selection": {"clusters": ["c"], "alerts": ["a", "b"]},
         "trigger_type": "manual",
         "created_by": "operator",
-        "input": {"raw_payload": {"state": "OPEN"}},
+        "input": {"raw_payload": {"state": "OPEN", "verdict": "INCONCLUSIVE"}},
     }
     result = await drive(mongo, db, root)
     assert result["state"] == "SUCCEEDED", result.get("error")
@@ -52,6 +52,9 @@ async def test_context_search_append(environment):
     )
     assert mongo.tenant.v2_cluster_analyses.count_documents({}) == 1
     assert mongo.tenant.v2_alert_analyses.count_documents({}) == 0
+    cluster = mongo.tenant.clusters.find_one({})
+    assert cluster["cluster_analysis_count"] == 1
+    assert cluster["latest_cluster_verdict"] == "INCONCLUSIVE"
 
 
 @pytest.mark.asyncio

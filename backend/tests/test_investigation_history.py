@@ -154,3 +154,36 @@ def test_manual_cluster_membership(setup):
         ).status_code
         == 403
     )
+
+
+def test_platform_list_global_order_and_total(setup, monkeypatch):
+    from types import SimpleNamespace
+    from datetime import datetime, timezone
+    from app.services.platform_list_service import PlatformListService as platform
+    from app.services import investigation_lists
+
+    client, _, user = setup
+    client.app.include_router(run_controls.router, prefix="/api/v2")
+    user.role = "PLATFORM_ADMIN"
+    tenants = [SimpleNamespace(tenant_id=k, display_name=k) for k in ("one", "two")]
+    monkeypatch.setattr(platform, "_active_tenants", lambda: tenants)
+    monkeypatch.setattr(platform, "_database", lambda t: t.tenant_id)
+
+    def fetch(db, tid, kind, opts, skip, limit):
+        assert db == tid and skip == 0 and limit == 3
+        return 2, [
+            {
+                "cluster_id": str(d),
+                "at": datetime(2026, 1, d, tzinfo=timezone.utc),
+                "tenant_id": tid,
+            }
+            for d in ([4, 1] if tid == "one" else [3, 2])
+        ]
+
+    monkeypatch.setattr(investigation_lists, "page", fetch)
+    path = "/api/v2/tenants/_all/investigation-list/clusters?skip=1&limit=2"
+    data = client.get(path).json()
+    assert data["total"] == 4
+    assert [r["cluster_id"] for r in data["items"]] == ["3", "2"]
+    user.role = "TENANT_OPERATOR"
+    assert client.get(path).status_code == 403

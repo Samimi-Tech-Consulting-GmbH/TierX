@@ -108,47 +108,23 @@ def page(db, tenant, kind, opts, skip, limit):
         match["$or"] = [{k: re.compile(re.escape(opts.q), re.I)} for k in keys]
     stages = [{"$match": match}]
     if cluster:
-        stages += [
-            {
-                "$lookup": {
-                    "from": "v2_cluster_analyses",
-                    "let": {"cid": "$cluster_id"},
-                    "pipeline": [
-                        {"$match": {"$expr": {"$eq": ["$cluster_id", "$cid"]}}},
-                        {"$sort": {"created_at": -1, "_id": -1}},
-                        {"$project": {"created_at": 1, "verdict": 1}},
-                    ],
-                    "as": "results",
-                }
-            },
+        stages.append(
             {
                 "$set": {
-                    "latest": {"$arrayElemAt": ["$results", 0]},
-                    "count": {"$size": "$results"},
-                    "decisions": {
-                        "$filter": {
-                            "input": "$results",
-                            "as": "r",
-                            "cond": {"$eq": [{"$type": "$$r.verdict"}, "string"]},
-                        }
-                    },
-                }
-            },
-            {
-                "$set": {
-                    "decision": {"$arrayElemAt": ["$decisions", 0]},
                     "at": {
                         "$max": [
                             "$updated_at",
                             "$last_seen",
-                            "$latest.created_at",
+                            "$last_cluster_analysis_at",
                             "$created_at",
                         ]
                     },
+                    "count": {"$ifNull": ["$cluster_analysis_count", 0]},
+                    "outcome": "$latest_cluster_verdict",
+                    "level": "$severity.max",
                 }
-            },
-            {"$set": {"outcome": "$decision.verdict", "level": "$severity.max"}},
-        ]
+            }
+        )
     else:
         stages += [
             {
@@ -198,26 +174,6 @@ def page(db, tenant, kind, opts, skip, limit):
         }
     )
     rows = [{"$sort": {"at": -1, key: 1}}, {"$skip": skip}, {"$limit": limit}]
-    if not cluster:
-        rows.append(
-            {
-                "$lookup": {
-                    "from": "clusters",
-                    "let": {"aid": "$alert_id"},
-                    "pipeline": [
-                        {
-                            "$match": {
-                                "$expr": {
-                                    "$in": ["$aid", {"$ifNull": ["$alert_ids", []]}]
-                                }
-                            }
-                        },
-                        {"$project": {"_id": 0, "cluster_id": 1}},
-                    ],
-                    "as": "groups",
-                }
-            }
-        )
     rows.append(
         {
             "$project": {
@@ -233,13 +189,22 @@ def page(db, tenant, kind, opts, skip, limit):
                 "level": 1,
                 "outcome": 1,
                 "status": 1,
-                "count": 1 if cluster else {"$size": "$groups"},
+                "count": 1,
                 "title": "$normalized_payload.title",
             }
         }
     )
     stages.append({"$facet": {"items": rows, "total": [{"$count": "n"}]}})
     data = next(db[kind].aggregate(stages, allowDiskUse=True))
+    if not cluster and data["items"]:
+        counts = {row["alert_id"]: 0 for row in data["items"]}
+        for group in db.clusters.find(
+            {"alert_ids": {"$in": list(counts)}}, {"alert_ids": 1}
+        ):
+            for aid in set(group["alert_ids"]).intersection(counts):
+                counts[aid] += 1
+        for row in data["items"]:
+            row["count"] = counts[row["alert_id"]]
     for row in data["items"]:
         row["tenant_id"] = tenant
     return (data["total"] or [{"n": 0}])[0]["n"], data["items"]

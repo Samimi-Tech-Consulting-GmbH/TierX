@@ -248,7 +248,7 @@ class WorkflowTools(Tools):
         if kind=="append_analysis":
             raise NodeFailure("ALERT_APPEND_RETIRED")
         if kind=="save_cluster_analysis":
-            await reserve(db,run,checksum([job["job_id"],"append"]))
+            await reserve(db,run,checksum([job["job_id"],"cluster-analysis"]))
             return await records.save_cluster_analysis(db,run,job,cfg,context),"success"
         if kind == "set_variables":
             try:
