@@ -10,7 +10,7 @@ from app.db.mongodb import get_database
 
 FIELDS = {
     "alerts": "alert_id cluster_id alert_type source_system normalized_payload severity status created_at verdict",
-    "clusters": "cluster_id status severity assigned_to clustering_status alert_count lead_alert_id created_at last_seen correlation_basis",
+    "clusters": "cluster_id name alert_ids status severity assigned_to clustering_status alert_count lead_alert_id created_at last_seen correlation_basis",
 }
 
 
@@ -128,14 +128,19 @@ async def search(db, run, node, context):
     refs = {name: ids}
     truncated = len(rows) > limit
     if cfg.get("include_members") and ids:
+        groups = await db.clusters.find(
+            {"cluster_id": {"$in": ids}}, {"alert_ids": 1}
+        ).to_list(len(ids))
+        selected = {aid for group in groups for aid in group.get("alert_ids", [])}
         members = (
             await db.alerts.find({"cluster_id": {"$in": ids}}, {"alert_id": 1})
             .sort("alert_id", 1)
             .limit(201)
             .to_list(201)
         )
-        refs["alerts"] = [m["alert_id"] for m in members[:200]]
-        truncated |= len(members) > 200
+        selected.update(m["alert_id"] for m in members)
+        refs["alerts"] = sorted(selected)[:200]
+        truncated |= len(selected) > 200
     return {"record_refs": refs, "count": len(ids), "truncated": truncated}
 
 
@@ -181,31 +186,45 @@ async def create_alert(db, run, cfg, context):
     return {"alert_id": aid}
 
 
-async def append_analysis(db, run, job, cfg, context):
-    ids = run.get("selection", {}).get("alerts", [])
-    if not ids or await db.alerts.count_documents({"alert_id": {"$in": ids}}) != len(
-        ids
+async def save_cluster_analysis(db, run, job, cfg, context):
+    root_id = run.get("root_run_id") or run["run_id"]
+    root = await db.v2_runs.find_one({"run_id": root_id})
+    if (
+        not root
+        or root.get("trigger_type") != "manual"
+        or root["state"] in {"FAILED", "CANCELLED"}
     ):
-        raise NodeFailure("SELECTED_ALERTS_REQUIRED")
+        raise NodeFailure("ACTIVE_MANUAL_ROOT_REQUIRED")
+    ids = root.get("selection", {}).get("clusters", [])
+    if not ids or await db.clusters.count_documents(
+        {"cluster_id": {"$in": ids}}
+    ) != len(ids):
+        raise NodeFailure("SELECTED_CLUSTERS_REQUIRED")
     value = sanitize(value_at(context, cfg["input_path"]))
     if not isinstance(value, dict) or len(canonical(value)) > 262144:
         raise NodeFailure("ANALYSIS_RESULT_REQUIRED")
-    for aid in ids:
-        identity = checksum([job["job_id"], aid, "append"])
+    result = value.get("result", value)
+    if not isinstance(result, dict):
+        raise NodeFailure("ANALYSIS_RESULT_REQUIRED")
+    for cid in ids:
+        identity = checksum([job["job_id"], cid, "cluster"])
         record = {
             "analysis_id": identity,
-            "alert_id": aid,
+            "cluster_id": cid,
             "run_id": run["run_id"],
-            "root_run_id": run.get("root_run_id", run["run_id"]),
-            "created_by": run["created_by"],
+            "root_run_id": root_id,
+            "created_by": root["created_by"],
             "definition_ref": run["definition_ref"],
-            "result": value,
+            "result": result,
+            "model": value.get("model"),
+            "verdict": result.get("verdict")
+            or result.get("final_verdict")
+            or value.get("verdict"),
             "created_at": now(),
             "release_version": run["release_version"],
             "release_sha": run["release_sha"],
-            "persistence_state": "APPENDED",
         }
-        await db.v2_alert_analyses.update_one(
+        await db.v2_cluster_analyses.update_one(
             {"_id": identity}, {"$setOnInsert": record}, upsert=True
         )
-    return {"appended": len(ids), "alert_ids": ids}
+    return {"saved": len(ids), "cluster_ids": ids}

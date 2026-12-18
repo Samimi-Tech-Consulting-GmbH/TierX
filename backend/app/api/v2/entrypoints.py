@@ -86,6 +86,13 @@ def enqueue(code, tenant_id, body, *, identity, idempotency_key=None, source_ref
     cfg = entry(revision["graph"])
     transport = transport or ("jira" if (source_reference or {}).get("type")=="JIRA" else "rest")
     check_trigger(revision, transport)
+    nodes = {n["type"] for item in revision["bundle"]["definitions"].values() for n in item["graph"]["nodes"]}
+    if "append_analysis" in nodes:
+        raise HTTPException(409, "Retired alert write: republish with Save cluster analysis")
+    if "save_cluster_analysis" in nodes and not (selection or {}).get("clusters"):
+        raise HTTPException(422, "Select a cluster for this workflow")
+    if (selection or {}).get("clusters") and transport != "manual":
+        raise HTTPException(422, "Only manual workflows accept cluster selections")
     payload = envelope(revision, body) if creates(cfg) else {"raw_payload":body}
     tenant = Tenant.objects(tenant_id=tenant_id).first()
     if creates(cfg) and payload["source_system"] not in tenant.allowed_source_systems:
@@ -284,6 +291,8 @@ class DraftLaunch(Launch):
 def selected(db, body):
     if not body.confirmed:
         raise HTTPException(422, "Confirm live execution first")
+    if body.alert_ids:
+        raise HTTPException(422, "Select a cluster instead of individual alerts")
     result = {}
     for collection, field, ids in (
         ("alerts", "alert_id", body.alert_ids),
@@ -295,6 +304,12 @@ def selected(db, body):
         ):
             raise HTTPException(404, "Selection unavailable in this tenant")
         result[collection] = values
+    members = set()
+    for group in db.clusters.find({"cluster_id": {"$in": result["clusters"]}}, {"alert_ids": 1}):
+        members.update(group.get("alert_ids", []))
+        if len(members) > 1000:
+            raise HTTPException(422, "Select clusters with at most 1000 distinct members")
+    result["alerts"] = sorted(members)
     return result
 
 
@@ -313,8 +328,10 @@ def available(tenant_id=Depends(verify_tenant_access)):
     ):
         rev = db.v2_revisions.find_one(
             {"flow_id": "workflow:" + row["code"], "revision": row["active_revision"]},
-            {"graph": 1},
+            {"graph": 1, "bundle": 1},
         )
+        if rev and any(n["type"] == "append_analysis" for item in rev["bundle"]["definitions"].values() for n in item["graph"]["nodes"]):
+            continue
         if rev and entry(rev["graph"]).get("trigger") == "manual":
             items.append(
                 {

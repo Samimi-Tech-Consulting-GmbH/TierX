@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { listTenantAlerts } from "@/lib/api";
+import { workflowRequest } from "@/lib/workflows";
 import { AlertListView } from "./alert-list-view";
 
-vi.mock("@/lib/api", () => ({ listTenantAlerts: vi.fn() }));
+vi.mock("@/lib/workflows", () => ({ workflowRequest: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
 
 describe("AlertListView", () => {
   it("uses semantic links for identifying and action cells", async () => {
-    vi.mocked(listTenantAlerts).mockResolvedValue({
+    vi.mocked(workflowRequest).mockResolvedValue({
       total: 1,
       items: [
         {
@@ -22,9 +22,9 @@ describe("AlertListView", () => {
           tenant_id: "tenant-1",
           alert_type: "endpoint.malware",
           source_system: "SPLUNK",
-          severity: "CRITICAL",
+          level: "CRITICAL",
           normalized_payload: { "event.severity": "kritisch" },
-          created_at: "2026-08-02T12:00:00Z",
+          at: "2026-08-02T12:00:00Z",
         },
       ],
     });
@@ -42,6 +42,18 @@ describe("AlertListView", () => {
     expect(
       links.every((link) => link.getAttribute("href")?.endsWith("/alert-123")),
     ).toBe(true);
-    expect(screen.getByText("Critical")).toBeVisible();
+    expect(screen.getByRole("cell", { name: "Critical" })).toBeVisible();
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(screen.queryByText(/Send to workflow/)).toBeNull();
+    fireEvent.click(screen.getByText(/Create cluster/));
+    fireEvent.change(await screen.findByLabelText("Cluster name"), {
+      target: { value: "Manual" },
+    });
+    fireEvent.click(screen.getByText("Save membership"));
+    expect(workflowRequest).toHaveBeenCalledWith(
+      "/tenants/tenant-1/manual-clusters",
+      "POST",
+      { alert_ids: ["alert-123"], name: "Manual" },
+    );
   });
 });

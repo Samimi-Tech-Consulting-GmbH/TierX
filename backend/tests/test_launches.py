@@ -35,22 +35,25 @@ def test_manual_selection_and_draft_permissions(setup, monkeypatch):
     endpoint = URL + "/manual?revision=1"
     mongo.tenant_one.alerts.insert_many([{"alert_id": "a"}, {"alert_id": "b"}])
     mongo.tenant_two.alerts.insert_one({"alert_id": "foreign"})
+    mongo.tenant_one.clusters.insert_many(
+        [
+            {"cluster_id": "c", "alert_ids": ["a", "b"]},
+            {"cluster_id": "d", "alert_ids": ["b"]},
+        ]
+    )
     body = {
         "request_id": "example",
         "confirmed": True,
-        "alert_ids": ["a", "a", "b"],
+        "cluster_ids": ["c", "c", "d"],
         "payload": {"host": "one"},
     }
     assert client.post(endpoint, json={**body, "confirmed": False}).status_code == 422
-    assert (
-        client.post(endpoint, json={**body, "alert_ids": ["foreign"]}).status_code
-        == 404
-    )
+    assert client.post(endpoint, json={**body, "alert_ids": ["a"]}).status_code == 422
     assert client.post(endpoint.replace("/one/", "/two/"), json=body).status_code == 403
     result = client.post(endpoint, json=body)
     assert result.status_code == 202 and result.json()["alert_id"] is None
     assert client.post(endpoint, json=body).json()["run_id"] == result.json()["run_id"]
-    assert client.post(endpoint, json={**body, "alert_ids": ["a"]}).status_code == 409
+    assert client.post(endpoint, json={**body, "cluster_ids": ["c"]}).status_code == 409
     assert (
         client.post(endpoint, json={**body, "cluster_ids": ["foreign"]}).status_code
         == 404

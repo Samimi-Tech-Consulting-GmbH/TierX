@@ -136,11 +136,11 @@ def compile_bundle(root, resolve, tenant_id, resolve_resources):
         from .triggers import creates, entry
 
         if entry(bundle[identity]["graph"]).get("trigger") != "manual" and any(
-            n["type"] == "append_analysis"
+            n["type"] == "save_cluster_analysis"
             for item in bundle.values()
             for n in item["graph"]["nodes"]
         ):
-            raise GraphError("Append analysis requires a manual workflow")
+            raise GraphError("Save cluster analysis requires a manual workflow")
 
         def validate_path(ref, has_alert, normalized):
             graph = bundle[ref]["graph"]
@@ -194,7 +194,7 @@ def compile_bundle(root, resolve, tenant_id, resolve_resources):
 
 def validate_parallel_effects(bundle):
     """Resolve subflow effects before allowing parallel writes to the same alert."""
-    effect_names = {"append_analysis":"analysis","normalization": "normalization", "validation": "validation", "fingerprint": "fingerprint",
+    effect_names = {"save_cluster_analysis":"analysis","normalization": "normalization", "validation": "validation", "fingerprint": "fingerprint",
         "correlation": "correlation", "persist_analysis": "analysis", "playbook": "legacy_playbook",
         "knowledge_base": "knowledge", "kb_deterministic": "knowledge", "kb_semantic": "knowledge"}
     cache = {}

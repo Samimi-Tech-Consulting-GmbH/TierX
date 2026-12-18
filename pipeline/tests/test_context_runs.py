@@ -15,7 +15,9 @@ async def test_context_search_append(environment):
             for a in "abc"
         ]
     )
-    mongo.tenant.clusters.insert_one({"cluster_id": "c", "status": "OPEN"})
+    mongo.tenant.clusters.insert_one(
+        {"cluster_id": "c", "status": "OPEN", "alert_ids": ["a", "b", "c"]}
+    )
     graph = linear(
         [
             node("entry", "entry", trigger="manual"),
@@ -26,14 +28,14 @@ async def test_context_search_append(environment):
                 limit=2,
             ),
             node("related", "search_correlations", include_members=True),
-            node("append", "append_analysis", input_path="trigger.input"),
+            node("append", "save_cluster_analysis", input_path="trigger.input"),
             node("end", "complete", output_path="alerts"),
         ]
     )
     root = {
         **run(validate_graph(graph)),
         "alert_id": None,
-        "selection": {"alerts": ["a", "b"]},
+        "selection": {"clusters": ["c"], "alerts": ["a", "b"]},
         "trigger_type": "manual",
         "created_by": "operator",
         "input": {"raw_payload": {"state": "OPEN"}},
@@ -43,10 +45,13 @@ async def test_context_search_append(environment):
     assert len(result["output"]) == 3
     assert mongo.tenant.alerts.count_documents({"verdict": "UNCHANGED"}) == 3
     assert mongo.tenant.v2_jobs.find_one({"node_id": "search"})["output"]["truncated"]
-    assert set(mongo.tenant.v2_alert_analyses.distinct("alert_id")) == {"a", "b"}
+    assert set(mongo.tenant.v2_cluster_analyses.distinct("cluster_id")) == {"c"}
     job = mongo.tenant.v2_jobs.find_one({"node_id": "append"})
-    await records.append_analysis(db, root, job, {"input_path": "data"}, {"data": {}})
-    assert mongo.tenant.v2_alert_analyses.count_documents({}) == 2
+    await records.save_cluster_analysis(
+        db, root, job, {"input_path": "data"}, {"data": {}}
+    )
+    assert mongo.tenant.v2_cluster_analyses.count_documents({}) == 1
+    assert mongo.tenant.v2_alert_analyses.count_documents({}) == 0
 
 
 @pytest.mark.asyncio

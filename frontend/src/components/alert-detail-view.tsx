@@ -1,6 +1,6 @@
 "use client";
 import { InvestigationHistory } from "./investigation-history";
-import {Launch} from "@/components/workflow-launch";
+import {Memberships} from "./memberships";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -188,7 +188,7 @@ export function AlertDetailView({
             {alert.alert_id}
           </p>
         </div>
-        <Launch tenant={tenantId} alerts={[alertId]} />
+
         {!readOnly && (isAdmin || alert.workflow_format === "2.0") ? (
           <Link
             href={alert.workflow_format === "2.0" && alert.run_id ? executionDebugHref(tenantId, alert.run_id, isAdmin) : `/dashboard/admin/debug/alerts/${encodeURIComponent(alert.alert_id)}`}
@@ -200,6 +200,7 @@ export function AlertDetailView({
         ) : null}
       </div>
 
+      <Memberships key={tenantId+alertId} tenant={tenantId} alert={alertId} base={scopedRoutes(scope,tenantId).clusters}/>
       <InvestigationHistory key={tenantId+":"+ alertId} tenantId={tenantId} kind="alerts" id={alertId}/>
       <div className={PANEL}>
         <h3 className={PANEL_TITLE}>

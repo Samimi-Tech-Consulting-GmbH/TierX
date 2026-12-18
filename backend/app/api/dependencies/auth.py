@@ -34,6 +34,8 @@ VIEWER_READ_PATHS = tuple(
         rf"/api/v2{_TENANT}/(?:alerts|clusters)/{_ID}/investigations",
         rf"/api/v2{_TENANT}/alerts/{_ID}/workflow-analyses",
         rf"/api/v2{_TENANT}/alerts/{_ID}/feedback",
+        rf"/api/v2{_TENANT}/alerts/{_ID}/memberships",
+        rf"/api/v2{_TENANT}/investigation-list/(?:alerts|clusters)",
         rf"/api/v2{_TENANT}/clusters/{_ID}",
     )
 )

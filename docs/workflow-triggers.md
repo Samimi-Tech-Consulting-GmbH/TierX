@@ -15,9 +15,13 @@ they can incur costs and write alerts, call tools or post Jira comments.
 Jira delivery requires a trusted existing submission ID for that workflow
 and tenant. Manual selections are not inferred from JSON fields.
 
-All users in a granted tenant can run an enabled published Manual workflow
-from Alerts or Clusters. Select up to 200 records from one tenant and choose
-**Send to workflow** for a joint run, or **Run workflow** without a selection.
+Users with write access can select up to 200 alerts from one tenant in Alerts
+and choose **Create cluster** or **Add to cluster**. Named manual clusters
+accept one to 1,000 members without displacing automatic correlations.
+From Clusters choose **Send to workflow** for up to 200 clusters and 1,000
+distinct alerts in a single run, or **Run workflow** without a selection.
+The launch captures the selected clusters and their member IDs. Direct
+alert selections are rejected, including in editor tests.
 Only publish manual workflows whose actions are safe for tenant operators.
 When Create alert is enabled supply the configured raw payload or an envelope
 with source_system, alert_type, timestamp and raw_payload.
@@ -26,7 +30,7 @@ Authenticated API paths under /api/v2/workflows:
 
 - GET /manual/tenants/{tenant}/available lists eligible workflows and revisions.
 - POST /{code}/tenants/{tenant}/manual?revision=1 takes
-  `{"request_id":"unique-id","confirmed":true,"payload":{"host":"demo"},"alert_ids":[],"cluster_ids":[]}`.
+  `{"request_id":"unique-id","confirmed":true,"payload":{"host":"demo"},"cluster_ids":[]}`.
 - POST /{code}/tenants/{tenant}/test requires platform admin and additionally
   takes configuration, draft_version and optionally jira_submission_id.
 - POST /schedule/preview takes cron and timezone, returning next in UTC.
@@ -56,9 +60,13 @@ Webhooks receive a nullable alert_id; ensure their schema accepts null.
 
 Create alert maps an object path to a new raw alert with a configured type
 and permitted source. Use it once outside parallel branches. Normalize the
-new alert before alert-specific processing. Append analysis takes a result
-object path and appends history only to manually selected alerts. It does
-not change current analysis, verdict, or membership. Search never grants write
+new alert before alert-specific processing. Save analysis preserves the first committed
+original alert result. **Save cluster analysis** takes a result object path
+(e.g. nodes.reason.output.result) and writes independently to each explicitly
+selected cluster in a manual workflow. Provide a verdict field for the list.
+Cluster history includes only runs targeting the cluster. Earlier alert appends
+remain in Debug; republish retired Append analysis graphs with the new node
+before launching them. Search never grants write
 access. For explicit Jira notification without an alert map the result path.
 
 ## Schedule

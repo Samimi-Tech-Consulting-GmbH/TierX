@@ -13,6 +13,9 @@ Verdict = Literal["TRUE_POSITIVE", "FALSE_POSITIVE", "BENIGN"]
 
 
 class ClusterDocument(BaseModel):
+    name: Optional[str] = None
+    manual: bool = False
+    membership_events: list[dict[str, Any]] = Field(default_factory=list)
     workflow_format: Optional[str] = None
     correlation_group: Optional[str] = None
     cluster_id: str
