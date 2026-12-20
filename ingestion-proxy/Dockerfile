@@ -1,4 +1,4 @@
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS runtime
 
 WORKDIR /app
 ARG APP_RELEASE_SHA=development
@@ -18,3 +18,10 @@ COPY ingestion-proxy .
 EXPOSE 8000
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# Local development image (compose.override.yaml). Keep it before the last
+# stage: a build without --target must produce the runtime image.
+FROM runtime AS development
+RUN grep -v '^-r ' requirements-test.txt | pip install --no-cache-dir -r /dev/stdin && pip check
+
+FROM runtime
