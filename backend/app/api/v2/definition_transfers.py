@@ -404,10 +404,13 @@ def preview(body: Transfer, user=platform_admin):
     return result
 
 
-def discard_staging(db, attempt):
+def discard_staging(db, attempt, *, cutoff=None):
     """Only the current staging attempt can be abandoned, never a ready import."""
     jobs = db.workflow_imports
-    jobs.update_one({**attempt, "state": "staging"}, {"$set": {"state": "conflict"}})
+    guard = {**attempt, "state": "staging"}
+    if cutoff is not None:
+        guard["created"] = {"$lt": cutoff}
+    jobs.update_one(guard, {"$set": {"state": "conflict"}})
     conflict = {**attempt, "state": "conflict"}
     if jobs.find_one(conflict, {"_id": 1}):
         db.workflow_definitions.delete_many(
@@ -435,7 +438,7 @@ def recover_imports(db):
         if job["state"] == "ready":
             finish_ready(db, attempt)
         else:
-            discard_staging(db, attempt)
+            discard_staging(db, attempt, cutoff=cutoff)
         log.info("Recovered definition import token=%s state=%s", job["_id"], job["state"])
 
 
@@ -491,6 +494,15 @@ def commit(body: Commit, user=platform_admin):
     attempt = {"_id": token, "attempt": job.get("attempt")}
     reservation = {"import_id": token, "import_attempt": attempt["attempt"]}
     if job["state"] == "staging":
+        # Renew the staging lease before touching reservations. Recovery may
+        # have observed the old timestamp but must still win the guarded update.
+        lease = jobs.update_one(
+            {**attempt, "state": "staging"}, {"$set": {"created": datetime.now(UTC)}}
+        )
+        if not lease.matched_count:
+            if jobs.find_one({**attempt, "state": {"$in": ["ready", "complete"]}}):
+                return commit(body, user)
+            raise HTTPException(409, "Import expired. Refresh preview.")
         for draft in job["drafts"]:
             try:
                 definitions.update_one(

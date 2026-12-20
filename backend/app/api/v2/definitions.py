@@ -144,8 +144,10 @@ def revisions(kind: str, code: str):
 def publish(kind: str, code: str, user=Depends(require_platform_admin)):
     db = platform()
     draft = db.workflow_definitions.find_one({"kind": kind, "code": code, "deleted_at": None}, {"_id": 0})
-    if not draft or not draft["enabled"]:
+    if not draft or not draft.get("enabled"):
         raise HTTPException(404, "Enabled definition not found")
+    if not isinstance(draft.get("tenant_ids"), list):
+        raise HTTPException(422, "Invalid tenant access; save the draft again")
     if draft.get("import_id") and not draft["tenant_ids"]:
         raise HTTPException(422, "Select tenant access before publishing this import")
     pending = draft.get("provenance", {}).get("pending_pins", {})

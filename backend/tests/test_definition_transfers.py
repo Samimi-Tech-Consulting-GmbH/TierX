@@ -435,3 +435,36 @@ def test_concurrent_commit_reuses_receipt(import_db):
         )
     assert all(r == results[0] for r in results)
     assert db.workflow_definitions.count_documents({"import_id": token}) == 1
+
+def test_deleted_receipt_requires_fresh_code(import_db):
+    client, db = import_db
+    package = post(client, "workflow/raw/export")
+    token = post(client, "import/preview", package=package)["token"]
+    body = {"package": package, "token": token}
+    first = post(client, "import/commit", **body)
+    assert client.delete(BASE + "/workflow/" + first["code"]).status_code == 204
+    assert client.post(BASE + "/import/commit", json=body).status_code == 409
+    refreshed = post(client, "import/preview", package=package)
+    assert refreshed["token"] != token
+    second = post(client, "import/commit", package=package, token=refreshed["token"])
+    assert second["code"] != first["code"]
+
+
+def test_recovery_cannot_discard_renewed_attempt(import_db):
+    from app.api.v2.definition_transfers import discard_staging
+
+    _, db = import_db
+    attempt = {"_id": "stale-read", "attempt": "one"}
+    cutoff = datetime.now(UTC) - timedelta(hours=1)
+    db.workflow_imports.insert_one({**attempt, "state": "staging", "created": cutoff - timedelta(hours=1)})
+    db.workflow_imports.update_one(attempt, {"$set": {"created": datetime.now(UTC)}})
+    discard_staging(db, attempt, cutoff=cutoff)
+    assert db.workflow_imports.find_one(attempt)["state"] == "staging"
+
+
+@pytest.mark.parametrize("field,expected", [("enabled", 404), ("tenant_ids", 422)])
+def test_malformed_publish_fails_closed(setup, monkeypatch, field, expected):
+    client, mongo, _ = prepare(setup, monkeypatch)
+    mongo.tierx_platform.workflow_definitions.update_one({"code": "raw"}, {"$unset": {field: ""}})
+    assert client.post(RAW + "/publish").status_code == expected
+
