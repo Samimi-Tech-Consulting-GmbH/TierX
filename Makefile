@@ -47,9 +47,9 @@ build:
 	docker compose -f compose.yaml build
 
 test:
-	docker compose -f compose.yaml -f compose.override.yaml exec backend bash -c "PYTHONPATH=/app pytest tests/"
-	docker compose -f compose.yaml -f compose.override.yaml exec ingestion-proxy bash -c "PYTHONPATH=/app pytest tests/"
-	docker compose -f compose.yaml -f compose.override.yaml exec pipeline bash -c "PYTHONPATH=/app pytest tests/"
+	docker compose -f compose.yaml -f compose.override.yaml exec backend bash -c 'env -i PATH="$$PATH" PYTHONPATH=/app pytest tests/'
+	docker compose -f compose.yaml -f compose.override.yaml exec ingestion-proxy bash -c 'env -i PATH="$$PATH" PYTHONPATH=/app pytest tests/'
+	docker compose -f compose.yaml -f compose.override.yaml exec pipeline bash -c 'env -i PATH="$$PATH" PYTHONPATH=/app pytest tests/'
 	docker compose -f compose.yaml -f compose.override.yaml exec frontend npm run lint
 
 lint:

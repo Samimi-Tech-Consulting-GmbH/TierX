@@ -16,6 +16,8 @@ services:
       - OLLAMA_NUM_PARALLEL=1
 
   ingestion-proxy:
+    build:
+      target: development
     ports:
       - "127.0.0.1:8001:8000"
     volumes:
@@ -23,16 +25,24 @@ services:
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
   backend:
+    build:
+      target: development
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app
+      - ./examples/workflow-sandbox/acceptance.py:/examples/workflow-sandbox/acceptance.py:ro
     # Run with reload for local dev
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
   pipeline:
+    build:
+      target: development
     volumes:
       - ./pipeline:/app
+      - ./examples/jira-workflow:/examples/jira-workflow:ro
+      - ./examples/workflow-providers/server.py:/examples/workflow-providers/server.py:ro
+      - ./test-samples/pipeline-scenarios/06-correlation:/test-samples/pipeline-scenarios/06-correlation:ro
 
   frontend:
     build:
