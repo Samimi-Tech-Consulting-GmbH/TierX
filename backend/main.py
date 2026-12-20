@@ -112,7 +112,11 @@ async def lifespan(app: FastAPI):
             DebugTraceService.ensure_indexes()
     except Exception as e:
         raise RuntimeError("Failed to initialize TierX platform configuration") from e
+    from app.api.v2.definition_transfers import recovery_loop
+    recovery_task = asyncio.create_task(recovery_loop(), name="definition-import-recovery")
     yield
+    recovery_task.cancel()
+    await asyncio.gather(recovery_task, return_exceptions=True)
     if settings_task:
         settings_task.cancel()
         try:

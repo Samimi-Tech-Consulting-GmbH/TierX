@@ -57,8 +57,9 @@ import {
   studioPrimary,
 } from "@/components/workflow-library";
 
+import { PackageActions } from "./definition-packages";
 type Kind = "workflow" | "playbook" | "agent";
-interface Definition {
+export interface Definition {
   kind: Kind;
   code: string;
   name: string;
@@ -69,6 +70,7 @@ interface Definition {
   draft_version: number;
   active_revision?: number;
   revision?: number;
+  provenance?: { publish_order?: { kind: Kind; code: string }[] };
   thumbnail?: string | null;
 }
 type StudioNode = Node<
@@ -646,6 +648,7 @@ export function WorkflowStudio({
       ),
     );
     setTemplates(result.templates || []);
+    return result.items;
   }, []);
   useEffect(() => {
     if (user?.role !== UserRole.PLATFORM_ADMIN) return;
@@ -844,6 +847,12 @@ export function WorkflowStudio({
   if (user?.role !== UserRole.PLATFORM_ADMIN)
     return <p className="p-6">Platform administrator access required.</p>;
   const copy = libraryCopy[initialKind];
+  function created(row: Definition, checklist: string[]) {
+    open(row);
+    if (checklist.length)
+      setMessage("Imported. Review tenant access and resource mappings before publishing.");
+    void load().catch((e) => setMessage(e.message));
+  }
   if (!draft)
     return (
       <ResourceLibrary
@@ -851,6 +860,7 @@ export function WorkflowStudio({
         title={copy.title}
         description={copy.description}
         createLabel={"Create " + initialKind}
+        importAction={initialKind !== "agent" && <PackageActions items={items} kind={initialKind} onCreated={created}/>}
         onCreate={() => newDefinition()}
         loading={loading}
         error={message}
@@ -877,6 +887,13 @@ export function WorkflowStudio({
                 ? "Published v" + row.active_revision
                 : "Draft",
             onOpen: () => open(row),
+            actions: <PackageActions items={items} kind={row.kind} source={row}
+              revision={row.active_revision} onOpen={()=>open(row)} onCreated={created}
+              onDelete={()=>action(async()=>{
+                if (!confirm("Delete "+row.name+"? This can interrupt workflows that reference it.")) return;
+                await workflowRequest("/admin/workflow-definitions/"+row.kind+"/"+row.code,"DELETE");
+                await load();
+              })}/>,
           }))}
       >
         <section className="rounded-xl border bg-card p-5">
@@ -1035,8 +1052,9 @@ export function WorkflowStudio({
                         "/publish",
                       "POST",
                     );
-                    await load();
-                    setDraft({ ...draft, active_revision: result.revision });
+                    const refreshed = await load();
+                    setDraft(refreshed.find((r)=>r.kind===draft.kind && r.code===draft.code)
+                      ?? { ...draft, active_revision: result.revision });
                     setMessage(
                       "Published v" +
                         result.revision +
@@ -1048,6 +1066,9 @@ export function WorkflowStudio({
                 <Upload size={15} />
                 Publish
               </button>
+              <PackageActions items={items} kind={draft.kind} source={draft}
+                revision={readOnly ? draft.revision : undefined} onCreated={created}
+                disabled={busy || unsaved || !!breadcrumbs.length || !draft.draft_version}/>
             </div>
           </div>
           {breadcrumbs.length > 0 && (
@@ -1080,6 +1101,25 @@ export function WorkflowStudio({
           )}
         </div>
       </EditorChrome>
+      {!draft.active_revision && !readOnly && draft.provenance?.publish_order && (
+        <details className="max-h-44 shrink-0 overflow-y-auto rounded-lg border bg-card p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Publication checklist · dependencies first</summary>
+          <ol className="mt-2 list-inside list-decimal space-y-1">
+            {draft.provenance.publish_order.map(({ kind, code }) => {
+              const row = items.find((r) => r.kind === kind && r.code === code);
+              return (
+                <li key={kind + ":" + code}>
+                  <button className="text-primary disabled:text-muted-foreground"
+                    disabled={!row || row === saved || busy || unsaved}
+                    onClick={() => row && open(row, true)}>{kind}: {code}</button>
+                  {" · "}{!row ? "Unavailable" : !row.enabled ? "Disabled" :
+                    row.active_revision ? "Published v" + row.active_revision : "Draft"}
+                </li>
+              );
+            })}
+          </ol>
+        </details>
+      )}
       {message && (
         <p role="status" className="rounded-lg border bg-card p-3 text-sm">
           {message}
@@ -1432,7 +1472,7 @@ export function WorkflowStudio({
                 )}
                 <details className="mt-4 rounded-lg border p-3">
                   <summary className="cursor-pointer text-sm text-muted-foreground">
-                    Advanced graph import
+                    Edit graph JSON
                   </summary>
                   <GraphJsonEditor
                     graph={graph}
@@ -1712,8 +1752,8 @@ export function WorkflowStudio({
             Load versions
           </button>
           {versions.map((row) => (
+            <div key={row.revision} className="flex items-center gap-2">
             <button
-              key={row.revision}
               className="flex w-full items-center justify-between rounded-lg border p-4 text-left text-sm"
               onClick={() => {
                 if (
@@ -1730,6 +1770,9 @@ export function WorkflowStudio({
               Version {row.revision}
               <span className="text-muted-foreground">Inspect read-only →</span>
             </button>
+            <PackageActions items={items} kind={row.kind} source={row} revision={row.revision}
+              disabled={busy || unsaved || !!breadcrumbs.length} onCreated={created}/>
+            </div>
           ))}
         </section>
       )}

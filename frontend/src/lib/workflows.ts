@@ -91,6 +91,7 @@ export async function workflowRequest<T>(
   method = "GET",
   body?: unknown,
   signal?: AbortSignal,
+  rawText = false,
 ): Promise<T> {
   const r = await fetch(`${base}/api/v2${path}`, {
     method,
@@ -110,6 +111,7 @@ export async function workflowRequest<T>(
       "Session expired; please sign in again.",
     );
   }
+  if (rawText && r.ok) return (await r.text()) as T;
   const data = await r.json();
   if (!r.ok)
     throw new WorkflowRequestError(
