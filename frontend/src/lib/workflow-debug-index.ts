@@ -1,6 +1,8 @@
 export interface WorkflowExecutionSummary {
   run_id: string;
-  alert_id?: string;
+  test_run?: boolean;
+  trigger_type?: string;
+  alert_id?: string | null;
   tenant_id: string;
   tenant_name: string;
   alert_type?: string;

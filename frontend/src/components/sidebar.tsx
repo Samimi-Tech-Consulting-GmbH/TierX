@@ -184,7 +184,27 @@ function settingsMenuItems(
   return role ? [display] : [];
 }
 
-function tenantNavItems(tenantId: string, isPlatformAdmin: boolean): NavItem[] {
+function tenantNavItems(
+  tenantId: string,
+  isPlatformAdmin: boolean,
+  readOnly = false,
+): NavItem[] {
+  if (readOnly) {
+    return [
+      {
+        href: sectionHref("alerts", tenantId, false),
+        label: "Alerts",
+        icon: Bell,
+        group: "Analyst",
+      },
+      {
+        href: sectionHref("clusters", tenantId, false),
+        label: "Clusters",
+        icon: Network,
+        group: "Analyst",
+      },
+    ];
+  }
   return [
     ...(isPlatformAdmin
       ? []
@@ -257,9 +277,13 @@ export function Sidebar({
   const isTenantUser =
     !!user?.tenant_id &&
     !isPlatformAdmin &&
-    ([UserRole.TENANT_ADMIN, UserRole.TENANT_OPERATOR] as UserRole[]).includes(
-      role as UserRole,
-    );
+    (
+      [
+        UserRole.TENANT_ADMIN,
+        UserRole.TENANT_OPERATOR,
+        UserRole.TENANT_VIEWER,
+      ] as UserRole[]
+    ).includes(role as UserRole);
 
   const scopedTenantId = isPlatformAdmin
     ? selectedTenantId
@@ -271,7 +295,13 @@ export function Sidebar({
     ...navItems.filter(
       (item) => !item.roles || item.roles.includes(role as UserRole),
     ),
-    ...(scopedTenantId ? tenantNavItems(scopedTenantId, isPlatformAdmin) : []),
+    ...(scopedTenantId
+      ? tenantNavItems(
+          scopedTenantId,
+          isPlatformAdmin,
+          role === UserRole.TENANT_VIEWER,
+        )
+      : []),
   ];
 
   const settingsItems = settingsMenuItems(role, scopedTenantId);

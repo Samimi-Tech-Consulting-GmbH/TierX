@@ -241,6 +241,8 @@ export enum UserRole {
   PLATFORM_ADMIN = "PLATFORM_ADMIN",
   TENANT_ADMIN = "TENANT_ADMIN",
   TENANT_OPERATOR = "TENANT_OPERATOR",
+  /** Read-only access to the alerts and clusters of one tenant. */
+  TENANT_VIEWER = "TENANT_VIEWER",
 }
 
 export interface UserDocument {
@@ -627,6 +629,9 @@ export interface AnalysisRetryResponse {
 }
 
 export interface ClusterDocument {
+  manual?: boolean;
+  name?: string;
+  membership_events?: {at:string;actor:string;added:string[]}[];
   workflow_format?: string | null;
   correlation_group?: string | null;
   cluster_id: string;

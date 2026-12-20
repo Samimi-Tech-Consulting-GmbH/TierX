@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { AlertListView } from "@/components/alert-list-view";
 import { AlertSeverityKpiRow } from "@/components/dashboard/alert-severity-kpi-row";
 import { scopedApi, scopedRoutes, type TenantScope } from "@/lib/tenant-scope";
+import { useReadOnly } from "@/lib/read-only";
 import { TIME_RANGES } from "@/lib/alert-display";
 
 export function AlertsDashboardView({
@@ -20,6 +21,7 @@ export function AlertsDashboardView({
   scope: TenantScope;
 }) {
   const searchParams = useSearchParams();
+  const readOnly = useReadOnly();
   const [stats, setStats] = useState<AlertStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,14 +58,16 @@ export function AlertsDashboardView({
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-start gap-4">
-        <Button
-          variant="ghost"
-          size="icon"
-          nativeButton={false}
-          render={<Link href={routes.home} />}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
+        {!readOnly && (
+          <Button
+            variant="ghost"
+            size="icon"
+            nativeButton={false}
+            render={<Link href={routes.home} />}
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        )}
         <div className="min-w-0 flex-1 space-y-2">
           <h1 className="text-3xl font-bold tracking-tight">
             Alerts Management

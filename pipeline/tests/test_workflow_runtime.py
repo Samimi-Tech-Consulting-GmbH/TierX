@@ -269,6 +269,12 @@ async def test_analysis_persistence_is_alert_owned_and_preserves_history(environ
     assert mongo.tenant.alerts.find_one({"alert_id": "r"})["alert_analysis"]["headline"] == "Evidence-based result"
     assert mongo.tenant.clusters.count_documents({}) == 0
     assert mongo.tenant.v2_alert_analyses.count_documents({}) == 1
+    original = mongo.tenant.alerts.find_one({})["alert_analysis"]
+    for job_id, state in [("persist", "SUCCEEDED"), ("later", "SUPERSEDED")]:
+        result, _ = await WorkflowTools().execute(db, parent, node("save", "persist_analysis", input_path="nodes.model.output.result"),
+            {"job_id": job_id, "ancestors": {"model": {"job_id": "model", "state": "SUCCEEDED"}}})
+        assert result["state"] == state
+        assert mongo.tenant.alerts.find_one({})["alert_analysis"] == original
 
 
 @pytest.mark.asyncio

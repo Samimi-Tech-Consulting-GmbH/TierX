@@ -1,14 +1,17 @@
-import { cleanup, render, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  cleanup,
+  render,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { listAllClusters, listClusters } from "@/lib/api";
+import { workflowRequest } from "@/lib/workflows";
 import type { ClusterListItem, PlatformCluster } from "@/lib/types";
 import { ClusterListView } from "./cluster-list-view";
 
-vi.mock("@/lib/api", () => ({
-  listAllClusters: vi.fn(),
-  listClusters: vi.fn(),
-}));
+vi.mock("@/lib/workflows", () => ({ workflowRequest: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -34,6 +37,7 @@ const cluster = {
   status: "OPEN",
   alert_count: 3,
   severity: { max: "critical" },
+  at: "2026-08-01T00:00:00Z",
   first_seen: "2026-08-01T00:00:00Z",
   last_seen: "2026-08-02T00:00:00Z",
   is_open_for_grouping: true,
@@ -49,12 +53,23 @@ const ownedCluster = {
   tenant_name: "Demo Tenant",
 } as PlatformCluster;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 describe("ClusterListView across tenants", () => {
   it("lists through the platform endpoint and opens the row's tenant", async () => {
-    vi.mocked(listAllClusters).mockResolvedValue({
-      items: [ownedCluster],
+    vi.mocked(workflowRequest).mockResolvedValue({
+      items: [
+        ownedCluster,
+        {
+          ...ownedCluster,
+          tenant_id: "other",
+          tenant_name: "Another",
+          cluster_id: "other",
+        },
+      ],
       total: 1,
       skip: 0,
       limit: 25,
@@ -65,16 +80,20 @@ describe("ClusterListView across tenants", () => {
     );
     const view = within(container);
 
-    await waitFor(() => expect(listAllClusters).toHaveBeenCalled());
-    expect(listClusters).not.toHaveBeenCalled();
+    await waitFor(() => expect(workflowRequest).toHaveBeenCalled());
+    expect(vi.mocked(workflowRequest).mock.calls[0][0]).toContain("/_all/");
 
-    // Owner is visible on the card, and the detail pane opens in that tenant.
+    fireEvent.click(view.getByLabelText("Select cluster-1"));
+    expect(view.getByLabelText("Select other")).toBeDisabled();
+    expect(view.getByText(/Send to workflow/)).toBeVisible();
     expect(view.getByText("Demo Tenant")).toBeVisible();
-    expect(view.getByTestId("detail")).toHaveTextContent("t-9/cluster-1");
+    expect(view.getAllByRole("link")[0].getAttribute("href")).toContain(
+      "/t-9/clusters/cluster-1",
+    );
   });
 
   it("sends no time filter across tenants, because the endpoint has none", async () => {
-    vi.mocked(listAllClusters).mockResolvedValue({
+    vi.mocked(workflowRequest).mockResolvedValue({
       items: [ownedCluster],
       total: 1,
       skip: 0,
@@ -83,14 +102,17 @@ describe("ClusterListView across tenants", () => {
 
     render(<ClusterListView tenantId={null} homeHref="/dashboard/admin" />);
 
-    await waitFor(() => expect(listAllClusters).toHaveBeenCalled());
-    expect(vi.mocked(listAllClusters).mock.calls[0][0]).not.toHaveProperty(
+    await waitFor(() => expect(workflowRequest).toHaveBeenCalled());
+    expect(vi.mocked(workflowRequest).mock.calls[0][0]).not.toHaveProperty(
       "created_after",
     );
   });
 
   it("keeps using the tenant endpoint when scoped to one tenant", async () => {
-    vi.mocked(listClusters).mockResolvedValue({ items: [cluster], total: 1 });
+    vi.mocked(workflowRequest).mockResolvedValue({
+      items: [cluster],
+      total: 1,
+    });
 
     render(
       <ClusterListView
@@ -100,8 +122,8 @@ describe("ClusterListView across tenants", () => {
       />,
     );
 
-    await waitFor(() => expect(listClusters).toHaveBeenCalled());
-    expect(listAllClusters).not.toHaveBeenCalled();
-    expect(vi.mocked(listClusters).mock.calls[0][0]).toBe("t-1");
+    await waitFor(() => expect(workflowRequest).toHaveBeenCalled());
+
+    expect(vi.mocked(workflowRequest).mock.calls[0][0]).toContain("/t-1/");
   });
 });

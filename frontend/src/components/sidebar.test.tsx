@@ -62,4 +62,16 @@ describe("Execution navigation selection", () => {
       screen.queryByRole("link", { name: "Workflows" }),
     ).not.toBeInTheDocument();
   });
+  it("shows tenant viewers only Alerts and Clusters", () => {
+    state.role = "TENANT_VIEWER";
+    state.path = "/dashboard/one/alerts";
+    render(<Sidebar />);
+    expect(
+      screen.getAllByRole("link").map((link) => link.textContent),
+    ).toEqual(["Alerts", "Clusters"]);
+    expect(screen.getByRole("link", { name: "Alerts" })).toHaveAttribute(
+      "href",
+      "/dashboard/one/alerts",
+    );
+  });
 });

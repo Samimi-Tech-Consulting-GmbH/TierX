@@ -190,7 +190,13 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin)):
                 "bundle": bundle, "graph": bundle["definitions"][bundle["root"]]["graph"],
                 "resources": bundle["definitions"][bundle["root"]]["resources"],
                 "published_at": now(), "checksum": checksum(bundle)}}, upsert=True)
-    activation = {"active_revision": revision}
+    from tierx_workflows.triggers import entry
+
+    cfg = entry(row["configuration"]) if kind == "workflow" else {}
+    activation = {
+        "active_revision": revision,
+        "schedule_enabled": cfg.get("trigger") == "schedule" and cfg.get("schedule_enabled", False),
+    }
     if pending:
         activation.update({"configuration": draft["configuration"], "provenance.pending_pins": {},
                            "draft_version": draft_version + 1})

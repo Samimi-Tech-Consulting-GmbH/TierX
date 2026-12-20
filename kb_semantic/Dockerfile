@@ -1,8 +1,10 @@
-FROM python:3.11-slim@sha256:9534e5a8e315485d4061ed659af0fd78a284c015f9b73661b41d6bab25604534
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY kb_shared /kb_shared
-COPY kb_semantic/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY kb_semantic/requirements.lock .
+RUN pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.lock
+RUN pip install --no-cache-dir --no-deps /kb_shared && pip check
 # Download public tokenizer at image build time, never tenant data at runtime.
 RUN mkdir /models && python -c "import urllib.request; urllib.request.urlretrieve('https://huggingface.co/ibm-granite/granite-embedding-278m-multilingual/resolve/a9cb5338491faf32b73dd17b714a31821c021bbf/tokenizer.json', '/models/tokenizer.json')"
 COPY kb_semantic .

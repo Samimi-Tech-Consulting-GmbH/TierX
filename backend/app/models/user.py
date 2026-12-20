@@ -16,7 +16,7 @@ class User(me.Document):
         return bool(self.mfa_secret)
     role = me.StringField(
         required=True,
-        choices=["PLATFORM_ADMIN", "TENANT_ADMIN", "TENANT_OPERATOR"],
+        choices=["PLATFORM_ADMIN", "TENANT_ADMIN", "TENANT_OPERATOR", "TENANT_VIEWER"],
     )
     tenant_id = me.StringField(null=True)
     is_active = me.BooleanField(default=True)

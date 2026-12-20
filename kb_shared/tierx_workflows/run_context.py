@@ -23,6 +23,9 @@ def valid_path(path):
 def lookup(value, path):
     parts = path.split(".")
     for index, key in enumerate(parts):
+        if isinstance(value,list) and key.isdecimal() and int(key)<len(value):
+            value=value[int(key)]
+            continue
         if not isinstance(value, dict):
             return MISSING
         remaining = ".".join(parts[index:])
@@ -34,10 +37,14 @@ def lookup(value, path):
 
 def trigger_context(run):
     origin = run.get("source_reference") or {}
+    data = {}
+    if run.get("trigger_type"):
+        data = {"type":run["trigger_type"],"input":sanitize(run.get("input",{}).get("raw_payload",{})),
+                "scheduled_at":run.get("scheduled_at"),"test":run.get("test_run",False)}
     if origin.get("type") == "JIRA":
-        return {"jira": {key: origin[key] for key in ("issue_id", "issue_key", "project_key")
+        return {**data,"jira": {key: origin[key] for key in ("issue_id", "issue_key", "project_key")
                          if isinstance(origin.get(key), str)}}
-    return {}
+    return data
 
 
 def values(records):

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth, getHomeRoute } from "@/lib/auth";
+import { isReadOnlyRole, readOnlyMayOpen } from "@/lib/read-only";
 import { DashboardShell } from "./dashboard/dashboard-shell";
 import { hasSeenOnboarding } from "@/lib/storage";
 import { Shield } from "lucide-react";
@@ -41,6 +42,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const dest = getHomeRoute(user);
       toast.error("You do not have permission to access this page");
       router.replace(dest);
+      return;
+    }
+    if (
+      user &&
+      !isPublicPath &&
+      isReadOnlyRole(user.role) &&
+      !readOnlyMayOpen(pathname, user.tenant_id ?? "")
+    ) {
+      router.replace(getHomeRoute(user));
     }
   }, [isLoading, user, isPublicPath, isFullBleedPath, adminOnly, pathname, router]);
 

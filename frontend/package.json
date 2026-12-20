@@ -4,13 +4,12 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
-    "postinstall": "node scripts/minimatch-compat.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "design:tokens": "node scripts/design-tokens.mjs",
-    "test": "node scripts/design-tokens.mjs --check && node --test scripts/minimatch-compat-check.mjs && vitest run"
+    "test": "node scripts/design-tokens.mjs --check && vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -43,7 +42,6 @@
   },
   "overrides": {
     "cross-spawn": "7.1.2",
-    "minimatch": "11.0.11",
     "baseline-browser-mapping": "2.11.23",
     "nanoid": "3.3.19"
   }

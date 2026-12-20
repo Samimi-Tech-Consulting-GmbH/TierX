@@ -16,6 +16,7 @@ const ROLE_TONE: Record<string, string> = {
   [UserRole.PLATFORM_ADMIN]: "bg-primary",
   [UserRole.TENANT_ADMIN]: "bg-brand-container",
   [UserRole.TENANT_OPERATOR]: "bg-muted",
+  [UserRole.TENANT_VIEWER]: "bg-muted",
 };
 
 export default function UsersPage() {

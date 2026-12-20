@@ -571,7 +571,11 @@ def run_detail(
     run = found(db.v2_runs, {"run_id": run_id})
     from tierx_workflows.run_context import trigger_context
 
-    run["run_context"] = {"trigger": trigger_context(run)}
+    trigger=trigger_context(run)
+    # Never return the raw source alert, even when the execution has a trigger snapshot.
+    if "input" in trigger and run.get("alert_id"):
+        trigger.pop("input")
+    run["run_context"] = {"trigger": debug_snapshot(trigger)["value"] or {k:v for k,v in trigger.items() if k!="input"}}
     run.pop("inherited_variables", None)
     root = db.v2_runs.find_one({"run_id": run.get("root_run_id", run_id)}) or run
     root_definition = (root.get("bundle") or {}).get("definitions", {}).get(root.get("definition_ref"), {})
@@ -609,7 +613,7 @@ def run_detail(
     run["alert"] = db.v2_alerts.find_one(
         {"alert_id": run["alert_id"]},
         {"_id": 0, "raw_payload": 0, "playbook_snapshot": 0},
-    )
+    ) if run.get("alert_id") else None
     if run["graph"].get("format_version") == "2.0":
         run["output_snapshot"] = debug_snapshot(run.pop("output", None))
         for job in run["nodes"]:
@@ -617,12 +621,14 @@ def run_detail(
                 job["error_input_snapshot"] = debug_snapshot(job.pop("error_input"))
             output = job.pop("output", None)
             job["output_snapshot"] = job.get("output_snapshot") or debug_snapshot(output)
-        run["alert"] = db.alerts.find_one({"alert_id": run["alert_id"]}, {"_id": 0, "raw_payload": 0, "playbook_snapshot": 0})
+        run["alert"] = db.alerts.find_one({"alert_id": run["alert_id"]}, {"_id": 0, "raw_payload": 0, "playbook_snapshot": 0}) if run.get("alert_id") else None
         run["children"] = list(db.v2_runs.find({"parent_run_id": run_id},
             {"_id": 0, "input": 0, "resources": 0, "bundle": 0, "graph": 0, "output": 0, "inherited_variables": 0}).sort("created_at", 1))
         run["graph"] = __import__("copy").deepcopy(run["graph"])
         for node in run["graph"]["nodes"]:
             node.get("config", {}).pop("prompt", None)
+            if node["type"]=="entry":
+                node.get("config",{}).pop("input",None)
             if node["type"] in {"set_variables", "jira_add_comment"}:
                 node["config"] = {}
         run["jira_comment_deliveries"] = list(db.v2_jira_comment_deliveries.find(
