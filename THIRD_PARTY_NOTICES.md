@@ -7,7 +7,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | --- | --- | --- | --- |
 | `@adobe/css-tools` | `4.5.0` | MIT | `frontend/package-lock.json` |
 | `@alloc/quick-lru` | `5.3.0` | MIT | `frontend/package-lock.json` |
-| `@asamuzakjp/css-color` | `3.2.0` | MIT | `frontend/package-lock.json` |
 | `@atlaskit/adf-schema` | `56.7.3` | Apache-2.0 | `integrations/jira-forge/package-lock.json` |
 | `@atlaskit/adf-schema` | `57.7.51` | Apache-2.0 | `integrations/jira-forge/package-lock.json` |
 | `@atlaskit/adf-schema` | `57.7.51` | Apache-2.0 | `integrations/jira-forge/package-lock.json` |
@@ -261,18 +260,10 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `@compiled/react` | `2.0.0` | Apache-2.0 | `integrations/jira-forge/package-lock.json` |
 | `@compiled/react` | `2.0.0` | Apache-2.0 | `integrations/jira-forge/package-lock.json` |
 | `@compiled/react` | `2.0.0` | Apache-2.0 | `integrations/jira-forge/package-lock.json` |
-| `@csstools/color-helpers` | `5.1.0` | MIT-0 | `frontend/package-lock.json` |
-| `@csstools/css-calc` | `2.1.4` | MIT | `frontend/package-lock.json` |
-| `@csstools/css-color-parser` | `3.1.0` | MIT | `frontend/package-lock.json` |
-| `@csstools/css-parser-algorithms` | `3.0.5` | MIT | `frontend/package-lock.json` |
-| `@csstools/css-tokenizer` | `3.0.4` | MIT | `frontend/package-lock.json` |
 | `@emnapi/core` | `1.11.3` | MIT | `frontend/package-lock.json` |
-| `@emnapi/core` | `2.0.0-beta.2` | MIT | `frontend/package-lock.json` |
 | `@emnapi/runtime` | `1.11.3` | MIT | `frontend/package-lock.json` |
 | `@emnapi/runtime` | `1.11.3` | MIT | `frontend/package-lock.json` |
-| `@emnapi/runtime` | `2.0.0-beta.2` | MIT | `frontend/package-lock.json` |
 | `@emnapi/wasi-threads` | `1.2.3` | MIT | `frontend/package-lock.json` |
-| `@emnapi/wasi-threads` | `2.2.0` | MIT | `frontend/package-lock.json` |
 | `@emotion/babel-plugin` | `11.13.5` | MIT | `integrations/jira-forge/package-lock.json` |
 | `@emotion/cache` | `11.14.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `@emotion/hash` | `0.9.2` | MIT | `integrations/jira-forge/package-lock.json` |
@@ -294,6 +285,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `@eslint/js` | `9.39.5` | MIT | `frontend/package-lock.json` |
 | `@eslint/object-schema` | `2.1.7` | Apache-2.0 | `frontend/package-lock.json` |
 | `@eslint/plugin-kit` | `0.4.1` | Apache-2.0 | `frontend/package-lock.json` |
+| `@exodus/bytes` | `1.16.0` | MIT | `frontend/package-lock.json` |
 | `@floating-ui/core` | `1.8.0` | MIT | `frontend/package-lock.json` |
 | `@floating-ui/core` | `1.8.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `@floating-ui/dom` | `1.8.0` | MIT | `frontend/package-lock.json` |
@@ -328,32 +320,32 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `@humanwhocodes/module-importer` | `1.0.1` | Apache-2.0 | `frontend/package-lock.json` |
 | `@humanwhocodes/retry` | `0.4.3` | Apache-2.0 | `frontend/package-lock.json` |
 | `@img/colour` | `1.1.0` | MIT | `frontend/package-lock.json` |
-| `@img/sharp-darwin-arm64` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-darwin-x64` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-freebsd-wasm32` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-libvips-darwin-arm64` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-darwin-x64` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-linux-arm` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-linux-arm64` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-linux-ppc64` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-linux-riscv64` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-linux-s390x` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-linux-x64` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-linuxmusl-arm64` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-libvips-linuxmusl-x64` | `1.3.4` | LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-linux-arm` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-linux-arm64` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-linux-ppc64` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-linux-riscv64` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-linux-s390x` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-linux-x64` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-linuxmusl-arm64` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-linuxmusl-x64` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-wasm32` | `0.35.5` | Apache-2.0 AND LGPL-3.0-or-later AND MIT | `frontend/package-lock.json` |
-| `@img/sharp-webcontainers-wasm32` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
-| `@img/sharp-win32-arm64` | `0.35.5` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-win32-ia32` | `0.35.5` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@img/sharp-win32-x64` | `0.35.5` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-darwin-arm64` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-darwin-x64` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-freebsd-wasm32` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-libvips-darwin-arm64` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-darwin-x64` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-linux-arm` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-linux-arm64` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-linux-ppc64` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-linux-riscv64` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-linux-s390x` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-linux-x64` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-linuxmusl-arm64` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-libvips-linuxmusl-x64` | `1.3.5` | LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-linux-arm` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-linux-arm64` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-linux-ppc64` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-linux-riscv64` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-linux-s390x` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-linux-x64` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-linuxmusl-arm64` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-linuxmusl-x64` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-wasm32` | `0.35.6` | Apache-2.0 AND LGPL-3.0-or-later AND MIT | `frontend/package-lock.json` |
+| `@img/sharp-webcontainers-wasm32` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
+| `@img/sharp-win32-arm64` | `0.35.6` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-win32-ia32` | `0.35.6` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
+| `@img/sharp-win32-x64` | `0.35.6` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
 | `@isaacs/nonrecursive-glob-match` | `1.1.0` | BlueOak-1.0.0 | `frontend/package-lock.json` |
 | `@isaacs/nonrecursive-glob-match` | `1.1.0` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `@jridgewell/gen-mapping` | `0.3.13` | MIT | `frontend/package-lock.json` |
@@ -366,41 +358,52 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `@jridgewell/trace-mapping` | `0.3.31` | MIT | `frontend/package-lock.json` |
 | `@jridgewell/trace-mapping` | `0.3.31` | MIT | `integrations/jira-forge/package-lock.json` |
 | `@napi-rs/wasm-runtime` | `1.2.2` | MIT | `frontend/package-lock.json` |
-| `@napi-rs/wasm-runtime` | `1.2.6` | MIT | `frontend/package-lock.json` |
-| `@next/env` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/eslint-plugin-next` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/swc-darwin-arm64` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/swc-darwin-x64` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/swc-linux-arm64-gnu` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/swc-linux-arm64-musl` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/swc-linux-x64-gnu` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/swc-linux-x64-musl` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/swc-win32-arm64-msvc` | `16.4.6` | MIT | `frontend/package-lock.json` |
-| `@next/swc-win32-x64-msvc` | `16.4.6` | MIT | `frontend/package-lock.json` |
+| `@next/env` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/eslint-plugin-next` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-darwin-arm64` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-darwin-x64` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-freebsd-wasm` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-linux-arm64-gnu` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-linux-arm64-musl` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-linux-riscv64-gnu` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-linux-x64-gnu` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-linux-x64-musl` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-webcontainers-wasm` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-win32-arm64-msvc` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/safe-image-optimization-win32-x64-msvc` | `0.0.5` | MIT | `frontend/package-lock.json` |
+| `@next/swc-darwin-arm64` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/swc-darwin-x64` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/swc-linux-arm64-gnu` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/swc-linux-arm64-musl` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/swc-linux-x64-gnu` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/swc-linux-x64-musl` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/swc-win32-arm64-msvc` | `16.5.3` | MIT | `frontend/package-lock.json` |
+| `@next/swc-win32-x64-msvc` | `16.5.3` | MIT | `frontend/package-lock.json` |
 | `@nodelib/fs.scandir` | `2.1.5` | MIT | `frontend/package-lock.json` |
 | `@nodelib/fs.stat` | `2.0.5` | MIT | `frontend/package-lock.json` |
 | `@nodelib/fs.walk` | `1.2.8` | MIT | `frontend/package-lock.json` |
 | `@nolyfill/is-core-module` | `1.0.39` | MIT | `frontend/package-lock.json` |
 | `@opentelemetry/api` | `1.10.0` | Apache-2.0 | `integrations/jira-forge/package-lock.json` |
-| `@oxc-project/types` | `0.156.0` | MIT | `frontend/package-lock.json` |
+| `@oxc-project/types` | `0.163.0` | MIT | `frontend/package-lock.json` |
 | `@popperjs/core` | `2.11.8` | MIT | `integrations/jira-forge/package-lock.json` |
-| `@rolldown/binding-android-arm-eabi` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-android-arm64` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-darwin-arm64` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-darwin-x64` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-freebsd-x64` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-linux-arm-gnueabihf` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-linux-arm64-gnu` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-linux-arm64-musl` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-linux-ppc64-gnu` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-linux-s390x-gnu` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-linux-x64-gnu` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-linux-x64-musl` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-openharmony-arm64` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-wasm32-wasi` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-win32-arm64-msvc` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/binding-win32-x64-msvc` | `1.2.19` | MIT | `frontend/package-lock.json` |
-| `@rolldown/pluginutils` | `1.1.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-android-arm-eabi` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-android-arm64` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-darwin-arm64` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-darwin-x64` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-freebsd-x64` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-linux-arm-gnueabihf` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-linux-arm64-gnu` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-linux-arm64-musl` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-linux-ppc64-gnu` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-linux-s390x-gnu` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-linux-x64-gnu` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-linux-x64-musl` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-openharmony-arm64` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-wasm32-wasi` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-win32-arm64-msvc` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/binding-win32-x64-msvc` | `1.5.1` | MIT | `frontend/package-lock.json` |
+| `@rolldown/pluginutils` | `1.1.2` | MIT | `frontend/package-lock.json` |
 | `@rtsao/scc` | `1.1.0` | MIT | `frontend/package-lock.json` |
 | `@sentry-internal/tracing` | `7.106.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `@sentry/core` | `7.106.0` | MIT | `integrations/jira-forge/package-lock.json` |
@@ -409,7 +412,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `@sentry/utils` | `7.106.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `@statsig/client-core` | `3.30.2` | ISC | `integrations/jira-forge/package-lock.json` |
 | `@statsig/js-client` | `3.30.2` | ISC | `integrations/jira-forge/package-lock.json` |
-| `@swc/helpers` | `0.5.23` | Apache-2.0 | `frontend/package-lock.json` |
+| `@swc/helpers` | `0.5.24` | Apache-2.0 | `frontend/package-lock.json` |
 | `@tailwindcss/node` | `4.3.5` | MIT | `frontend/package-lock.json` |
 | `@tailwindcss/oxide` | `4.3.5` | MIT | `frontend/package-lock.json` |
 | `@tailwindcss/oxide-android-arm64` | `4.3.5` | MIT | `frontend/package-lock.json` |
@@ -426,10 +429,9 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `@tailwindcss/oxide-win32-x64-msvc` | `4.3.5` | MIT | `frontend/package-lock.json` |
 | `@tailwindcss/postcss` | `4.3.5` | MIT | `frontend/package-lock.json` |
 | `@testing-library/dom` | `10.4.2` | MIT | `frontend/package-lock.json` |
-| `@testing-library/jest-dom` | `7.0.1` | MIT | `frontend/package-lock.json` |
+| `@testing-library/jest-dom` | `8.0.0` | MIT | `frontend/package-lock.json` |
 | `@testing-library/react` | `16.3.3` | MIT | `frontend/package-lock.json` |
 | `@tybys/wasm-util` | `0.10.3` | MIT | `frontend/package-lock.json` |
-| `@tybys/wasm-util` | `0.10.5` | MIT | `frontend/package-lock.json` |
 | `@types/aria-query` | `5.0.4` | MIT | `frontend/package-lock.json` |
 | `@types/chai` | `5.2.3` | MIT | `frontend/package-lock.json` |
 | `@types/d3-color` | `3.1.3` | MIT | `frontend/package-lock.json` |
@@ -486,13 +488,12 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `@unrs/resolver-binding-win32-arm64-msvc` | `1.13.0` | MIT | `frontend/package-lock.json` |
 | `@unrs/resolver-binding-win32-ia32-msvc` | `1.13.0` | MIT | `frontend/package-lock.json` |
 | `@unrs/resolver-binding-win32-x64-msvc` | `1.13.0` | MIT | `frontend/package-lock.json` |
-| `@vitest/mocker` | `5.1.1` | MIT | `frontend/package-lock.json` |
-| `@vitest/spy` | `5.1.1` | MIT | `frontend/package-lock.json` |
+| `@vitest/mocker` | `5.1.2` | MIT | `frontend/package-lock.json` |
+| `@vitest/spy` | `5.1.2` | MIT | `frontend/package-lock.json` |
 | `@xyflow/react` | `12.12.0` | MIT | `frontend/package-lock.json` |
 | `@xyflow/system` | `0.0.83` | MIT | `frontend/package-lock.json` |
 | `acorn` | `8.19.0` | MIT | `frontend/package-lock.json` |
 | `acorn-jsx` | `5.3.2` | MIT | `frontend/package-lock.json` |
-| `agent-base` | `7.1.4` | MIT | `frontend/package-lock.json` |
 | `aiokafka` | `Not resolved` | Apache-2.0 | `ingestion-proxy/requirements.txt` |
 | `aiokafka` | `Not resolved` | Apache-2.0 | `pipeline/requirements.txt` |
 | `ajv` | `6.15.0` | MIT | `frontend/package-lock.json` |
@@ -529,6 +530,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `balanced-match` | `4.0.4` | MIT | `frontend/package-lock.json` |
 | `balanced-match` | `4.0.4` | MIT | `integrations/jira-forge/package-lock.json` |
 | `baseline-browser-mapping` | `2.11.23` | Apache-2.0 | `frontend/package-lock.json` |
+| `bcp-47` | `3.0.1` | MIT | `frontend/package-lock.json` |
+| `bcp-47-match` | `3.0.0` | MIT | `frontend/package-lock.json` |
 | `bcrypt` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
 | `bind-event-listener` | `3.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `boolbase` | `1.0.0` | ISC | `integrations/jira-forge/package-lock.json` |
@@ -551,6 +554,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `caniuse-lite` | `1.0.30001828` | CC-BY-4.0 | `frontend/package-lock.json` |
 | `chai` | `6.3.0` | MIT | `frontend/package-lock.json` |
 | `chalk` | `4.1.2` | MIT | `frontend/package-lock.json` |
+| `character-entities` | `2.0.2` | MIT | `frontend/package-lock.json` |
 | `cheerio` | `1.2.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `cheerio-select` | `2.1.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `class-variance-authority` | `0.7.1` | Apache-2.0 | `frontend/package-lock.json` |
@@ -572,7 +576,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `css-select` | `5.2.2` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `css-what` | `8.1.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `css.escape` | `1.5.1` | MIT | `frontend/package-lock.json` |
-| `cssstyle` | `4.6.0` | MIT | `frontend/package-lock.json` |
 | `csstype` | `3.2.4` | MIT | `frontend/package-lock.json` |
 | `csstype` | `3.2.4` | MIT | `integrations/jira-forge/package-lock.json` |
 | `d3-color` | `3.1.1` | ISC | `frontend/package-lock.json` |
@@ -585,7 +588,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `d3-transition` | `3.0.2` | ISC | `frontend/package-lock.json` |
 | `d3-zoom` | `3.0.1` | ISC | `frontend/package-lock.json` |
 | `damerau-levenshtein` | `1.0.8` | BSD-2-Clause | `frontend/package-lock.json` |
-| `data-urls` | `5.0.0` | MIT | `frontend/package-lock.json` |
+| `data-urls` | `8.0.0` | MIT | `frontend/package-lock.json` |
 | `data-view-buffer` | `1.0.2` | MIT | `frontend/package-lock.json` |
 | `data-view-byte-length` | `1.0.2` | MIT | `frontend/package-lock.json` |
 | `data-view-byte-offset` | `1.0.1` | MIT | `frontend/package-lock.json` |
@@ -617,9 +620,9 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `encoding-sniffer` | `0.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `enhanced-resolve` | `5.27.0` | MIT | `frontend/package-lock.json` |
 | `entities` | `4.5.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
-| `entities` | `6.0.1` | BSD-2-Clause | `frontend/package-lock.json` |
 | `entities` | `6.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `entities` | `7.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `entities` | `9.0.0` | BSD-2-Clause | `frontend/package-lock.json` |
 | `error-ex` | `1.3.4` | MIT | `integrations/jira-forge/package-lock.json` |
 | `es-abstract` | `1.24.2` | MIT | `frontend/package-lock.json` |
 | `es-abstract-get` | `1.0.0` | MIT | `frontend/package-lock.json` |
@@ -636,7 +639,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `escape-string-regexp` | `4.0.0` | MIT | `frontend/package-lock.json` |
 | `escape-string-regexp` | `4.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `eslint` | `9.39.5` | MIT | `frontend/package-lock.json` |
-| `eslint-config-next` | `16.4.6` | MIT | `frontend/package-lock.json` |
+| `eslint-config-next` | `16.5.3` | MIT | `frontend/package-lock.json` |
 | `eslint-import-resolver-node` | `0.3.10` | MIT | `frontend/package-lock.json` |
 | `eslint-import-resolver-typescript` | `3.10.1` | ISC | `frontend/package-lock.json` |
 | `eslint-module-utils` | `2.14.0` | MIT | `frontend/package-lock.json` |
@@ -666,8 +669,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `fast-uri` | `3.1.9` | BSD-3-Clause | `integrations/jira-forge/package-lock.json` |
 | `fastapi` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `fastapi` | `Not resolved` | MIT | `ingestion-proxy/requirements.txt` |
-| `fastapi` | `0.165.0` | MIT | `kb_semantic/requirements.txt` |
-| `fastq` | `1.20.3` | ISC | `frontend/package-lock.json` |
+| `fastapi` | `0.168.1` | MIT | `kb_semantic/requirements.txt` |
+| `fastq` | `1.20.5` | ISC | `frontend/package-lock.json` |
 | `faststream` | `Not resolved` | Apache-2.0 | `ingestion-proxy/requirements.txt` |
 | `fdir` | `6.5.0` | MIT | `frontend/package-lock.json` |
 | `file-entry-cache` | `8.0.0` | MIT | `frontend/package-lock.json` |
@@ -713,15 +716,12 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `hermes-estree` | `0.25.1` | MIT | `frontend/package-lock.json` |
 | `hermes-parser` | `0.25.1` | MIT | `frontend/package-lock.json` |
 | `hoist-non-react-statics` | `3.3.2` | BSD-3-Clause | `integrations/jira-forge/package-lock.json` |
-| `html-encoding-sniffer` | `4.0.0` | MIT | `frontend/package-lock.json` |
+| `html-encoding-sniffer` | `7.0.0` | MIT | `frontend/package-lock.json` |
 | `htmlparser2` | `10.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `http-proxy-agent` | `7.0.2` | MIT | `frontend/package-lock.json` |
-| `https-proxy-agent` | `7.0.6` | MIT | `frontend/package-lock.json` |
 | `httpx` | `Not resolved` | BSD-3-Clause | `backend/requirements.txt` |
 | `httpx` | `Not resolved` | BSD-3-Clause | `pipeline/requirements.txt` |
 | `httpx` | `0.28.1` | BSD-3-Clause | `kb_semantic/requirements.txt` |
 | `httpx` | `0.28.1` | BSD-3-Clause | `kb_shared/pyproject.toml` |
-| `iconv-lite` | `0.6.3` | MIT | `frontend/package-lock.json` |
 | `iconv-lite` | `0.6.3` | MIT | `integrations/jira-forge/package-lock.json` |
 | `iframe-resizer` | `4.4.5` | MIT | `integrations/jira-forge/package-lock.json` |
 | `ignore` | `5.3.2` | MIT | `frontend/package-lock.json` |
@@ -733,6 +733,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `internal-slot` | `1.1.0` | MIT | `frontend/package-lock.json` |
 | `intl-messageformat` | `10.7.18` | BSD-3-Clause | `integrations/jira-forge/package-lock.json` |
 | `ipaddr.js` | `2.5.0` | MIT | `integrations/jira-forge/package-lock.json` |
+| `is-alphabetical` | `2.0.1` | MIT | `frontend/package-lock.json` |
+| `is-alphanumerical` | `2.0.1` | MIT | `frontend/package-lock.json` |
 | `is-array-buffer` | `3.0.5` | MIT | `frontend/package-lock.json` |
 | `is-arrayish` | `0.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `is-async-function` | `2.1.1` | MIT | `frontend/package-lock.json` |
@@ -744,6 +746,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `is-core-module` | `2.18.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `is-data-view` | `1.0.2` | MIT | `frontend/package-lock.json` |
 | `is-date-object` | `1.1.0` | MIT | `frontend/package-lock.json` |
+| `is-decimal` | `2.0.1` | MIT | `frontend/package-lock.json` |
 | `is-document.all` | `1.0.0` | MIT | `frontend/package-lock.json` |
 | `is-extglob` | `2.1.1` | MIT | `frontend/package-lock.json` |
 | `is-finalizationregistry` | `1.1.1` | MIT | `frontend/package-lock.json` |
@@ -770,7 +773,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `js-tokens` | `4.0.0` | MIT | `frontend/package-lock.json` |
 | `js-tokens` | `4.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `js-yaml` | `4.3.2` | MIT | `frontend/package-lock.json` |
-| `jsdom` | `26.1.0` | MIT | `frontend/package-lock.json` |
+| `jsdom` | `31.3.0` | MIT | `frontend/package-lock.json` |
 | `jsesc` | `3.1.0` | MIT | `frontend/package-lock.json` |
 | `jsesc` | `3.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `json-buffer` | `3.0.1` | MIT | `frontend/package-lock.json` |
@@ -805,8 +808,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `lodash.merge` | `4.6.2` | MIT | `frontend/package-lock.json` |
 | `loose-envify` | `1.4.0` | MIT | `frontend/package-lock.json` |
 | `loose-envify` | `1.4.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `lru-cache` | `10.4.3` | ISC | `frontend/package-lock.json` |
 | `lru-cache` | `11.5.3` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `lru-cache` | `11.6.4` | BlueOak-1.0.0 | `frontend/package-lock.json` |
 | `lru-cache` | `5.1.1` | ISC | `frontend/package-lock.json` |
 | `lucide-react` | `1.79.0` | ISC | `frontend/package-lock.json` |
 | `lz-string` | `1.5.0` | MIT | `frontend/package-lock.json` |
@@ -839,13 +842,13 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `ms` | `2.1.3` | MIT | `integrations/jira-forge/package-lock.json` |
 | `nanoid` | `3.3.19` | MIT | `frontend/package-lock.json` |
 | `napi-postinstall` | `0.3.8` | MIT | `frontend/package-lock.json` |
+| `napi-windows-process-start-time` | `0.1.0` | MIT | `frontend/package-lock.json` |
 | `natural-compare` | `1.4.0` | MIT | `frontend/package-lock.json` |
-| `next` | `16.4.6` | MIT | `frontend/package-lock.json` |
+| `next` | `16.5.3` | MIT | `frontend/package-lock.json` |
 | `next-themes` | `0.4.6` | MIT | `frontend/package-lock.json` |
 | `node-exports-info` | `1.6.2` | MIT | `frontend/package-lock.json` |
 | `node-releases` | `2.0.65` | MIT | `frontend/package-lock.json` |
 | `nth-check` | `2.1.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
-| `nwsapi` | `2.2.28` | MIT | `frontend/package-lock.json` |
 | `object-assign` | `4.1.1` | MIT | `frontend/package-lock.json` |
 | `object-assign` | `4.1.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `object-inspect` | `1.14.0` | MIT | `frontend/package-lock.json` |
@@ -865,10 +868,11 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `parent-module` | `1.0.1` | MIT | `frontend/package-lock.json` |
 | `parent-module` | `1.0.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `parse-json` | `5.2.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `parse5` | `7.3.0` | MIT | `frontend/package-lock.json` |
 | `parse5` | `7.3.0` | MIT | `integrations/jira-forge/package-lock.json` |
+| `parse5` | `8.1.1` | MIT | `frontend/package-lock.json` |
 | `parse5-htmlparser2-tree-adapter` | `7.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `parse5-parser-stream` | `7.1.2` | MIT | `integrations/jira-forge/package-lock.json` |
+| `parse5-parser-stream` | `8.1.1` | MIT | `frontend/package-lock.json` |
 | `path-exists` | `4.0.0` | MIT | `frontend/package-lock.json` |
 | `path-key` | `3.1.1` | MIT | `frontend/package-lock.json` |
 | `path-parse` | `1.0.7` | MIT | `frontend/package-lock.json` |
@@ -883,7 +887,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `picomatch` | `4.0.7` | MIT | `frontend/package-lock.json` |
 | `possible-typed-array-names` | `1.1.0` | MIT | `frontend/package-lock.json` |
 | `postcss` | `8.5.23` | MIT | `frontend/package-lock.json` |
-| `postcss` | `8.5.33` | MIT | `frontend/package-lock.json` |
+| `postcss` | `8.5.35` | MIT | `frontend/package-lock.json` |
 | `prelude-ls` | `1.2.1` | MIT | `frontend/package-lock.json` |
 | `pretty-format` | `27.5.1` | MIT | `frontend/package-lock.json` |
 | `prop-types` | `15.8.1` | MIT | `frontend/package-lock.json` |
@@ -909,7 +913,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `pydantic-settings` | `Not resolved` | MIT | `pipeline/requirements.txt` |
 | `PyJWT` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `pymongo` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
-| `pymongo` | `4.20.1` | Apache-2.0 | `kb_semantic/requirements.txt` |
+| `pymongo` | `4.20.3` | Apache-2.0 | `kb_semantic/requirements.txt` |
 | `pyotp` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `python-multipart` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
 | `PyYAML` | `Not resolved` | MIT | `backend/requirements.txt` |
@@ -948,14 +952,12 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `resolve-from` | `4.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `resolve-pkg-maps` | `1.0.0` | MIT | `frontend/package-lock.json` |
 | `reusify` | `1.1.0` | MIT | `frontend/package-lock.json` |
-| `rolldown` | `1.2.19` | MIT | `frontend/package-lock.json` |
+| `rolldown` | `1.5.1` | MIT | `frontend/package-lock.json` |
 | `rope-sequence` | `1.3.4` | MIT | `integrations/jira-forge/package-lock.json` |
-| `rrweb-cssom` | `0.8.0` | MIT | `frontend/package-lock.json` |
 | `run-parallel` | `1.2.0` | MIT | `frontend/package-lock.json` |
 | `safe-array-concat` | `1.1.4` | MIT | `frontend/package-lock.json` |
 | `safe-push-apply` | `1.0.0` | MIT | `frontend/package-lock.json` |
 | `safe-regex-test` | `1.1.0` | MIT | `frontend/package-lock.json` |
-| `safer-buffer` | `2.1.2` | MIT | `frontend/package-lock.json` |
 | `safer-buffer` | `2.1.2` | MIT | `integrations/jira-forge/package-lock.json` |
 | `saxes` | `6.0.0` | ISC | `frontend/package-lock.json` |
 | `scheduler` | `0.23.2` | MIT | `integrations/jira-forge/package-lock.json` |
@@ -969,7 +971,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `set-proto` | `1.0.0` | MIT | `frontend/package-lock.json` |
 | `shadcn-css` | `4.22.1` | MIT | `frontend/src/styles/shadcn-utilities.css` |
 | `shallow-equal` | `3.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `sharp` | `0.35.5` | Apache-2.0 | `frontend/package-lock.json` |
+| `sharp` | `0.35.6` | Apache-2.0 | `frontend/package-lock.json` |
 | `shebang-command` | `2.0.0` | MIT | `frontend/package-lock.json` |
 | `shebang-regex` | `3.0.0` | MIT | `frontend/package-lock.json` |
 | `side-channel` | `1.1.1` | MIT | `frontend/package-lock.json` |
@@ -978,7 +980,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `side-channel-weakmap` | `1.0.2` | MIT | `frontend/package-lock.json` |
 | `sonner` | `2.0.8` | MIT | `frontend/package-lock.json` |
 | `source-map` | `0.5.7` | BSD-3-Clause | `integrations/jira-forge/package-lock.json` |
-| `source-map-js` | `1.2.4` | BSD-3-Clause | `frontend/package-lock.json` |
+| `source-map-js` | `1.3.0` | BSD-3-Clause | `frontend/package-lock.json` |
 | `stable-hash` | `0.0.5` | MIT | `frontend/package-lock.json` |
 | `std-env` | `4.3.0` | MIT | `frontend/package-lock.json` |
 | `stop-iteration-iterator` | `1.1.0` | MIT | `frontend/package-lock.json` |
@@ -996,7 +998,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `supports-color` | `7.2.0` | MIT | `frontend/package-lock.json` |
 | `supports-preserve-symlinks-flag` | `1.0.0` | MIT | `frontend/package-lock.json` |
 | `supports-preserve-symlinks-flag` | `1.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `symbol-tree` | `3.2.4` | MIT | `frontend/package-lock.json` |
 | `tabbable` | `1.1.3` | MIT | `integrations/jira-forge/package-lock.json` |
 | `tailwind-merge` | `3.7.1` | MIT | `frontend/package-lock.json` |
 | `tailwindcss` | `4.3.5` | MIT | `frontend/package-lock.json` |
@@ -1005,12 +1006,12 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `tinybench` | `6.2.5` | MIT | `frontend/package-lock.json` |
 | `tinyexec` | `1.4.0` | MIT | `frontend/package-lock.json` |
 | `tinyglobby` | `0.2.17` | MIT | `frontend/package-lock.json` |
-| `tldts` | `6.1.86` | MIT | `frontend/package-lock.json` |
-| `tldts-core` | `6.1.86` | MIT | `frontend/package-lock.json` |
+| `tldts` | `7.6.10` | MIT | `frontend/package-lock.json` |
+| `tldts-core` | `7.6.10` | MIT | `frontend/package-lock.json` |
 | `to-regex-range` | `5.0.1` | MIT | `frontend/package-lock.json` |
 | `tokenizers` | `0.22.2` | Apache-2.0 | `kb_semantic/requirements.txt` |
-| `tough-cookie` | `5.1.2` | BSD-3-Clause | `frontend/package-lock.json` |
-| `tr46` | `5.1.1` | MIT | `frontend/package-lock.json` |
+| `tough-cookie` | `6.1.1` | BSD-3-Clause | `frontend/package-lock.json` |
+| `tr46` | `7.0.0` | MIT | `frontend/package-lock.json` |
 | `ts-api-utils` | `2.5.0` | MIT | `frontend/package-lock.json` |
 | `tsconfig-paths` | `3.15.0` | MIT | `frontend/package-lock.json` |
 | `tslib` | `2.8.1` | 0BSD | `frontend/package-lock.json` |
@@ -1027,6 +1028,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `uc.micro` | `2.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `unbox-primitive` | `1.1.0` | MIT | `frontend/package-lock.json` |
 | `undici` | `7.30.2` | MIT | `integrations/jira-forge/package-lock.json` |
+| `undici` | `8.14.1` | MIT | `frontend/package-lock.json` |
 | `undici-types` | `6.21.0` | MIT | `frontend/package-lock.json` |
 | `unrs-resolver` | `1.13.0` | MIT | `frontend/package-lock.json` |
 | `update-browserslist-db` | `1.4.0` | MIT | `frontend/package-lock.json` |
@@ -1040,17 +1042,16 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `uvicorn` | `Not resolved` | BSD-3-Clause | `backend/requirements.txt` |
 | `uvicorn` | `Not resolved` | BSD-3-Clause | `ingestion-proxy/requirements.txt` |
 | `uvicorn` | `0.54.0` | BSD-3-Clause | `kb_semantic/requirements.txt` |
-| `vite` | `8.3.8` | MIT | `frontend/package-lock.json` |
-| `vitest` | `5.1.1` | MIT | `frontend/package-lock.json` |
+| `vite` | `8.4.4` | MIT | `frontend/package-lock.json` |
+| `vitest` | `5.1.2` | MIT | `frontend/package-lock.json` |
 | `w3c-keyname` | `2.2.8` | MIT | `integrations/jira-forge/package-lock.json` |
-| `w3c-xmlserializer` | `5.0.0` | MIT | `frontend/package-lock.json` |
+| `w3c-xmlserializer` | `6.0.0` | MIT | `frontend/package-lock.json` |
 | `warning` | `4.0.3` | MIT | `integrations/jira-forge/package-lock.json` |
-| `webidl-conversions` | `7.0.0` | BSD-2-Clause | `frontend/package-lock.json` |
-| `whatwg-encoding` | `3.1.1` | MIT | `frontend/package-lock.json` |
+| `webidl-conversions` | `8.0.1` | BSD-2-Clause | `frontend/package-lock.json` |
 | `whatwg-encoding` | `3.1.1` | MIT | `integrations/jira-forge/package-lock.json` |
-| `whatwg-mimetype` | `4.0.0` | MIT | `frontend/package-lock.json` |
 | `whatwg-mimetype` | `4.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `whatwg-url` | `14.2.0` | MIT | `frontend/package-lock.json` |
+| `whatwg-mimetype` | `5.0.0` | MIT | `frontend/package-lock.json` |
+| `whatwg-url` | `17.3.2` | MIT | `frontend/package-lock.json` |
 | `which` | `2.0.2` | ISC | `frontend/package-lock.json` |
 | `which-boxed-primitive` | `1.1.1` | MIT | `frontend/package-lock.json` |
 | `which-builtin-type` | `1.2.1` | MIT | `frontend/package-lock.json` |
@@ -1058,7 +1059,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `which-typed-array` | `1.1.24` | MIT | `frontend/package-lock.json` |
 | `why-is-node-running` | `3.2.1` | MIT | `frontend/package-lock.json` |
 | `word-wrap` | `1.2.5` | MIT | `frontend/package-lock.json` |
-| `ws` | `8.23.0` | MIT | `frontend/package-lock.json` |
 | `xml-name-validator` | `5.0.0` | Apache-2.0 | `frontend/package-lock.json` |
 | `xmlchars` | `2.2.0` | MIT | `frontend/package-lock.json` |
 | `yallist` | `3.1.1` | ISC | `frontend/package-lock.json` |

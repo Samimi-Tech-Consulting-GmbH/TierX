@@ -2,9 +2,21 @@ version: 2
 updates:
   - package-ecosystem: pip
     directories: ["/backend", "/pipeline", "/ingestion-proxy", "/kb_semantic", "/kb_shared"]
+    groups:
+      pip-versions:
+        patterns: ["*"]
+      pip-security:
+        applies-to: security-updates
+        patterns: ["*"]
     schedule: {interval: weekly}
   - package-ecosystem: npm
     directories: ["/frontend", "/integrations/jira-forge", "/examples/workflow-sandbox"]
+    groups:
+      npm-versions:
+        patterns: ["*"]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
     schedule: {interval: weekly}
   - package-ecosystem: docker
     directories: ["/backend", "/pipeline", "/ingestion-proxy", "/kb_semantic", "/frontend", "/init", "/python_runner"]
@@ -14,4 +26,10 @@ updates:
     schedule: {interval: weekly}
   - package-ecosystem: github-actions
     directory: "/"
+    groups:
+      github-actions-versions:
+        patterns: ["*"]
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
     schedule: {interval: weekly}
