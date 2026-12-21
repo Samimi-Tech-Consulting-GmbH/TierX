@@ -1,5 +1,6 @@
 "use client";
 import {Launch} from "@/components/workflow-launch";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -78,6 +79,8 @@ type StudioNode = Node<
   "studio"
 >;
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
+const workflowCode = (name: string) =>
+  name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 64);
 const blank = (kind: Kind): Record<string, unknown> =>
   kind === "agent"
     ? {
@@ -588,6 +591,7 @@ export function WorkflowStudio({
 }) {
   const { user } = useAuth();
   const editorRoot = useRef<HTMLElement>(null);
+  const [creating, setCreating] = useState<Definition | null>(null);
   const [items, setItems] = useState<Definition[]>([]),
     [catalog, setCatalog] = useState<string[]>([]),
     [templates, setTemplates] = useState<Definition[]>([]);
@@ -791,8 +795,7 @@ export function WorkflowStudio({
       setBusy(false);
     }
   }
-  async function save() {
-    if (!draft) return;
+  async function persist(draft: Definition) {
     const cfg =
       draft.kind === "agent" ? JSON.parse(agentJson) : draft.configuration;
     let thumbnail: string | undefined;
@@ -819,18 +822,26 @@ export function WorkflowStudio({
         expected_version: draft.draft_version,
       },
     );
+    if (row.draft_version !== draft.draft_version + 1)
+      throw new Error("Draft changed. Reload and review before publishing.");
+    setItems((rows) => [row, ...rows.filter((r) => r.kind !== row.kind || r.code !== row.code)]);
+    return { row, thumbnail };
+  }
+  async function save() {
+    if (!draft) throw new Error("No draft selected");
+    const { row, thumbnail } = await persist(draft);
     setDraft(row);
     setAgentJson(pretty(row.configuration));
-    await load();
     setMessage(
       draft.kind !== "agent" && !thumbnail
         ? "Draft saved, but this browser could not generate a preview."
         : "Draft saved. Publish when you are ready to use it for new runs.",
     );
+    return row;
   }
   function newDefinition(template?: Definition) {
     const kind = initialKind;
-    open({
+    const initial = {
       kind,
       code: template
         ? `${template.code.slice(0, 54)}-${crypto.randomUUID().slice(0, 8)}`
@@ -841,7 +852,13 @@ export function WorkflowStudio({
       enabled: true,
       configuration: structuredClone(template?.configuration || blank(kind)),
       draft_version: 0,
-    });
+    };
+    if (kind === "workflow") {
+      setMessage("");
+      setCreating(initial);
+      return;
+    }
+    open(initial);
     setTab("settings");
   }
   if (user?.role !== UserRole.PLATFORM_ADMIN)
@@ -853,8 +870,11 @@ export function WorkflowStudio({
       setMessage("Imported. Review tenant access and resource mappings before publishing.");
     void load().catch((e) => setMessage(e.message));
   }
+  const field =
+    "mt-1 block min-h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm";
   if (!draft)
     return (
+      <>
       <ResourceLibrary
         library={initialKind}
         title={copy.title}
@@ -863,7 +883,7 @@ export function WorkflowStudio({
         importAction={initialKind !== "agent" && <PackageActions items={items} kind={initialKind} onCreated={created}/>}
         onCreate={() => newDefinition()}
         loading={loading}
-        error={message}
+        error={creating ? "" : message}
         items={items
           .filter((row) => row.kind === initialKind)
           .map((row) => ({
@@ -933,6 +953,55 @@ export function WorkflowStudio({
           )}
         </section>
       </ResourceLibrary>
+      {creating && (
+        <Dialog open onOpenChange={(visible) => {
+          if (!visible && !busy) { setCreating(null); setMessage(""); }
+        }}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto p-6 sm:max-w-lg" showCloseButton={!busy}>
+            <DialogTitle>New workflow</DialogTitle>
+            <DialogDescription>Select at least one tenant, then build your steps in the editor. The workflow starts as a draft.</DialogDescription>
+            <form className="space-y-4" onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              action(async () => {
+                const { row } = await persist({ ...creating, name: creating.name.trim() });
+                setCreating(null);
+                open(row);
+              });
+            }}>
+              <fieldset disabled={busy} className="space-y-4">
+                <label className="block">Name
+                  <input required maxLength={128} className={field} placeholder="Endpoint investigation"
+                    value={creating.name} onChange={(e) => {
+                      const name = e.target.value;
+                      setCreating({ ...creating, name, code: creating.code === workflowCode(creating.name)
+                        ? workflowCode(name) : creating.code });
+                    }} />
+                </label>
+                <label className="block">Workflow code
+                  <input required pattern="[a-z0-9][a-z0-9_\-]{0,63}" maxLength={64}
+                    title="Start with a lowercase letter or number. Only lowercase letters, numbers, underscores and hyphens are allowed."
+                    className={field + " font-mono"} value={creating.code}
+                    onChange={(e) => setCreating({ ...creating, code: e.target.value })} />
+                  <span className="text-xs text-muted-foreground">Used in workflow URLs. Cannot be changed after creation.</span>
+                </label>
+                <TenantSelection multiple value={creating.tenant_ids}
+                  onChange={(tenant_ids) => setCreating({ ...creating, tenant_ids })} />
+              </fieldset>
+              {message && <p role="alert" className="text-destructive">{message}</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" className={studioButton} disabled={busy}
+                  onClick={() => { setCreating(null); setMessage(""); }}>Cancel</button>
+                <button type="submit" className={studioPrimary}
+                  disabled={busy || !creating.name.trim() || !creating.code || !creating.tenant_ids.length}>
+                  {busy ? "Creating…" : "Create and open editor"}
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+      </>
     );
   const graph =
     draft.kind !== "agent" && isFlowGraph(draft.configuration)
@@ -940,8 +1009,7 @@ export function WorkflowStudio({
       : null;
   const node = graph?.nodes.find((n) => n.id === selected);
   const entryTrigger = graph?.nodes.find((n) => n.type === "entry")?.config.trigger;
-  const field =
-    "mt-1 block min-h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm";
+  const needsSettings = !draft.tenant_ids.length || !draft.enabled || !draft.name.trim() || !draft.code;
   const setGraph = (value: FlowGraph) =>
     setDraft({
       ...draft,
@@ -959,6 +1027,7 @@ export function WorkflowStudio({
   return (
     <section
       ref={editorRoot}
+      inert={busy}
       role={wide ? "dialog" : undefined}
       aria-modal={wide ? true : undefined}
       aria-label={wide ? "Expanded workflow editor" : undefined}
@@ -993,7 +1062,7 @@ export function WorkflowStudio({
       }}
     >
       <EditorChrome local={wide}>
-        <div className="w-full space-y-1">
+        <div className="w-full space-y-1" inert={busy}>
           <div className="flex flex-wrap items-center gap-3">
             <EditorBack
               onClick={back}
@@ -1023,38 +1092,50 @@ export function WorkflowStudio({
                 disabled={
                   busy || readOnly || invalidAgent || !draft.code || !draft.name
                 }
-                onClick={() => action(save)}
+                onClick={() => action(async () => { await save(); })}
               >
                 <Save size={15} />
                 {busy ? "Working…" : "Save draft"}
               </button>
               <button
                 className={studioPrimary}
-                disabled={busy || readOnly || !draft.draft_version || unsaved}
+                disabled={busy || readOnly || invalidAgent}
                 title={
                   unsaved
-                    ? "Save your draft before publishing"
+                    ? "Save changes and publish for new runs"
                     : "Activate an immutable version for new runs"
                 }
                 onClick={() => {
+                  if (needsSettings) {
+                    setTab("settings");
+                    setMessage(!draft.tenant_ids.length ? "Add a tenant before publishing."
+                      : !draft.enabled ? "Enable this definition before publishing."
+                      : "Enter a name and code before publishing.");
+                    return;
+                  }
                   if (
                     !confirm(
-                      "Publish this version for new runs? Existing runs keep their pinned versions.",
+                      (unsaved ? "Save changes and publish" : "Publish") +
+                        " this version for new runs? Existing runs keep their pinned versions.",
                     )
                   )
                     return;
                   action(async () => {
+                    const current = unsaved ? await save() : draft;
                     const result = await workflowRequest<{ revision: number }>(
                       "/admin/workflow-definitions/" +
                         draft.kind +
                         "/" +
-                        draft.code +
-                        "/publish",
+                        encodeURIComponent(draft.code) +
+                        "/publish?expected_version=" + current.draft_version,
                       "POST",
-                    );
+                    ).catch((error) => {
+                      throw new Error("Draft saved, but publication failed. " +
+                        (error instanceof Error ? error.message : "Check the draft and try again."));
+                    });
                     const refreshed = await load();
                     setDraft(refreshed.find((r)=>r.kind===draft.kind && r.code===draft.code)
-                      ?? { ...draft, active_revision: result.revision });
+                      ?? { ...current, active_revision: result.revision });
                     setMessage(
                       "Published v" +
                         result.revision +
@@ -1064,7 +1145,7 @@ export function WorkflowStudio({
                 }}
               >
                 <Upload size={15} />
-                Publish
+                {unsaved ? "Save & publish" : "Publish"}
               </button>
               <PackageActions items={items} kind={draft.kind} source={draft}
                 revision={readOnly ? draft.revision : undefined} onCreated={created}

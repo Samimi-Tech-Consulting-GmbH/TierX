@@ -33,7 +33,8 @@ def test_thumbnail_persists_with_draft_and_revision_not_runtime_bundle(setup, mo
     result = client.put(code, json={**request, "expected_version": 1, "thumbnail": image})
     assert result.status_code == 200 and result.json()["thumbnail"] == image
     assert client.get(path).json()["items"][0]["thumbnail"] == image
-    result = client.post(code + "/publish")
+    assert client.post(code + "/publish?expected_version=1").status_code == 409
+    result = client.post(code + "/publish?expected_version=2")
     assert result.status_code == 200
     revision = result.json()["revision"]
     assert client.get(code + "/revisions").json()["items"][0]["thumbnail"] == image

@@ -141,11 +141,14 @@ def revisions(kind: str, code: str):
 
 
 @router.post("/{kind}/{code}/publish")
-def publish(kind: str, code: str, user=Depends(require_platform_admin)):
+def publish(kind: str, code: str, user=Depends(require_platform_admin),
+            expected_version: int | None = None):
     db = platform()
     draft = db.workflow_definitions.find_one({"kind": kind, "code": code, "deleted_at": None}, {"_id": 0})
     if not draft or not draft.get("enabled"):
         raise HTTPException(404, "Enabled definition not found")
+    if expected_version is not None and draft["draft_version"] != expected_version:
+        raise HTTPException(409, "Draft changed; reload and review before publishing")
     if not isinstance(draft.get("tenant_ids"), list):
         raise HTTPException(422, "Invalid tenant access; save the draft again")
     if draft.get("import_id") and not draft["tenant_ids"]:

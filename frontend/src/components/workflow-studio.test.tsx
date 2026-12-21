@@ -17,6 +17,7 @@ import {
 import { NodeGallery, NodeFields } from "./workflow-node-kit";
 import { ReactFlow } from "@xyflow/react";
 import * as workflows from "@/lib/workflows";
+import * as api from "@/lib/api";
 import type { FlowGraph } from "@/lib/workflows";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -418,6 +419,56 @@ describe("Graph JSON import", () => {
       screen.getByRole("heading", { name: "Changed triage" }),
     ).toBeInTheDocument();
   });
+  it("creates a saved workflow from the dialog and publishes edits with one confirmation", async () => {
+    auth.user = { role: "PLATFORM_ADMIN" };
+    vi.spyOn(api, "listTenantPage").mockResolvedValue({
+      items: [{ tenant_id: "one", name: "Pilot" }], total: 1,
+    } as never);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const writes: string[] = [];
+    let row: Record<string, unknown> | undefined;
+    const request = vi.spyOn(workflows, "workflowRequest").mockImplementation(async (path, method, body) => {
+      if (method === "PUT") {
+        writes.push(path);
+        const input = body as {expected_version: number};
+        row = { ...input, code: "my-flow", kind: "workflow", draft_version: input.expected_version + 1 };
+        return row as never;
+      }
+      if (method === "POST") {
+        writes.push(path);
+        return {revision: 1} as never;
+      }
+      return {items: row ? [row] : [], node_types: [], templates: []} as never;
+    });
+    render(<WorkflowStudio />);
+    fireEvent.click(await screen.findByRole("button", {name: "Create workflow"}));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Name"), {target: {value: "My flow"}});
+    const create = screen.getByRole("button", {name: "Create and open editor"});
+    expect(create).toBeDisabled();
+    await screen.findByRole("option", {name: "Pilot"});
+    fireEvent.change(screen.getByRole("combobox", {name: "Tenant access"}), {target: {value: "one"}});
+    fireEvent.click(create);
+    expect(await screen.findByLabelText("Workflow canvas")).toBeVisible();
+    expect(screen.getByRole("button", {name: "Publish"})).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", {name: "Settings"}));
+    fireEvent.change(screen.getByLabelText("Name"), {target: {value: "Edited"}});
+    request.mockRejectedValueOnce(new Error("Save conflict"));
+    fireEvent.click(screen.getByRole("button", {name: "Save & publish"}));
+    expect(await screen.findByText("Save conflict")).toBeVisible();
+    expect(writes).toHaveLength(1);
+    request.mockImplementationOnce(async (_path, _method, body) => {
+      writes.push(_path);
+      row = { ...row, ...(body as object), draft_version: 2 };
+      return row as never;
+    }).mockRejectedValueOnce(new Error("Missing dependency"));
+    fireEvent.click(screen.getByRole("button", {name: "Save & publish"}));
+    expect(await screen.findByText(/Draft saved, but publication failed.*Missing dependency/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", {name: "Publish"}));
+    expect(await screen.findByText(/Published v1\./)).toBeVisible();
+    const path = "/admin/workflow-definitions/workflow/my-flow";
+    expect(writes).toEqual([path, path, path + "/publish?expected_version=2"]);
+  });
   it("synchronizes the agent buffer after save so publication can proceed", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
     let definition = {
@@ -467,7 +518,7 @@ describe("Graph JSON import", () => {
         }),
       },
     });
-    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save & publish" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled(),
