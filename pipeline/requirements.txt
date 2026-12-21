@@ -1,7 +1,7 @@
-aiokafka>=0.10.0
-motor>=3.3.0
-pydantic>=2.0.0
+aiokafka>=0.15.0
+motor>=3.7.1
+pydantic>=2.14.4
 pydantic-settings>=2.16.4
-httpx>=0.26.0
-cryptography>=42.0.0
+httpx>=0.29.0
+cryptography>=51.0.1
 -e ../kb_shared
