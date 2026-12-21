@@ -15,6 +15,14 @@ the canvas/agent setup from Settings, Ingestion (workflows only), Executions and
 Versions. Save draft stores edits; Publish activates an immutable revision for
 new runs. Publication and credential rotation require explicit confirmation.
 
+Save draft also stores unfinished workflows and playbooks, including disconnected
+steps and missing settings. The editor shows what needs fixing before Test run
+or Publish. Saving does not activate the graph, but tenant access and enabled
+settings take effect on save. If a save fails, keep the editor open and retry
+or download the graph JSON before leaving. Restore that graph using Canvas
+tools → Whole graph JSON / import. The download excludes library settings and
+may contain sensitive values from the canvas.
+
 Back, title, draft status, Save and Publish occupy the dashboard top bar while
 editing. Descriptions live in Settings. The platform health badge remains on
 ordinary dashboard pages, not in the editor toolbar.

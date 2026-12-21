@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from tierx_workflows.definitions import compile_bundle, validate_definition
-from tierx_workflows.graph import GraphError, NODE_TYPES, checksum
+from tierx_workflows.graph import GraphError, NODE_TYPES, checksum, validate_graph_shape
 
 from app.api.dependencies.auth import require_platform_admin
 from app.api.v2.definition_transfers import router as transfers_router
@@ -109,9 +109,20 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
         raise HTTPException(422, "Invalid immutable definition code")
     if kind == "agent" and body.thumbnail is not None:
         raise HTTPException(422, "Only workflows and playbooks support thumbnails")
-    issues = [] if kind == "workflow" and body.allow_incomplete else None
+    issues = []
     try:
-        config = validate_definition(kind, body.configuration, draft_issues=issues)
+        if kind in {"workflow", "playbook"} and body.allow_incomplete:
+            config = body.configuration
+            validate_graph_shape(config, editor_draft=True)
+            # Keep the exact canvas, even when execution validation would add defaults or fail.
+            try:
+                validate_definition(kind, config)
+            except GraphError as exc:
+                issues.append(str(exc))
+            except (TypeError, ValueError, KeyError, AttributeError, IndexError, OverflowError):
+                issues.append("Check the settings of unfinished steps.")
+        else:
+            config = validate_definition(kind, body.configuration)
         for tenant_id in set(body.tenant_ids):
             db_for(tenant_id)
     except (GraphError, TypeError, ValueError) as exc:
@@ -123,8 +134,8 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
     if kind != "agent":
         # Clear an older preview when saving without an image so it cannot misrepresent this draft.
         row["thumbnail"] = body.thumbnail
-    if kind == "workflow":
-        row["draft_issues"] = issues or []
+        row["draft_issues"] = issues
+        row["unpublished_changes"] = True
     try:
         if body.expected_version == 0:
             collection.insert_one(deepcopy(row))
@@ -206,6 +217,7 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin),
     cfg = entry(row["configuration"]) if kind == "workflow" else {}
     activation = {
         "active_revision": revision,
+        "unpublished_changes": False,
         "schedule_enabled": cfg.get("trigger") == "schedule" and cfg.get("schedule_enabled", False),
     }
     if pending:

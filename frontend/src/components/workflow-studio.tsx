@@ -70,6 +70,7 @@ export interface Definition {
   configuration: Record<string, unknown>;
   draft_version: number;
   draft_issues?: string[];
+  unpublished_changes?: boolean;
   active_revision?: number;
   revision?: number;
   provenance?: { publish_order?: { kind: Kind; code: string }[] };
@@ -707,14 +708,16 @@ export function WorkflowStudio({
     row: Definition,
     configuration: unknown = row.configuration,
   ) {
-    return pretty({
+    return JSON.stringify({
       code: row.code,
       name: row.name,
       description: row.description || "",
       enabled: row.enabled,
       tenant_ids: row.tenant_ids,
       configuration,
-    });
+    }, (_, value) => value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value);
   }
   let configuration = draft?.configuration,
     invalidAgent = false;
@@ -826,11 +829,13 @@ export function WorkflowStudio({
         configuration: cfg,
         ...(thumbnail ? { thumbnail } : {}),
         expected_version: draft.draft_version,
-        ...(draft.kind === "workflow" ? { allow_incomplete: true } : {}),
+        ...(draft.kind !== "agent" ? { allow_incomplete: true } : {}),
       },
     );
     if (row.draft_version !== draft.draft_version + 1)
       throw new Error("Draft changed. Reload and review before publishing.");
+    if (draft.kind !== "agent" && (row.kind !== draft.kind || comparable(row) !== comparable(draft)))
+      throw new Error("The server returned a different draft. Back up your graph before reloading.");
     setItems((rows) => [row, ...rows.filter((r) => r.kind !== row.kind || r.code !== row.code)]);
     return { row, thumbnail };
   }
@@ -843,11 +848,9 @@ export function WorkflowStudio({
     setSaveError("");
     setDraft(row);
     setAgentJson(pretty(row.configuration));
-    if (!row.draft_issues?.length) {
-      setSavedNotice({ row, text: draft.kind !== "agent" && !thumbnail
-        ? "Draft saved, but this browser could not generate a preview."
-        : "Draft saved." });
-    }
+    if (!row.draft_issues?.length)
+      setSavedNotice({ row, text: "Draft saved. Publish to use your changes in new runs." +
+        (draft.kind !== "agent" && !thumbnail ? " Preview unavailable." : "") });
     return row;
   }
   function newDefinition(template?: Definition) {
@@ -911,7 +914,8 @@ export function WorkflowStudio({
                     : 0) + " steps") +
               " · " +
               row.tenant_ids.length +
-              " authorized tenants",
+              " authorized tenants" +
+              (row.unpublished_changes && row.active_revision ? " · Unpublished changes" : ""),
             status: !row.enabled
               ? "Disabled"
               : row.active_revision
@@ -1094,6 +1098,8 @@ export function WorkflowStudio({
                   ? saveError ? "Not saved" : "Unsaved changes"
                   : draft.draft_issues?.length
                     ? "Incomplete draft"
+                  : draft.unpublished_changes
+                    ? "Unpublished draft"
                   : draft.active_revision
                     ? "Published v" + draft.active_revision
                     : "Draft"}
@@ -1219,11 +1225,21 @@ export function WorkflowStudio({
       {saveError && unsaved && (
         <div role="alert" className="shrink-0 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
           <strong>Draft not saved.</strong> {saveError} Your changes are still in this editor. Save again before leaving.
+          {graph && (
+            <button type="button" className="ml-2 underline" onClick={() => {
+              const url = URL.createObjectURL(new Blob([pretty(graph)], { type: "application/json" }));
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = draft.code + "-graph.json";
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}>Download graph JSON</button>
+          )}
         </div>
       )}
       {!unsaved && !readOnly && draft.draft_issues?.length ? (
         <div role="status" className="shrink-0 rounded-lg border bg-card p-3 text-sm">
-          <strong>Draft saved. Finish wiring before testing or publishing.</strong>{" "}
+          <strong>Draft saved. Fix this before testing or publishing:</strong>{" "}
           {draft.draft_issues[0]}
         </div>
       ) : null}

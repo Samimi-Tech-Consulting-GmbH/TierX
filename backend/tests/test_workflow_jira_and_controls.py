@@ -60,6 +60,31 @@ def prepare(setup, monkeypatch, trigger=None):
     return client, mongo, user
 
 
+def test_editor_saves_each_stage_without_replacing_live_workflow(setup, monkeypatch):
+    client, _, _ = prepare(setup, monkeypatch)
+    base = "/api/v2/admin/workflow-definitions"
+    path = base + "/workflow/raw"
+    nodes = [
+        {"id": "entry", "type": "entry", "config": {"trigger": "manual", "create_alert": False}},
+        {"id": "call", "type": "agent", "config": {}, "position": {"x": 321, "y": 45}},
+        {"id": "done", "type": "complete", "config": {}},
+    ]
+    for version, steps in enumerate([[], nodes[:1], nodes, nodes[::2]], start=1):
+        graph = {"format_version": "2.0", "nodes": steps, "edges": []}
+        data = {"name": "Manual", "tenant_ids": ["one"], "expected_version": version,
+                "configuration": graph, "allow_incomplete": True}
+        result = client.put(path, json=data)
+        assert result.status_code == 200, result.text
+        saved = client.get(base).json()["items"][0]
+        assert saved["configuration"] == graph and saved["draft_issues"]
+        assert saved["unpublished_changes"] and saved["active_revision"] == 1
+        assert client.post(path + "/publish").status_code == 422
+        assert client.put(path, json=data).status_code == 409
+    graph["nodes"] = nodes * 34
+    assert client.put(path, json={**data, "expected_version": 5}).status_code == 422
+    assert client.get(base).json()["items"][0]["draft_version"] == 5
+
+
 def test_missing_output_draft_survives_reopen_but_cannot_run_or_publish(setup, monkeypatch):
     client, _, _ = prepare(setup, monkeypatch)
     base = "/api/v2/admin/workflow-definitions"
@@ -89,6 +114,7 @@ def test_missing_output_draft_survives_reopen_but_cannot_run_or_publish(setup, m
     graph["edges"].append({"id": "finish", "source": "new", "target": "done"})
     assert client.put(path, json={**data, "expected_version": 2}).json()["draft_issues"] == []
     assert client.post(path + "/publish").status_code == 200
+    assert not client.get(base).json()["items"][0]["unpublished_changes"]
 
 
 @pytest.mark.parametrize("trigger", ["rest", "jira"])

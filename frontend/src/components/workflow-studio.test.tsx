@@ -494,9 +494,21 @@ describe("Graph JSON import", () => {
     save();
     expect(await screen.findByText("Draft not saved.")).toBeVisible();
     expect(screen.queryByText(/Draft saved/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "Download graph JSON"})).toBeVisible();
+    request.mockResolvedValueOnce({...row, draft_version: 3});
+    save();
+    expect(await screen.findByText(/server returned a different draft/)).toBeVisible();
     vi.spyOn(window, "confirm").mockReturnValue(false);
     fireEvent.click(screen.getByRole("button", {name: "Back to workflows"}));
     expect(screen.getByLabelText("Name")).toHaveValue("Second");
+    request.mockResolvedValueOnce({...row, name: "Second", draft_version: 3,
+      draft_issues: ["Connect the success output."]});
+    save();
+    expect(await screen.findByText(/Fix this before testing or publishing/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", {name: "Back to workflows"}));
+    fireEvent.click(screen.getByRole("button", {name: /Second/}));
+    expect(screen.getByText("Incomplete draft")).toBeVisible();
+    expect(screen.getByText(/Connect the success output/)).toBeVisible();
   });
   it("synchronizes the agent buffer after save so publication can proceed", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
