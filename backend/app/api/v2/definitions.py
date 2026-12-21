@@ -43,6 +43,7 @@ class Definition(BaseModel):
     enabled: bool = True
     configuration: dict
     expected_version: int = Field(default=0, ge=0)
+    allow_incomplete: bool = Field(default=False, exclude=True)
     thumbnail: str | None = Field(default=None, max_length=180_000)
 
     @field_validator("thumbnail")
@@ -108,8 +109,9 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
         raise HTTPException(422, "Invalid immutable definition code")
     if kind == "agent" and body.thumbnail is not None:
         raise HTTPException(422, "Only workflows and playbooks support thumbnails")
+    issues = [] if kind == "workflow" and body.allow_incomplete else None
     try:
-        config = validate_definition(kind, body.configuration)
+        config = validate_definition(kind, body.configuration, draft_issues=issues)
         for tenant_id in set(body.tenant_ids):
             db_for(tenant_id)
     except (GraphError, TypeError, ValueError) as exc:
@@ -121,6 +123,8 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
     if kind != "agent":
         # Clear an older preview when saving without an image so it cannot misrepresent this draft.
         row["thumbnail"] = body.thumbnail
+    if kind == "workflow":
+        row["draft_issues"] = issues or []
     try:
         if body.expected_version == 0:
             collection.insert_one(deepcopy(row))
@@ -149,6 +153,8 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin),
         raise HTTPException(404, "Enabled definition not found")
     if expected_version is not None and draft["draft_version"] != expected_version:
         raise HTTPException(409, "Draft changed; reload and review before publishing")
+    if draft.get("draft_issues"):
+        raise HTTPException(422, draft["draft_issues"][0])
     if not isinstance(draft.get("tenant_ids"), list):
         raise HTTPException(422, "Invalid tenant access; save the draft again")
     if draft.get("import_id") and not draft["tenant_ids"]:

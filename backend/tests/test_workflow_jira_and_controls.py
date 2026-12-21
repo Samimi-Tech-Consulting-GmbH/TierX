@@ -60,6 +60,37 @@ def prepare(setup, monkeypatch, trigger=None):
     return client, mongo, user
 
 
+def test_missing_output_draft_survives_reopen_but_cannot_run_or_publish(setup, monkeypatch):
+    client, _, _ = prepare(setup, monkeypatch)
+    base = "/api/v2/admin/workflow-definitions"
+    path = base + "/workflow/raw"
+    graph = {
+        "format_version": "2.0",
+        "nodes": [
+            {"id": "entry", "type": "entry", "config": {"trigger": "manual", "create_alert": False}},
+            {"id": "new", "type": "create_alert", "config": {
+                "source_system": "SPLUNK", "alert_type": "demo", "input_path": "trigger.input"}},
+        ],
+        "edges": [{"id": "start", "source": "entry", "target": "new"}],
+    }
+    data = {"name": "Manual", "tenant_ids": ["one"], "expected_version": 1, "configuration": graph}
+    assert client.put(path, json=data).status_code == 422
+    result = client.put(path, json={**data, "allow_incomplete": True})
+    assert result.status_code == 200, result.text
+    saved = client.get(base).json()["items"][0]
+    assert saved["configuration"] == graph
+    assert saved["draft_version"] == 2 and "Create alert" in saved["draft_issues"][0]
+    assert client.post(path + "/publish").status_code == 422
+    test = client.post("/api/v2/workflows/raw/tenants/one/test", json={
+        "confirmed": True, "request_id": "draft", "draft_version": 2, "configuration": graph})
+    assert test.status_code == 422 and "Create alert" in test.text
+    assert client.get(base).json()["items"][0]["active_revision"] == 1
+    graph["nodes"].append({"id": "done", "type": "complete", "config": {}})
+    graph["edges"].append({"id": "finish", "source": "new", "target": "done"})
+    assert client.put(path, json={**data, "expected_version": 2}).json()["draft_issues"] == []
+    assert client.post(path + "/publish").status_code == 200
+
+
 @pytest.mark.parametrize("trigger", ["rest", "jira"])
 def test_published_trigger_rejects_wrong_transport_before_accepting_input(setup, monkeypatch, trigger):
     client, mongo, _ = prepare(setup, monkeypatch, trigger)

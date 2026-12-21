@@ -182,7 +182,7 @@ def decide(context, config):
     raise GraphError("Unsupported decision operator")
 
 
-def validate_graph(graph):
+def validate_graph(graph, *, draft_issues: list[str] | None = None):
     from copy import deepcopy
     graph = deepcopy(graph)
     if not isinstance(graph, dict) or set(graph) - {
@@ -658,10 +658,18 @@ def validate_graph(graph):
                 != nid
             ):
                 raise GraphError("Unpaired join")
-        if any((nid, port) not in connections for port in required):
-            raise GraphError(f"Missing output for {nid}")
+        missing = sorted(port for port in required if (nid, port) not in connections)
+        if missing:
+            label = node.get("label") or kind.replace("_", " ").capitalize()
+            issue = f"Connect the {' and '.join(missing)} output of “{label}” to another step or an Output node."
+            if draft_issues is None:
+                raise GraphError(issue)
+            draft_issues.append(issue)
     if not any(n["type"] == "complete" for n in nodes):
-        raise GraphError("Completion node required")
+        if draft_issues is None:
+            raise GraphError("Add an Output node to finish the workflow.")
+        if not draft_issues:
+            draft_issues.append("Add an Output node to finish the workflow.")
     return graph
 
 

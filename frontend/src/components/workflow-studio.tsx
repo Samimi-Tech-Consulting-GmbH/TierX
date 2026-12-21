@@ -69,6 +69,7 @@ export interface Definition {
   tenant_ids: string[];
   configuration: Record<string, unknown>;
   draft_version: number;
+  draft_issues?: string[];
   active_revision?: number;
   revision?: number;
   provenance?: { publish_order?: { kind: Kind; code: string }[] };
@@ -592,6 +593,8 @@ export function WorkflowStudio({
   const { user } = useAuth();
   const editorRoot = useRef<HTMLElement>(null);
   const [creating, setCreating] = useState<Definition | null>(null);
+  const [saveError, setSaveError] = useState("");
+  const [savedNotice, setSavedNotice] = useState<{ row: Definition; text: string } | null>(null);
   const [items, setItems] = useState<Definition[]>([]),
     [catalog, setCatalog] = useState<string[]>([]),
     [templates, setTemplates] = useState<Definition[]>([]);
@@ -758,6 +761,8 @@ export function WorkflowStudio({
       ]);
     } else setBreadcrumbs([]);
     setDraft(structuredClone(row));
+    setSaveError("");
+    setSavedNotice(null);
     setAgentJson(pretty(row.configuration));
     setSelected(null);
     setCredential(null);
@@ -775,7 +780,7 @@ export function WorkflowStudio({
   function back() {
     if (
       unsaved &&
-      !confirm("Discard unsaved changes and return to the library?")
+      !confirm(saveError ? "Save failed. Leave and lose these changes?" : "Discard unsaved changes and return to the library?")
     )
       return;
     setDraft(null);
@@ -786,6 +791,7 @@ export function WorkflowStudio({
   }
   async function action(task: () => Promise<void>) {
     setBusy(true);
+    setSavedNotice(null);
     setMessage("");
     try {
       await task();
@@ -820,6 +826,7 @@ export function WorkflowStudio({
         configuration: cfg,
         ...(thumbnail ? { thumbnail } : {}),
         expected_version: draft.draft_version,
+        ...(draft.kind === "workflow" ? { allow_incomplete: true } : {}),
       },
     );
     if (row.draft_version !== draft.draft_version + 1)
@@ -829,14 +836,18 @@ export function WorkflowStudio({
   }
   async function save() {
     if (!draft) throw new Error("No draft selected");
-    const { row, thumbnail } = await persist(draft);
+    const { row, thumbnail } = await persist(draft).catch((error) => {
+      setSaveError(error instanceof Error ? error.message : "The server did not confirm the save.");
+      throw error;
+    });
+    setSaveError("");
     setDraft(row);
     setAgentJson(pretty(row.configuration));
-    setMessage(
-      draft.kind !== "agent" && !thumbnail
+    if (!row.draft_issues?.length) {
+      setSavedNotice({ row, text: draft.kind !== "agent" && !thumbnail
         ? "Draft saved, but this browser could not generate a preview."
-        : "Draft saved. Publish when you are ready to use it for new runs.",
-    );
+        : "Draft saved." });
+    }
     return row;
   }
   function newDefinition(template?: Definition) {
@@ -1076,11 +1087,13 @@ export function WorkflowStudio({
                 {draft.name || "New " + draft.kind}
               </h1>
             </div>
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs">
+            <span className={"rounded-full px-2.5 py-1 text-xs " + (saveError && unsaved ? "bg-destructive/10 text-destructive" : "bg-muted")}>
               {readOnly
                 ? "Read-only v" + draft.revision
                 : unsaved
-                  ? "Unsaved changes"
+                  ? saveError ? "Not saved" : "Unsaved changes"
+                  : draft.draft_issues?.length
+                    ? "Incomplete draft"
                   : draft.active_revision
                     ? "Published v" + draft.active_revision
                     : "Draft"}
@@ -1090,7 +1103,7 @@ export function WorkflowStudio({
               <button
                 className={studioButton}
                 disabled={
-                  busy || readOnly || invalidAgent || !draft.code || !draft.name
+                  busy || readOnly || !unsaved || invalidAgent || !draft.code || !draft.name
                 }
                 onClick={() => action(async () => { await save(); })}
               >
@@ -1122,6 +1135,8 @@ export function WorkflowStudio({
                     return;
                   action(async () => {
                     const current = unsaved ? await save() : draft;
+                    if (current.draft_issues?.length) return;
+                    setSavedNotice(null);
                     const result = await workflowRequest<{ revision: number }>(
                       "/admin/workflow-definitions/" +
                         draft.kind +
@@ -1130,7 +1145,7 @@ export function WorkflowStudio({
                         "/publish?expected_version=" + current.draft_version,
                       "POST",
                     ).catch((error) => {
-                      throw new Error("Draft saved, but publication failed. " +
+                      throw new Error("Publication failed. " +
                         (error instanceof Error ? error.message : "Check the draft and try again."));
                     });
                     const refreshed = await load();
@@ -1201,7 +1216,21 @@ export function WorkflowStudio({
           </ol>
         </details>
       )}
-      {message && (
+      {saveError && unsaved && (
+        <div role="alert" className="shrink-0 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
+          <strong>Draft not saved.</strong> {saveError} Your changes are still in this editor. Save again before leaving.
+        </div>
+      )}
+      {!unsaved && !readOnly && draft.draft_issues?.length ? (
+        <div role="status" className="shrink-0 rounded-lg border bg-card p-3 text-sm">
+          <strong>Draft saved. Finish wiring before testing or publishing.</strong>{" "}
+          {draft.draft_issues[0]}
+        </div>
+      ) : null}
+      {!unsaved && savedNotice?.row === draft && (
+        <p role="status" className="rounded-lg border bg-card p-3 text-sm">{savedNotice.text}</p>
+      )}
+      {message && !(unsaved && message === saveError) && (
         <p role="status" className="rounded-lg border bg-card p-3 text-sm">
           {message}
         </p>

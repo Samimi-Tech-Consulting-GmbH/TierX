@@ -22,11 +22,11 @@ def is_evidence_node(node):
     )
 
 
-def validate_definition(kind, configuration):
+def validate_definition(kind, configuration, *, draft_issues=None):
     if kind not in KINDS or not isinstance(configuration, dict):
         raise GraphError("Invalid definition kind or configuration")
     if kind != "agent":
-        graph = validate_graph(configuration)
+        graph = validate_graph(configuration, draft_issues=draft_issues)
         if graph["format_version"] != "2.0":
             raise GraphError("Shared definitions require graph format 2.0")
         if any(node["type"] in {"playbook", "enrichment_action", "knowledge_base"} for node in graph["nodes"]):

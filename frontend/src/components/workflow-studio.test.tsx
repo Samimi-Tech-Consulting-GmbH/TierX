@@ -455,7 +455,10 @@ describe("Graph JSON import", () => {
     fireEvent.change(screen.getByLabelText("Name"), {target: {value: "Edited"}});
     request.mockRejectedValueOnce(new Error("Save conflict"));
     fireEvent.click(screen.getByRole("button", {name: "Save & publish"}));
-    expect(await screen.findByText("Save conflict")).toBeVisible();
+    expect(await screen.findByText("Draft not saved.")).toBeVisible();
+    expect(screen.getByText("Not saved")).toBeVisible();
+    expect(screen.getByLabelText("Name")).toHaveValue("Edited");
+    expect(screen.queryByText(/Draft saved/)).not.toBeInTheDocument();
     expect(writes).toHaveLength(1);
     request.mockImplementationOnce(async (_path, _method, body) => {
       writes.push(_path);
@@ -463,11 +466,37 @@ describe("Graph JSON import", () => {
       return row as never;
     }).mockRejectedValueOnce(new Error("Missing dependency"));
     fireEvent.click(screen.getByRole("button", {name: "Save & publish"}));
-    expect(await screen.findByText(/Draft saved, but publication failed.*Missing dependency/)).toBeVisible();
+    expect(await screen.findByText(/Publication failed.*Missing dependency/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", {name: "Publish"}));
     expect(await screen.findByText(/Published v1\./)).toBeVisible();
     const path = "/admin/workflow-definitions/workflow/my-flow";
     expect(writes).toEqual([path, path, path + "/publish?expected_version=2"]);
+  });
+  it("removes old success feedback and preserves changes on rejected Save draft", async () => {
+    auth.user = { role: "PLATFORM_ADMIN" };
+    const row = {kind: "workflow", code: "flow", name: "Original", description: "",
+      tenant_ids: ["one"], enabled: true, configuration: graph, draft_version: 1};
+    const request = vi.spyOn(workflows, "workflowRequest").mockResolvedValue({
+      items: [row], node_types: [], templates: [],
+    });
+    render(<WorkflowStudio />);
+    fireEvent.click(await screen.findByRole("button", {name: /Original/}));
+    fireEvent.click(screen.getByRole("button", {name: "Settings"}));
+    const edit = (value: string) => fireEvent.change(screen.getByLabelText("Name"), {target: {value}});
+    const save = () => fireEvent.click(screen.getByRole("button", {name: "Save draft"}));
+    edit("First");
+    request.mockResolvedValueOnce({...row, name: "First", draft_version: 2});
+    save();
+    expect(await screen.findByText(/Draft saved/)).toBeVisible();
+    edit("Second");
+    expect(screen.queryByText(/Draft saved/)).not.toBeInTheDocument();
+    request.mockRejectedValueOnce(new Error("Invalid configuration"));
+    save();
+    expect(await screen.findByText("Draft not saved.")).toBeVisible();
+    expect(screen.queryByText(/Draft saved/)).not.toBeInTheDocument();
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", {name: "Back to workflows"}));
+    expect(screen.getByLabelText("Name")).toHaveValue("Second");
   });
   it("synchronizes the agent buffer after save so publication can proceed", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
