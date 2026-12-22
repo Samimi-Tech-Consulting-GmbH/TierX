@@ -10,7 +10,7 @@ import {
   useSelectedTenant,
 } from "@/lib/selected-tenant";
 import { TenantSwitcher } from "@/components/dashboard/tenant-switcher";
-import { ProductLinks } from "@/components/product-links";
+import { SidebarBrand, AccountMenu } from "./dashboard/account-menu";
 import {
   SettingsMenu,
   type SettingsMenuItem,
@@ -24,7 +24,6 @@ import {
   LayoutDashboard,
   Network,
   LibraryBig,
-  List,
   Plug,
   ScanSearch,
   Settings,
@@ -125,10 +124,8 @@ function settingsMenuItems(
   role: UserRole | undefined,
   tenantId: string | null,
 ): SettingsMenuItem[] {
-  const display = { href: "/preferences", label: "Display preferences", icon: List };
   if (role === UserRole.PLATFORM_ADMIN) {
     return [
-      display,
       tenantId && tenantId !== ALL_TENANTS
         ? {
             href: `/dashboard/admin/tenants/${tenantId}`,
@@ -171,7 +168,6 @@ function settingsMenuItems(
 
   if (role === UserRole.TENANT_ADMIN && tenantId) {
     return [
-      display,
       {
         href: `/dashboard/${tenantId}/settings`,
         label: "Tenant settings",
@@ -181,7 +177,7 @@ function settingsMenuItems(
     ];
   }
 
-  return role ? [display] : [];
+  return [];
 }
 
 function tenantNavItems(
@@ -269,7 +265,7 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { selectedTenantId } = useSelectedTenant();
   const role = user?.role as UserRole | undefined;
   const isPlatformAdmin = role === UserRole.PLATFORM_ADMIN;
@@ -311,18 +307,15 @@ export function Sidebar({
     items: items.filter((item) => item.group === group),
   })).filter((entry) => entry.items.length > 0);
 
-  const releaseVersion =
-    process.env.NEXT_PUBLIC_TIERX_RELEASE_VERSION ??
-    process.env.NEXT_PUBLIC_APP_RELEASE_VERSION ??
-    "development";
-  const releaseSha =
-    process.env.NEXT_PUBLIC_TIERX_RELEASE_SHA ??
-    process.env.NEXT_PUBLIC_APP_RELEASE_SHA ??
-    "development";
-
   return (
-    <aside className={cn("flex flex-col bg-sidebar text-sidebar-foreground", className)}>
+    <aside
+      className={cn(
+        "flex flex-col bg-sidebar text-sidebar-foreground",
+        className,
+      )}
+    >
       <div className="shrink-0 px-4 pt-4">
+        <SidebarBrand />
         <div className="border-b border-border pb-4">
           <TenantSwitcher onNavigate={onNavigate} placement="down" />
         </div>
@@ -331,7 +324,9 @@ export function Sidebar({
       <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5">
         {groups.map(({ group, items: groupItems }) => (
           <div key={group}>
-            <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{group}</p>
+            <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+              {group}
+            </p>
             <div className="space-y-1">
               {groupItems.map((item) => {
                 const active = navItemActive(pathname, item);
@@ -363,11 +358,7 @@ export function Sidebar({
         <div className="border-t border-border pt-3">
           <SettingsMenu items={settingsItems} onNavigate={onNavigate} />
 
-          <ProductLinks
-            version={releaseVersion}
-            sha={releaseSha}
-            onLogout={logout}
-          />
+          <AccountMenu onNavigate={onNavigate} />
         </div>
       </div>
     </aside>

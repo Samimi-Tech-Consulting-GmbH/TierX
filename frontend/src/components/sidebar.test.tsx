@@ -1,15 +1,21 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./sidebar";
 const state = vi.hoisted(() => ({
+  logout: vi.fn(),
   path: "/dashboard/admin/debug/runs/one/run",
   role: "PLATFORM_ADMIN",
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.path }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
-    user: { role: state.role, tenant_id: "one" },
-    logout: vi.fn(),
+    user: {
+      email: "pilot@example.com",
+      user_id: "one",
+      role: state.role,
+      tenant_id: "one",
+    },
+    logout: state.logout,
   }),
 }));
 vi.mock("@/lib/selected-tenant", async (original) => ({
@@ -19,14 +25,38 @@ vi.mock("@/lib/selected-tenant", async (original) => ({
 vi.mock("@/components/dashboard/tenant-switcher", () => ({
   TenantSwitcher: () => null,
 }));
-vi.mock("@/components/dashboard/settings-menu", () => ({
-  SettingsMenu: () => null,
+vi.mock("@/lib/use-platform-health", () => ({
+  usePlatformHealth: () => ({ health: { status: "HEALTHY" } }),
 }));
 vi.mock("@/components/product-links", () => ({ ProductLinks: () => null }));
 describe("Execution navigation selection", () => {
   beforeEach(() => {
     state.role = "PLATFORM_ADMIN";
     state.path = "/dashboard/admin/debug/runs/one/run";
+  });
+  it("groups personal controls in the account disclosure", () => {
+    render(<Sidebar />);
+    const button = screen.getByRole("button", { name: /Account: pilot/ });
+    fireEvent.click(button);
+    expect(screen.getByText("pilot@example.com")).toBeVisible();
+    expect(screen.getByText("Security & MFA")).toHaveAttribute(
+      "href",
+      "/account/security",
+    );
+    expect(screen.getByRole("group", { name: "Color theme" })).toBeVisible();
+    fireEvent.keyDown(button, { key: "Escape" });
+    expect(button).toHaveFocus();
+    expect(screen.queryByText("Sign out")).toBeNull();
+    fireEvent.click(button);
+    fireEvent.click(screen.getByText("Sign out"));
+    expect(state.logout).toHaveBeenCalledOnce();
+  });
+  it("shows product information in Settings for every role", () => {
+    state.role = "TENANT_VIEWER";
+    render(<Sidebar />);
+    fireEvent.click(screen.getByText("Settings"));
+    expect(screen.getByText("About TierX")).toBeVisible();
+    expect(screen.queryByText("Users")).toBeNull();
   });
   it("selects Debug, not Workflows, for an admin execution", () => {
     render(<Sidebar />);
@@ -66,9 +96,12 @@ describe("Execution navigation selection", () => {
     state.role = "TENANT_VIEWER";
     state.path = "/dashboard/one/alerts";
     render(<Sidebar />);
-    expect(
-      screen.getAllByRole("link").map((link) => link.textContent),
-    ).toEqual(["Alerts", "Clusters"]);
+    fireEvent.click(screen.getByRole("button", { name: /Read only/ }));
+    expect(screen.queryByText("Security & MFA")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Read only/ }));
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(
+      ["Alerts", "Clusters"],
+    );
     expect(screen.getByRole("link", { name: "Alerts" })).toHaveAttribute(
       "href",
       "/dashboard/one/alerts",
