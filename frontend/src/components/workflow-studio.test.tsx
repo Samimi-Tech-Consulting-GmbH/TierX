@@ -466,6 +466,30 @@ describe("Graph JSON import", () => {
       screen.getByRole("heading", { name: "Changed triage" }),
     ).toBeInTheDocument();
   });
+  it("creates a playbook draft from the library dialog and opens Flow Editor directly", async () => {
+    auth.user = { role: "PLATFORM_ADMIN" };
+    vi.spyOn(api, "listTenantPage").mockResolvedValue({
+      items: [{tenant_id:"one", name:"Pilot"}], total:1,
+    } as never);
+    const request = vi.spyOn(workflows, "workflowRequest").mockImplementation(async (_, method, body) =>
+      (method === "PUT" ? {...body as object, kind:"playbook", code:"check-host", draft_version:1}
+        : {items:[], node_types:[], templates:[]}) as never);
+    render(<WorkflowStudio initialKind="playbook" />);
+    fireEvent.click(await screen.findByRole("button", {name:"Create playbook"}));
+    expect(await screen.findByRole("dialog", {name:"New playbook"})).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Name"), {target:{value:"Check host"}});
+    expect(screen.getByLabelText(/Playbook code/)).toHaveValue("check-host");
+    const submit = screen.getByRole("button", {name:"Create and open editor"});
+    expect(submit).toBeDisabled();
+    await screen.findByRole("option", {name:"Pilot"});
+    fireEvent.change(screen.getByRole("combobox", {name:"Tenant access"}), {target:{value:"one"}});
+    fireEvent.click(submit);
+    expect(await screen.findByLabelText("Workflow canvas")).toBeVisible();
+    expect(screen.getByRole("button", {name:"Flow Editor"})).toHaveAttribute("aria-current", "page");
+    expect(request).toHaveBeenCalledWith("/admin/workflow-definitions/playbook/check-host", "PUT",
+      expect.objectContaining({expected_version:0, tenant_ids:["one"],
+        configuration:expect.objectContaining({input_capabilities:["normalization"]})}));
+  });
   it("creates a saved workflow from the dialog and publishes edits with one confirmation", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
     vi.spyOn(api, "listTenantPage").mockResolvedValue({

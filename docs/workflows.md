@@ -10,7 +10,9 @@ model profile, output schema and bounded tool allowlist.
 ## Editor experience
 
 Each library opens with search, status cards and one create action. Select an
-item to edit it; templates create an unpublished copy. The editor separates
+item to edit it; templates create an unpublished copy. For a new workflow or
+playbook, confirm the name, code and tenant access in the creation dialog.
+Create and open editor saves the draft and opens Flow Editor. The editor separates
 the canvas/agent setup from Settings, Ingestion (workflows only), Executions and
 Versions. Save draft stores edits; Publish activates an immutable revision for
 new runs. Publication and credential rotation require explicit confirmation.

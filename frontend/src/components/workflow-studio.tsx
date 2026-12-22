@@ -86,7 +86,7 @@ type StudioNode = Node<
   "studio"
 >;
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
-const workflowCode = (name: string) =>
+const definitionCode = (name: string) =>
   name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 64);
 const blank = (kind: Kind): Record<string, unknown> =>
   kind === "agent"
@@ -943,7 +943,7 @@ export function WorkflowStudio({
       configuration: structuredClone(template?.configuration || blank(kind)),
       draft_version: 0,
     };
-    if (kind === "workflow") {
+    if (kind !== "agent") {
       setMessage("");
       setCreating(initial);
       return;
@@ -1051,8 +1051,8 @@ export function WorkflowStudio({
           if (!visible && !busy) { setCreating(null); setMessage(""); }
         }}>
           <DialogContent className="max-h-[90dvh] overflow-y-auto p-6 sm:max-w-lg" showCloseButton={!busy}>
-            <DialogTitle>New workflow</DialogTitle>
-            <DialogDescription>Select at least one tenant, then build your steps in the editor. The workflow starts as a draft.</DialogDescription>
+            <DialogTitle>New {creating.kind}</DialogTitle>
+            <DialogDescription>Select at least one tenant, then build your steps in the editor. The {creating.kind} starts as a draft.</DialogDescription>
             <form className="space-y-4" onSubmit={(event) => {
               event.preventDefault();
               if (busy) return;
@@ -1067,16 +1067,18 @@ export function WorkflowStudio({
                   <input required maxLength={128} className={field} placeholder="Endpoint investigation"
                     value={creating.name} onChange={(e) => {
                       const name = e.target.value;
-                      setCreating({ ...creating, name, code: creating.code === workflowCode(creating.name)
-                        ? workflowCode(name) : creating.code });
+                      setCreating({ ...creating, name, code: creating.code === definitionCode(creating.name)
+                        ? definitionCode(name) : creating.code });
                     }} />
                 </label>
-                <label className="block">Workflow code
+                <label className="block">{creating.kind === "playbook" ? "Playbook code" : "Workflow code"}
                   <input required pattern="[a-z0-9][a-z0-9_\-]{0,63}" maxLength={64}
                     title="Start with a lowercase letter or number. Only lowercase letters, numbers, underscores and hyphens are allowed."
                     className={field + " font-mono"} value={creating.code}
                     onChange={(e) => setCreating({ ...creating, code: e.target.value })} />
-                  <span className="text-xs text-muted-foreground">Used in workflow URLs. Cannot be changed after creation.</span>
+                  <span className="text-xs text-muted-foreground">
+                    {creating.kind === "playbook" ? "Used by workflows to reference this playbook." : "Used in workflow URLs."} Cannot be changed after creation.
+                  </span>
                 </label>
                 <TenantSelection multiple value={creating.tenant_ids}
                   onChange={(tenant_ids) => setCreating({ ...creating, tenant_ids })} />
