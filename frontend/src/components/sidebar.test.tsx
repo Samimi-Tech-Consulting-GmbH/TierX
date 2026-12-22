@@ -53,10 +53,18 @@ describe("Execution navigation selection", () => {
     vi.stubEnv("NEXT_PUBLIC_TIERX_BUILD_DESCRIPTION", "v0.2.0-12-gabcdef1");
     render(<Sidebar />);
     expect(screen.getByText("TierX v0.2.0 · Dev +12")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Update available/ })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /Account: pilot/ }));
     expect(screen.getByText("pilot@example.com").parentElement).toHaveTextContent(
       "TierX v0.2.0 · Dev +12",
     );
+  });
+  it("does not label a development build as a published release", () => {
+    vi.stubEnv("NEXT_PUBLIC_TIERX_RELEASE_VERSION", "development");
+    vi.stubEnv("NEXT_PUBLIC_TIERX_BUILD_DESCRIPTION", "v0.2.1-3-gabcdef1");
+    render(<Sidebar />);
+    expect(screen.getByText("TierX v0.2.1 · Dev +3")).toBeVisible();
+    expect(screen.queryByText(/Latest version|Update available|Check unavailable/)).toBeNull();
   });
   it("shows the running version and update link without opening the account menu", () => {
     vi.stubEnv("NEXT_PUBLIC_TIERX_RELEASE_VERSION", "v0.2.0");

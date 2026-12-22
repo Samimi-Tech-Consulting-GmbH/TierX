@@ -18,7 +18,7 @@ import { TierXLogo } from "../tierx-logo";
 import { ThemeControl } from "./theme-control";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
 import { ProductLinks } from "../product-links";
-import { ReleaseStatus } from "../release-status";
+import { developmentBuild, ReleaseStatus } from "../release-status";
 
 export function SidebarBrand() {
   return (
@@ -74,10 +74,9 @@ export function AccountMenu({
     process.env.NEXT_PUBLIC_TIERX_RELEASE_SHA ??
     process.env.NEXT_PUBLIC_APP_RELEASE_SHA ??
     "development";
-  const dev = version === "development" &&
-    process.env.NEXT_PUBLIC_TIERX_BUILD_DESCRIPTION?.match(/^v?(\d+\.\d+\.\d+)-(\d+)-g[\da-f]+$/i);
+  const dev = developmentBuild(version);
   const buildLabel = dev
-    ? `v${dev[1]} · Dev +${dev[2]}`
+    ? `v${dev.base} · Dev +${dev.commits}`
     : version === "development"
       ? sha === "development"
         ? "development"
@@ -108,7 +107,7 @@ export function AccountMenu({
       <span className="font-medium" title={sha}>
         TierX {buildLabel}
       </span>
-      {version !== "development" && <ReleaseStatus installed={version} />}
+      <ReleaseStatus installed={version} />
     </div>
   );
   return (
