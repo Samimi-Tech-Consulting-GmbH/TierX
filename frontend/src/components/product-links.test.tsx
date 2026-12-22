@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductLinks } from "./product-links";
 import { useLatestRelease } from "@/lib/use-latest-release";
@@ -117,16 +111,12 @@ describe("ProductLinks", () => {
       expect(screen.queryByText("1234567")).not.toBeInTheDocument();
     },
   );
-  it("provides one icon row with accessible logout, website and repository controls", () => {
-    const logout = vi.fn();
-    render(<ProductLinks version="0.2.9" sha="abcdef1234" onLogout={logout} />);
+  it("keeps product links separate from sign out", () => {
+    render(<ProductLinks version="0.2.9" sha="abcdef1234" />);
     const row = screen.getByRole("navigation", {
-      name: "Product and session links",
+      name: "Product links",
     });
-    const button = within(row).getByRole("button", { name: "Logout" });
-    expect(button).toHaveAttribute("title", "Logout");
-    fireEvent.click(button);
-    expect(logout).toHaveBeenCalledOnce();
+    expect(within(row).queryByRole("button")).toBeNull();
     expect(within(row).getAllByRole("link")).toHaveLength(2);
     expect(
       within(row).getByRole("link", {

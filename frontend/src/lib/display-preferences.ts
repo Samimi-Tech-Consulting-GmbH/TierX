@@ -59,3 +59,34 @@ export function useLibraryLayout(library: ResourceLibraryId) {
 
   return [layout, setLayout] as const;
 }
+
+export function useDisplayName() {
+  const { user } = useAuth();
+  const key = user?.user_id
+    ? "tierx:profile-name:" + encodeURIComponent(user.user_id)
+    : null;
+  const name = useSyncExternalStore(
+    subscribe,
+    () => {
+      try {
+        return key ? localStorage.getItem(key) || "" : "";
+      } catch {
+        return "";
+      }
+    },
+    () => "",
+  );
+
+  function saveName(value: string) {
+    if (!key) return false;
+    try {
+      if (value.trim()) localStorage.setItem(key, value.trim());
+      else localStorage.removeItem(key);
+      window.dispatchEvent(new Event(changeEvent));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return [name, saveName] as const;
+}

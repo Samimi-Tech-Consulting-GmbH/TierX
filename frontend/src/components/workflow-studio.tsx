@@ -1,8 +1,10 @@
 "use client";
 import {Launch} from "@/components/workflow-launch";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { parseGraphJson } from "@/lib/workflow-graph-json";
 import Link from "next/link";
 import { executionDebugHref } from "@/lib/execution-navigation";
 import type { ModelProfileOption } from "@/lib/workflow-model-profiles";
@@ -37,6 +39,8 @@ import {
 } from "@/components/workflow-node-kit";
 import {
   Workflow,
+  SlidersHorizontal,
+  CodeXml,
   Layers,
   Maximize2,
   Minimize2,
@@ -46,11 +50,13 @@ import {
   Save,
   Upload,
 } from "lucide-react";
-import { WorkflowConnections } from "@/components/workflow-connections";
+import { edgesAfterRemoval, edgeTypes, insertStep } from "./workflow-edge";
 import { captureWorkflowThumbnail } from "@/components/workflow-thumbnail";
 import { EditorChrome } from "@/components/dashboard/editor-chrome";
+import { WorkflowIssues, type IssuePanel } from "./workflow-issues";
 import {
   ResourceLibrary,
+  PublicationTime,
   EditorBack,
   TenantSelection,
   studioButton,
@@ -68,7 +74,11 @@ export interface Definition {
   tenant_ids: string[];
   configuration: Record<string, unknown>;
   draft_version: number;
+  draft_issues?: string[];
+  unpublished_changes?: boolean;
   active_revision?: number;
+  last_published_at?: string | null;
+  published_at?: string;
   revision?: number;
   provenance?: { publish_order?: { kind: Kind; code: string }[] };
   thumbnail?: string | null;
@@ -78,6 +88,8 @@ type StudioNode = Node<
   "studio"
 >;
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
+const definitionCode = (name: string) =>
+  name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 64);
 const blank = (kind: Kind): Record<string, unknown> =>
   kind === "agent"
     ? {
@@ -340,90 +352,38 @@ export function SubflowPanel({
   );
 }
 
-export function GraphJsonEditor({
-  graph,
-  readOnly,
-  onApply,
-}: {
-  graph: FlowGraph;
-  readOnly: boolean;
-  onApply: (value: FlowGraph) => void;
-}) {
-  const serialized = pretty(graph);
-  const [base, setBase] = useState(serialized),
-    [text, setText] = useState(serialized),
-    [error, setError] = useState("");
-  if (base !== serialized && text === base) {
-    setBase(serialized);
-    setText(serialized);
-  }
-  const stale = base !== serialized;
-  return (
-    <details>
-      <summary>Whole graph JSON / import</summary>
-      <textarea
-        className="min-h-64 w-full rounded border bg-background p-2 font-mono text-sm"
-        aria-label="Graph JSON"
-        value={text}
-        readOnly={readOnly}
-        onChange={(event) => setText(event.target.value)}
-      />
-      {stale && (
-        <p role="alert">
-          The graph changed while editing JSON. Reload the current graph before
-          applying an import.
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <button
-        disabled={readOnly || stale}
-        onClick={() => {
-          try {
-            const value = JSON.parse(text);
-            if (!isFlowGraph(value)) throw new Error("Invalid graph");
-            onApply(value);
-            setBase(pretty(value));
-            setText(pretty(value));
-            setError("");
-          } catch {
-            setError("Invalid graph JSON; current graph was preserved.");
-          }
-        }}
-      >
-        Apply JSON import
-      </button>{" "}
-      <button
-        onClick={() => {
-          setBase(serialized);
-          setText(serialized);
-          setError("");
-        }}
-      >
-        Reload current graph
-      </button>
-    </details>
-  );
-}
 
 export function WorkflowCanvas({
   graph,
   onChange,
   onSelect,
   selectedId,
+  onInsert,
+  onSelectEdge,
   fill = false,
+  paletteOpen = false,
   states = {},
 }: {
   graph: FlowGraph;
   onChange?: (value: FlowGraph) => void;
   onSelect?: (node: FlowNode) => void;
   selectedId?: string | null;
+  onInsert?: (id: string) => void;
+  onSelectEdge?: () => void;
   fill?: boolean;
+  paletteOpen?: boolean;
   states?: Record<string, string>;
 }) {
   const { resolvedTheme } = useTheme();
+  const [activeEdge, setActiveEdge] = useState<string | null>(null);
+  const [hoverEdge, setHoverEdge] = useState<string | null>(null);
+  // React Flow hides unmeasured nodes and drops their handle bounds. Carry
+  // measurements across controlled position updates, never into draft JSON.
+  const [sizes, setSizes] = useState(() => new Map<string, StudioNode["measured"]>());
   const nodes: StudioNode[] = graph.nodes.map((definition, i) => ({
     id: definition.id,
     type: "studio",
+    measured: sizes.get(definition.id),
     data: {
       definition,
       state: states[definition.id],
@@ -434,6 +394,19 @@ export function WorkflowCanvas({
   }));
   const edges: Edge[] = graph.edges.map((edge) => ({
     ...edge,
+    ...(onChange ? {
+      type: "editable",
+      selected: !selectedId && activeEdge === edge.id,
+      data: {
+        show: graph.edges.length === 1 || hoverEdge === edge.id,
+        insert: onInsert && edge.sourceHandle !== "tool" && edge.targetHandle !== "tools"
+          ? () => { setActiveEdge(null); onInsert(edge.id); } : undefined,
+        remove: () => {
+          setActiveEdge(null);
+          onChange({...graph, edges: graph.edges.filter(e => e.id !== edge.id)});
+        },
+      },
+    } : {}),
     style:
       edge.sourceHandle === "tool"
         ? { strokeDasharray: "5 4", stroke: "var(--tx-context)" }
@@ -457,7 +430,7 @@ export function WorkflowCanvas({
   }
   return (
     <div
-      className={`${fill ? "h-full min-h-0" : "h-[550px]"} min-w-0 rounded-xl border bg-muted/20`}
+      className={`${fill ? "h-full min-h-0" : "h-[550px]"} min-w-0 overflow-hidden rounded-xl border bg-muted/20`}
       aria-label="Workflow canvas"
     >
       <ReactFlow
@@ -465,13 +438,32 @@ export function WorkflowCanvas({
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        deleteKeyCode={onChange ? ["Backspace", "Delete"] : null}
+        onEdgeMouseEnter={(_, edge) => setHoverEdge(edge.id)}
+        onEdgeMouseLeave={() => setHoverEdge(null)}
+        onPaneClick={() => setActiveEdge(null)}
+        onEdgeClick={onChange ? (_, edge) => {
+          onSelectEdge?.();
+          setActiveEdge(edge.id);
+        } : undefined}
         fitView
         nodesDraggable={Boolean(onChange)}
         nodesConnectable={Boolean(onChange)}
         edgesReconnectable={Boolean(onChange)}
         onConnect={connect}
-        onNodeClick={(_, selected) => onSelect?.(selected.data.definition)}
+        onNodeClick={(_, selected) => { setActiveEdge(null); onSelect?.(selected.data.definition); }}
         onNodesChange={(changes) => {
+          if (changes.some(change => change.type === "dimensions" || change.type === "remove")) {
+            setSizes(previous => {
+              const next = new Map(previous);
+              for (const change of changes) {
+                if (change.type === "dimensions" && change.dimensions) next.set(change.id, change.dimensions);
+                if (change.type === "remove") next.delete(change.id);
+              }
+              return next;
+            });
+          }
           if (!onChange) return;
           const edits = changes.filter(
             (change) => change.type === "position" || change.type === "remove",
@@ -485,12 +477,21 @@ export function WorkflowCanvas({
               ...n.data.definition,
               position: n.position,
             })),
-            edges: graph.edges.filter(
-              (e) => ids.has(e.source) && ids.has(e.target),
-            ),
+            edges: edits.some(edit => edit.type === "remove")
+              ? edgesAfterRemoval(graph, ids)
+              : graph.edges,
           });
         }}
         onEdgesChange={(changes) => {
+          if (!onChange) return;
+          for (const change of changes) {
+            if (change.type === "select" && change.selected) {
+              setActiveEdge(change.id);
+              onSelectEdge?.();
+            } else if (change.type === "remove" || change.type === "select") {
+              setActiveEdge(current => current === change.id ? null : current);
+            }
+          }
           const edits = changes.filter((change) => change.type !== "select");
           if (!edits.length) return;
           onChange?.({
@@ -506,7 +507,10 @@ export function WorkflowCanvas({
         }}
       >
         <Background />
-        <Controls className="!border-border !shadow-lg [&>button]:!border-border [&>button]:!bg-card [&>button]:!text-foreground [&_svg]:!fill-current" />
+        <Controls
+          position={paletteOpen ? "bottom-right" : "bottom-left"}
+          className="!border-border !shadow-lg [&>button]:!border-border [&>button]:!bg-card [&>button]:!text-foreground [&_svg]:!fill-current"
+        />
       </ReactFlow>
     </div>
   );
@@ -536,6 +540,28 @@ export function isFlowGraph(value: unknown): value is FlowGraph {
     )
   );
 }
+// Existing saved drafts and live validation both return the internal step ID.
+export function describeDraftIssue(issue: string, graph: FlowGraph | null) {
+  const match = /^Missing required upstream stage for (.+)$/.exec(issue);
+  if (!match || !graph) return issue;
+  const step = graph.nodes.find(n => n.id === match[1]);
+  if (!step) return "A step is missing required input. Check the connections before testing again.";
+  const name = step.label?.trim() || NODE_DESIGN[step.type]?.title || "This step";
+  if (graph.format_version !== "2.0") return `Check the steps before “${name}”. A required input is missing.`;
+  if (["validation", "normalization", "persist_analysis"].includes(step.type)) {
+    return `“${name}” needs an alert. Add Create alert before it or set the entry’s Run mode to Create alert.`;
+  }
+  const input = graph.edges.filter(edge => edge.target === step.id && edge.sourceHandle !== "tool");
+  const source = input.length === 1 && graph.nodes.find(n => n.id === input[0].source);
+  const from = source && (source.label?.trim() || NODE_DESIGN[source.type]?.title);
+  const reason = step.type === "fingerprint"
+    ? `“${name}” needs normalized fields to identify repeated alerts.`
+    : `“${name}” needs normalized alert fields.`;
+  return reason + (from && source && source.type !== "normalization"
+    ? ` Click + on the line from “${from}” to “${name}” and choose Normalize.`
+    : ` Add Normalize on every path leading to “${name}”.`);
+}
+
 const libraryCopy = {
   workflow: {
     title: "Workflows",
@@ -553,7 +579,7 @@ const libraryCopy = {
       "Specialist investigators with a model, instructions, approved tools, and clear limits.",
   },
 };
-type StudioTab = "editor" | "settings" | "entry" | "history" | "versions";
+type StudioTab = "editor" | "code" | "settings" | "entry" | "history" | "versions";
 
 function upstreamFieldPaths(graph: FlowGraph, nodeId: string): string[] {
   const upstream = new Set<string>();
@@ -581,6 +607,36 @@ type RunRow = {
   definition_ref?: string;
 };
 
+function HistoryList<T>({ path, label, children }: {
+  path: string;
+  label: string;
+  children: (items: T[]) => React.ReactNode;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ items: T[] } | { error: string } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    workflowRequest<{ items: T[] }>(path, "GET", undefined, signal)
+      .then(({ items }) => { if (!signal.aborted) setResult({ items }); })
+      .catch(error => {
+        if (!signal.aborted) setResult({ error: error instanceof Error ? error.message : "Request failed" });
+      });
+    return () => controller.abort();
+  }, [path, attempt]);
+  return (
+    <>
+      <button className={studioButton} disabled={!result}
+        onClick={() => { setResult(null); setAttempt(value => value + 1); }}>
+        {!result ? "Loading " : "error" in result ? "Retry " : "Refresh "}{label}
+      </button>
+      {result && ("error" in result
+        ? <p role="alert" className="text-sm text-destructive">{result.error}</p>
+        : children(result.items))}
+    </>
+  );
+}
+
 export function WorkflowStudio({
   initialKind = "workflow",
 }: {
@@ -588,18 +644,25 @@ export function WorkflowStudio({
 }) {
   const { user } = useAuth();
   const editorRoot = useRef<HTMLElement>(null);
+  const [creating, setCreating] = useState<Definition | null>(null);
+  const [saveError, setSaveError] = useState("");
+  const [pendingTab, setPendingTab] = useState<StudioTab | null>(null);
+  const [savedNotice, setSavedNotice] = useState<{ row: Definition; text: string } | null>(null);
   const [items, setItems] = useState<Definition[]>([]),
     [catalog, setCatalog] = useState<string[]>([]),
     [templates, setTemplates] = useState<Definition[]>([]);
   const [draft, setDraft] = useState<Definition | null>(null),
     [selected, setSelected] = useState<string | null>(null);
   const [agentJson, setAgentJson] = useState("{}"),
-    [nodeJson, setNodeJson] = useState("{}"),
+    [graphText, setGraphText] = useState<string | null>(null),
+    [code, setCode] = useState<{text: string; error: string} | null>(null),
     [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true),
     [wide, setWide] = useState(false);
-  const [palette, setPalette] = useState(false),
+  const [panel, setPanel] = useState<IssuePanel>(null);
+  const [actionError, setActionError] = useState("");
+  const [palette, setPalette] = useState<boolean | string>(false),
     [showTemplates, setShowTemplates] = useState(false),
     [tab, setTab] = useState<StudioTab>("editor");
   const [profiles, setProfiles] = useState<ModelProfileOption[]>([]),
@@ -608,8 +671,7 @@ export function WorkflowStudio({
     { code: string; name: string }[]
   >([]);
   const [jiraDirect, setJiraDirect] = useState<JiraDirectConnection[]>([]);
-  const [versions, setVersions] = useState<Definition[]>([]),
-    [readOnly, setReadOnly] = useState(false),
+  const [readOnly, setReadOnly] = useState(false),
     [breadcrumbs, setBreadcrumbs] = useState<Definition[]>([]);
   const [entryTenant, setEntryTenant] = useState(""),
     [jiraConnections, setJiraConnections] = useState("");
@@ -618,9 +680,7 @@ export function WorkflowStudio({
     path: string;
     jira_path: string;
   } | null>(null);
-  const [runTenant, setRunTenant] = useState(""),
-    [runRows, setRunRows] = useState<RunRow[]>([]),
-    [runsLoaded, setRunsLoaded] = useState(false);
+  const [runTenant, setRunTenant] = useState("");
   useEffect(() => {
     if (!wide) return;
     const previous = document.activeElement;
@@ -700,14 +760,16 @@ export function WorkflowStudio({
     row: Definition,
     configuration: unknown = row.configuration,
   ) {
-    return pretty({
+    return JSON.stringify({
       code: row.code,
       name: row.name,
       description: row.description || "",
       enabled: row.enabled,
       tenant_ids: row.tenant_ids,
       configuration,
-    });
+    }, (_, value) => value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value);
   }
   let configuration = draft?.configuration,
     invalidAgent = false;
@@ -724,10 +786,15 @@ export function WorkflowStudio({
       invalidAgent = true;
     }
   }
+  const parsed = useMemo(() => tab === "code"
+    ? parseGraphJson(graphText ?? pretty(draft?.configuration), NODE_DESIGN)
+    : null, [tab, graphText, draft?.configuration]);
+  if (parsed?.graph) configuration = parsed.graph as unknown as Record<string, unknown>;
+  const invalidStep = !!code?.error;
   const unsaved = Boolean(
     draft &&
     !readOnly &&
-    (!saved ||
+    (invalidStep || (graphText !== null && !!parsed?.error) || !saved ||
       invalidAgent ||
       comparable(draft, configuration) !== comparable(saved)),
   );
@@ -739,6 +806,16 @@ export function WorkflowStudio({
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [unsaved]);
+  const notice = draft && (message || (!unsaved && savedNotice?.row === draft && savedNotice.text));
+  const clearNotice = useCallback(() => {
+    setMessage("");
+    setSavedNotice(null);
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(clearNotice, 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice, clearNotice]);
   function open(row: Definition, nested = false) {
     if (!nested && unsaved && !confirm("Discard unsaved changes?")) return;
     if (nested && draft) {
@@ -753,11 +830,16 @@ export function WorkflowStudio({
         { ...structuredClone(draft), configuration: configuration! },
       ]);
     } else setBreadcrumbs([]);
+    setPanel(null);
+    setActionError("");
+    setGraphText(null);
     setDraft(structuredClone(row));
+    setSaveError("");
+    setSavedNotice(null);
     setAgentJson(pretty(row.configuration));
     setSelected(null);
+    setCode(null);
     setCredential(null);
-    setVersions([]);
     setReadOnly(false);
     setWide(false);
     setPalette(false);
@@ -765,16 +847,17 @@ export function WorkflowStudio({
     setMessage("");
     setEntryTenant(row.tenant_ids[0] || "");
     setRunTenant(row.tenant_ids[0] || "");
-    setRunRows([]);
-    setRunsLoaded(false);
   }
   function back() {
     if (
       unsaved &&
-      !confirm("Discard unsaved changes and return to the library?")
+      !confirm(saveError ? "Save failed. Leave and lose these changes?" : "Discard unsaved changes and return to the library?")
     )
       return;
     setDraft(null);
+    setGraphText(null);
+    setTab("editor");
+    setCode(null);
     setBreadcrumbs([]);
     setWide(false);
     setCredential(null);
@@ -782,17 +865,23 @@ export function WorkflowStudio({
   }
   async function action(task: () => Promise<void>) {
     setBusy(true);
+    setActionError("");
+    setPanel(null);
+    setSavedNotice(null);
     setMessage("");
     try {
       await task();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Request failed");
+      const error = e instanceof Error ? e.message : "Request failed";
+      if (draft) {
+        setActionError(error);
+        setPanel("open");
+      } else setMessage(error);
     } finally {
       setBusy(false);
     }
   }
-  async function save() {
-    if (!draft) return;
+  async function persist(draft: Definition) {
     const cfg =
       draft.kind === "agent" ? JSON.parse(agentJson) : draft.configuration;
     let thumbnail: string | undefined;
@@ -817,20 +906,39 @@ export function WorkflowStudio({
         configuration: cfg,
         ...(thumbnail ? { thumbnail } : {}),
         expected_version: draft.draft_version,
+        ...(draft.kind !== "agent" ? { allow_incomplete: true } : {}),
       },
     );
+    if (row.draft_version !== draft.draft_version + 1)
+      throw new Error("Draft changed. Reload and review before publishing.");
+    if (draft.kind !== "agent" && (row.kind !== draft.kind || comparable(row) !== comparable(draft)))
+      throw new Error("The server returned a different draft. Back up your graph before reloading.");
+    setItems((rows) => [row, ...rows.filter((r) => r.kind !== row.kind || r.code !== row.code)]);
+    return { row, thumbnail };
+  }
+  async function save(publishing = false) {
+    if (!draft) throw new Error("No draft selected");
+    if (parsed?.error) throw new Error(parsed.error);
+    const { row, thumbnail } = await persist(parsed ? { ...draft, configuration: configuration! } : draft).catch((error) => {
+      setSaveError(error instanceof Error ? error.message : "The server did not confirm the save.");
+      throw error;
+    });
+    setSaveError("");
+    setGraphText(null);
     setDraft(row);
     setAgentJson(pretty(row.configuration));
-    await load();
-    setMessage(
-      draft.kind !== "agent" && !thumbnail
-        ? "Draft saved, but this browser could not generate a preview."
-        : "Draft saved. Publish when you are ready to use it for new runs.",
-    );
+    if (row.draft_issues?.length) {
+      if (publishing || row.draft_issues.some(issue => !draft.draft_issues?.includes(issue)))
+        setPanel("preview");
+      else setSavedNotice({row, text: "Draft saved. Existing warnings remain."});
+    } else
+      setSavedNotice({ row, text: "Draft saved. Publish to use your changes in new runs." +
+        (draft.kind !== "agent" && !thumbnail ? " Preview unavailable." : "") });
+    return row;
   }
   function newDefinition(template?: Definition) {
     const kind = initialKind;
-    open({
+    const initial = {
       kind,
       code: template
         ? `${template.code.slice(0, 54)}-${crypto.randomUUID().slice(0, 8)}`
@@ -841,7 +949,13 @@ export function WorkflowStudio({
       enabled: true,
       configuration: structuredClone(template?.configuration || blank(kind)),
       draft_version: 0,
-    });
+    };
+    if (kind !== "agent") {
+      setMessage("");
+      setCreating(initial);
+      return;
+    }
+    open(initial);
     setTab("settings");
   }
   if (user?.role !== UserRole.PLATFORM_ADMIN)
@@ -853,8 +967,11 @@ export function WorkflowStudio({
       setMessage("Imported. Review tenant access and resource mappings before publishing.");
     void load().catch((e) => setMessage(e.message));
   }
+  const field =
+    "mt-1 block min-h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm";
   if (!draft)
     return (
+      <>
       <ResourceLibrary
         library={initialKind}
         title={copy.title}
@@ -863,7 +980,7 @@ export function WorkflowStudio({
         importAction={initialKind !== "agent" && <PackageActions items={items} kind={initialKind} onCreated={created}/>}
         onCreate={() => newDefinition()}
         loading={loading}
-        error={message}
+        error={creating ? "" : message}
         items={items
           .filter((row) => row.kind === initialKind)
           .map((row) => ({
@@ -880,12 +997,15 @@ export function WorkflowStudio({
                     : 0) + " steps") +
               " · " +
               row.tenant_ids.length +
-              " authorized tenants",
+              " authorized tenants" +
+              (row.unpublished_changes && row.active_revision ? " · Unpublished changes" : ""),
             status: !row.enabled
               ? "Disabled"
               : row.active_revision
-                ? "Published v" + row.active_revision
+                ? "Published"
                 : "Draft",
+            version: row.active_revision,
+            publishedAt: row.last_published_at,
             onOpen: () => open(row),
             actions: <PackageActions items={items} kind={row.kind} source={row}
               revision={row.active_revision} onOpen={()=>open(row)} onCreated={created}
@@ -933,22 +1053,84 @@ export function WorkflowStudio({
           )}
         </section>
       </ResourceLibrary>
+      {creating && (
+        <Dialog open onOpenChange={(visible) => {
+          if (!visible && !busy) { setCreating(null); setMessage(""); }
+        }}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto p-6 sm:max-w-lg" showCloseButton={!busy}>
+            <DialogTitle>New {creating.kind}</DialogTitle>
+            <DialogDescription>Select at least one tenant, then build your steps in the editor. The {creating.kind} starts as a draft.</DialogDescription>
+            <form className="space-y-4" onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              action(async () => {
+                const { row } = await persist({ ...creating, name: creating.name.trim() });
+                setCreating(null);
+                open(row);
+              });
+            }}>
+              <fieldset disabled={busy} className="space-y-4">
+                <label className="block">Name
+                  <input required maxLength={128} className={field} placeholder="Endpoint investigation"
+                    value={creating.name} onChange={(e) => {
+                      const name = e.target.value;
+                      setCreating({ ...creating, name, code: creating.code === definitionCode(creating.name)
+                        ? definitionCode(name) : creating.code });
+                    }} />
+                </label>
+                <label className="block">{creating.kind === "playbook" ? "Playbook code" : "Workflow code"}
+                  <input required pattern="[a-z0-9][a-z0-9_\-]{0,63}" maxLength={64}
+                    title="Start with a lowercase letter or number. Only lowercase letters, numbers, underscores and hyphens are allowed."
+                    className={field + " font-mono"} value={creating.code}
+                    onChange={(e) => setCreating({ ...creating, code: e.target.value })} />
+                  <span className="text-xs text-muted-foreground">
+                    {creating.kind === "playbook" ? "Used by workflows to reference this playbook." : "Used in workflow URLs."} Cannot be changed after creation.
+                  </span>
+                </label>
+                <TenantSelection multiple value={creating.tenant_ids}
+                  onChange={(tenant_ids) => setCreating({ ...creating, tenant_ids })} />
+              </fieldset>
+              {message && <p role="alert" className="text-destructive">{message}</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" className={studioButton} disabled={busy}
+                  onClick={() => { setCreating(null); setMessage(""); }}>Cancel</button>
+                <button type="submit" className={studioPrimary}
+                  disabled={busy || !creating.name.trim() || !creating.code || !creating.tenant_ids.length}>
+                  {busy ? "Creating…" : "Create and open editor"}
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+      </>
     );
   const graph =
     draft.kind !== "agent" && isFlowGraph(draft.configuration)
       ? draft.configuration
       : null;
+  const warnings = !unsaved && !readOnly
+    ? [...new Set(draft.draft_issues ?? [])].map(issue => describeDraftIssue(issue, graph)) : [];
+  const status = readOnly ? "Read-only"
+    : unsaved ? saveError ? "Not saved" : "Unsaved changes"
+    : draft.unpublished_changes || warnings.length ? "Unpublished draft"
+    : draft.active_revision ? "Published" : "Draft";
+  const version = readOnly ? draft.revision : draft.active_revision;
+  const errors = [
+    actionError !== saveError && actionError,
+    parsed?.error, code?.error, invalidAgent && "Fix the agent JSON before saving.",
+  ].filter((error): error is string => !!error);
   const node = graph?.nodes.find((n) => n.id === selected);
   const entryTrigger = graph?.nodes.find((n) => n.type === "entry")?.config.trigger;
-  const field =
-    "mt-1 block min-h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm";
+  const needsSettings = !draft.tenant_ids.length || !draft.enabled || !draft.name.trim() || !draft.code;
   const setGraph = (value: FlowGraph) =>
     setDraft({
       ...draft,
       configuration: value as unknown as Record<string, unknown>,
     });
   const tabs: { key: StudioTab; label: string }[] = [
-    { key: "editor", label: draft.kind === "agent" ? "Agent setup" : "Editor" },
+    { key: "editor", label: draft.kind === "agent" ? "Agent setup" : "Flow Editor" },
+    ...(graph ? [{ key: "code" as const, label: "Code Editor" }] : []),
     { key: "settings", label: "Settings" },
     ...(draft.kind === "workflow"
       && entryTrigger!=="manual" && entryTrigger!=="schedule" ? [{ key: "entry" as const, label: "Ingestion" }]
@@ -956,9 +1138,54 @@ export function WorkflowStudio({
     { key: "history", label: "Executions" },
     { key: "versions", label: "Versions" },
   ];
+  const destination = tabs.find(t => t.key === pendingTab);
+  const publishOrder = !draft.active_revision && !readOnly ? draft.provenance?.publish_order : undefined;
+  const checklist = publishOrder?.length ? (
+    <section className="mt-3 border-t pt-3">
+      <h3 className="font-medium">Publication checklist</h3>
+      <p className="text-xs text-muted-foreground">Publish dependencies first, in this order.</p>
+      <ol className="mt-2 list-inside list-decimal space-y-1">
+        {publishOrder.map(({ kind, code }) => {
+          const row = items.find((r) => r.kind === kind && r.code === code);
+          return (
+            <li key={kind + ":" + code}>
+              <button className="break-all text-left text-primary disabled:text-muted-foreground"
+                disabled={!row || row === saved || busy || unsaved}
+                onClick={() => row && open(row, true)}>{kind}: {code}</button>
+              {" · "}{!row ? "Unavailable" : !row.enabled ? "Disabled" :
+                row.active_revision ? "Published v" + row.active_revision : "Draft"}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  ) : null;
+  const switchBlocker = code?.error ? "Fix the step before saving: " + code.error
+    : invalidAgent ? "Fix the agent JSON before saving."
+    : parsed?.error
+    ? "Fix the graph JSON before saving: " + parsed.error
+    : !draft.code || !draft.name.trim() ? "Enter a name and code in Settings before saving." : null;
+  function requestTab(next: StudioTab) {
+    if (next === tab || busy) return;
+    if (unsaved) setPendingTab(next);
+    else switchTab(next);
+  }
+  function switchTab(next: StudioTab) {
+    if (tab === "code" || next === "code") {
+      setSelected(null);
+      setCode(null);
+      setGraphText(null);
+      setPalette(false);
+      setWide(false);
+      setMessage("");
+    }
+    setTab(next);
+    setCredential(null);
+  }
   return (
     <section
       ref={editorRoot}
+      inert={busy}
       role={wide ? "dialog" : undefined}
       aria-modal={wide ? true : undefined}
       aria-label={wide ? "Expanded workflow editor" : undefined}
@@ -968,9 +1195,12 @@ export function WorkflowStudio({
           : "flex h-full min-h-0 flex-col gap-3 p-3"
       }
       onKeyDown={(event) => {
+        if (pendingTab) return;
         if (event.key === "Escape") {
           event.stopPropagation();
-          if (selected) setSelected(null);
+          if (panel) { setPanel(null); return; }
+          if (invalidStep) return;
+          if (selected) { setSelected(null); setCode(null); }
           else if (palette) setPalette(false);
           else setWide(false);
         }
@@ -993,68 +1223,99 @@ export function WorkflowStudio({
       }}
     >
       <EditorChrome local={wide}>
-        <div className="w-full space-y-1">
+        <div className="w-full space-y-1" inert={busy}>
           <div className="flex flex-wrap items-center gap-3">
             <EditorBack
               onClick={back}
               label={"Back to " + copy.title.toLowerCase()}
             />
-            <div className="min-w-0 flex-1">
-              <h1
-                className="truncate text-base font-semibold sm:text-lg"
-                title={draft.name}
-              >
-                {draft.name || "New " + draft.kind}
-              </h1>
+            <div className="min-w-60 flex-1">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-base font-semibold sm:text-lg" title={draft.name}>
+                  {draft.name || "New " + draft.kind}
+                </h1>
+                {version && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums">v{version}</span>}
+              </div>
+              <p className="truncate text-xs text-muted-foreground">
+                {readOnly ? "Published" : "Last published"}: <PublicationTime version={version}
+                  at={readOnly ? draft.published_at : draft.last_published_at} />
+              </p>
             </div>
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs">
-              {readOnly
-                ? "Read-only v" + draft.revision
-                : unsaved
-                  ? "Unsaved changes"
-                  : draft.active_revision
-                    ? "Published v" + draft.active_revision
-                    : "Draft"}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className={"inline-flex w-36 justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs " +
+                (status === "Published" ? "bg-success-container text-on-success-container" :
+                  saveError && unsaved ? "bg-destructive/10 text-destructive" : "bg-muted")}>
+                {status}
+              </span>
+              <WorkflowIssues panel={panel} setPanel={setPanel} errors={errors} warnings={warnings}
+                checklist={checklist}
+                saveError={unsaved ? saveError : ""}
+                download={graph && <button type="button" className="mt-2 block underline" onClick={() => {
+                  const url = URL.createObjectURL(new Blob([graphText ?? pretty(graph)], { type: "application/json" }));
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = draft.code + "-graph.json";
+                  link.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }}>Download graph JSON</button>} />
+            </div>
             <div className="flex flex-wrap gap-2">
-              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft}/>}
+              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft} disabled={invalidStep || (!!parsed && unsaved)} describeError={error => describeDraftIssue(error, graph)}/>}
               <button
                 className={studioButton}
                 disabled={
-                  busy || readOnly || invalidAgent || !draft.code || !draft.name
+                  busy || readOnly || !unsaved || invalidStep || invalidAgent || !!parsed?.error || !draft.code || !draft.name
                 }
-                onClick={() => action(save)}
+                onClick={() => action(async () => { await save(); })}
               >
                 <Save size={15} />
                 {busy ? "Working…" : "Save draft"}
               </button>
               <button
                 className={studioPrimary}
-                disabled={busy || readOnly || !draft.draft_version || unsaved}
+                disabled={busy || readOnly || invalidStep || invalidAgent || (!!parsed && unsaved)}
                 title={
                   unsaved
-                    ? "Save your draft before publishing"
+                    ? "Save changes and publish for new runs"
                     : "Activate an immutable version for new runs"
                 }
                 onClick={() => {
+                  if (warnings.length) {
+                    setPanel("open");
+                    return;
+                  }
+                  if (needsSettings) {
+                    requestTab("settings");
+                    setMessage(!draft.tenant_ids.length ? "Add a tenant before publishing."
+                      : !draft.enabled ? "Enable this definition before publishing."
+                      : "Enter a name and code before publishing.");
+                    return;
+                  }
                   if (
                     !confirm(
-                      "Publish this version for new runs? Existing runs keep their pinned versions.",
+                      (unsaved ? "Save changes and publish" : "Publish") +
+                        " this version for new runs? Existing runs keep their pinned versions.",
                     )
                   )
                     return;
                   action(async () => {
+                    const current = unsaved ? await save(true) : draft;
+                    if (current.draft_issues?.length) return;
+                    setSavedNotice(null);
                     const result = await workflowRequest<{ revision: number }>(
                       "/admin/workflow-definitions/" +
                         draft.kind +
                         "/" +
-                        draft.code +
-                        "/publish",
+                        encodeURIComponent(draft.code) +
+                        "/publish?expected_version=" + current.draft_version,
                       "POST",
-                    );
+                    ).catch((error) => {
+                      throw new Error("Publication failed. " +
+                        (error instanceof Error ? error.message : "Check the draft and try again."));
+                    });
                     const refreshed = await load();
                     setDraft(refreshed.find((r)=>r.kind===draft.kind && r.code===draft.code)
-                      ?? { ...draft, active_revision: result.revision });
+                      ?? { ...current, active_revision: result.revision });
                     setMessage(
                       "Published v" +
                         result.revision +
@@ -1064,7 +1325,7 @@ export function WorkflowStudio({
                 }}
               >
                 <Upload size={15} />
-                Publish
+                {unsaved ? "Save & publish" : "Publish"}
               </button>
               <PackageActions items={items} kind={draft.kind} source={draft}
                 revision={readOnly ? draft.revision : undefined} onCreated={created}
@@ -1101,28 +1362,10 @@ export function WorkflowStudio({
           )}
         </div>
       </EditorChrome>
-      {!draft.active_revision && !readOnly && draft.provenance?.publish_order && (
-        <details className="max-h-44 shrink-0 overflow-y-auto rounded-lg border bg-card p-3 text-sm">
-          <summary className="cursor-pointer font-medium">Publication checklist · dependencies first</summary>
-          <ol className="mt-2 list-inside list-decimal space-y-1">
-            {draft.provenance.publish_order.map(({ kind, code }) => {
-              const row = items.find((r) => r.kind === kind && r.code === code);
-              return (
-                <li key={kind + ":" + code}>
-                  <button className="text-primary disabled:text-muted-foreground"
-                    disabled={!row || row === saved || busy || unsaved}
-                    onClick={() => row && open(row, true)}>{kind}: {code}</button>
-                  {" · "}{!row ? "Unavailable" : !row.enabled ? "Disabled" :
-                    row.active_revision ? "Published v" + row.active_revision : "Draft"}
-                </li>
-              );
-            })}
-          </ol>
-        </details>
-      )}
-      {message && (
-        <p role="status" className="rounded-lg border bg-card p-3 text-sm">
-          {message}
+      {notice && !panel && (
+        <p role="status" className="fixed right-4 top-20 z-[70] flex max-w-[min(26rem,90vw)] items-start gap-3 rounded-xl border bg-card p-3 text-sm shadow-lg">
+          {notice}
+          <button type="button" aria-label="Dismiss notification" onClick={clearNotice}><X size={16} /></button>
         </p>
       )}
       <nav
@@ -1139,15 +1382,40 @@ export function WorkflowStudio({
                 : "border-transparent text-muted-foreground hover:text-foreground")
             }
             aria-current={tab === t.key ? "page" : undefined}
-            onClick={() => {
-              setTab(t.key);
-              setCredential(null);
-            }}
+            onClick={() => requestTab(t.key)}
           >
             {t.label}
           </button>
         ))}
       </nav>
+      {destination && (
+        <Dialog open onOpenChange={open => { if (!open && !busy) setPendingTab(null); }}>
+          <DialogContent className="z-[90] p-6 sm:max-w-md" showCloseButton={false}>
+            <DialogTitle>Save draft before switching?</DialogTitle>
+            <DialogDescription className="break-words">
+              {switchBlocker ?? `Save your changes to open ${destination.label}. This won’t publish the draft.`}
+            </DialogDescription>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button className={studioButton} disabled={busy} onClick={() => setPendingTab(null)}>
+                Keep editing
+              </button>
+              {!switchBlocker && (
+                <button className={studioPrimary} disabled={busy}
+                  onClick={() => action(async () => {
+                    try {
+                      await save();
+                      switchTab(destination.key);
+                    } finally {
+                      setPendingTab(null);
+                    }
+                  })}>
+                  <Save size={16} /> {busy ? "Saving…" : "Save and switch"}
+                </button>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       {tab === "settings" && (
         <section className="mx-auto w-full max-w-3xl min-h-0 flex-1 space-y-6 overflow-y-auto pb-6">
           <div className="rounded-xl border bg-card p-5">
@@ -1276,47 +1544,47 @@ export function WorkflowStudio({
         </section>
       )}
       {tab === "editor" && graph && (
-        <section className="flex min-h-0 flex-1 flex-col gap-3">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {!readOnly && (
-                <button
-                  className={studioButton}
-                  aria-expanded={palette}
-                  onClick={() => setPalette(!palette)}
-                >
-                  <Plus size={16} />
-                  {palette ? "Hide steps" : "Add step"}
-                </button>
-              )}
-              <span className="text-xs text-muted-foreground">
-                {graph.nodes.length} steps · select a node to configure it
-              </span>
-            </div>
+        <section className="relative min-h-0 flex-1 overflow-hidden">
+            {!readOnly && !palette && (
+              <button
+                className={`${studioButton} absolute left-3 top-3 z-10 shadow-md`}
+                disabled={invalidStep}
+                onClick={() => setPalette(true)}
+              >
+                <Plus size={16} /> Add step
+              </button>
+            )}
             <button
               data-collapse-canvas={wide ? true : undefined}
-              className={studioButton}
+              className={`${studioButton} absolute right-3 top-3 z-10 size-10 shadow-md`}
+              aria-label={wide ? "Close expanded canvas" : "Expand canvas"}
+              title={wide ? "Close expanded canvas" : "Expand canvas"}
               onClick={() => {
                 setPalette(false);
                 setWide(!wide);
               }}
             >
               {wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-              <span>{wide ? "Close expanded canvas" : "Expand canvas"}</span>
             </button>
-          </div>
-          <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl">
-            {palette && !readOnly && (
-              <aside
-                className="absolute inset-y-3 left-3 z-20 w-[280px] max-w-[90%] overflow-auto rounded-xl shadow-2xl"
-                aria-label="Add steps"
-              >
+            {palette && !readOnly && !invalidStep && (
                 <NodeGallery
-                  catalog={catalog.filter((type) => type !== "jira_add_comment" || draft.kind === "workflow")}
+                  onClose={() => setPalette(false)}
+                  inserting={typeof palette === "string"}
+                  catalog={catalog.filter((type) =>
+                    (type !== "jira_add_comment" || draft.kind === "workflow") &&
+                    (typeof palette !== "string" || !["entry","complete","dead_letter","fork","join"].includes(type)))}
                   hasEntry={graph.nodes.some((n) => n.type === "entry")}
                   onAdd={(type) => {
                     const id = type + "-" + crypto.randomUUID().slice(0, 8);
-                    setGraph({
+                    if (typeof palette === "string") {
+                      const next = insertStep(graph, palette, {id, type, config:{}});
+                      if (next === graph) {
+                        setPalette(false);
+                        setMessage("Connection changed. Select a line and try again.");
+                        return;
+                      }
+                      setGraph(next);
+                    } else setGraph({
                       ...graph,
                       nodes: [
                         ...graph.nodes,
@@ -1329,21 +1597,23 @@ export function WorkflowStudio({
                       ],
                     });
                     setSelected(id);
-                    setNodeJson("{}");
+                    setCode(null);
                     setPalette(false);
                   }}
                 />
-              </aside>
             )}
-            <div className="absolute inset-0">
+            <div className="absolute inset-0" inert={invalidStep}>
               <WorkflowCanvas
                 fill
+                paletteOpen={!!palette}
                 graph={graph}
                 selectedId={selected}
-                onChange={readOnly ? undefined : setGraph}
+                onSelectEdge={() => { setCode(null); setSelected(null); setPalette(false); }}
+                onInsert={(id) => { setCode(null); setSelected(null); setPalette(id); }}
+                onChange={readOnly || invalidStep ? undefined : setGraph}
                 onSelect={(n) => {
                   setSelected(n.id);
-                  setNodeJson(pretty(n.config));
+                  setCode(null);
                   setPalette(false);
                 }}
               />
@@ -1351,7 +1621,7 @@ export function WorkflowStudio({
             {node && (
               <aside
                 aria-label="Step settings"
-                className="absolute inset-y-3 right-3 z-20 space-y-4 overflow-auto rounded-xl border bg-card p-4 shadow-2xl"
+                className="absolute bottom-3 right-3 top-16 z-20 space-y-4 overflow-auto rounded-xl border bg-card p-4 shadow-2xl"
                 style={{ width: "min(380px, calc(100% - 24px))" }}
               >
                 <div className="flex items-center justify-between">
@@ -1366,7 +1636,8 @@ export function WorkflowStudio({
                   <button
                     className={studioButton}
                     aria-label="Close step settings"
-                    onClick={() => setSelected(null)}
+                    disabled={invalidStep}
+                    onClick={() => { setSelected(null); setCode(null); }}
                   >
                     <X size={16} />
                   </button>
@@ -1390,6 +1661,55 @@ export function WorkflowStudio({
                       }
                     />
                   </label>
+                </fieldset>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Configuration</h3>
+                  <div role="group" aria-label="Step editor mode" className="inline-flex shrink-0 rounded-lg bg-muted p-0.5">
+                    {[
+                      { label: "Form editor", icon: SlidersHorizontal, json: false },
+                      { label: "JSON editor", icon: CodeXml, json: true },
+                    ].map(({ label, icon: Icon, json }) => (
+                      <button key={label} type="button" title={label} aria-label={label}
+                        aria-pressed={json === !!code} disabled={invalidStep && !json}
+                        className="grid size-8 place-items-center rounded-md text-muted-foreground hover:text-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary disabled:opacity-50"
+                        onClick={() => setCode(json ? code ?? {text:pretty(node.config),error:""} : null)}>
+                        <Icon size={16} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {code ? (
+                  <div className="space-y-2">
+                    {!readOnly && <button type="button" disabled={invalidStep}
+                      className="block ml-auto text-xs text-primary disabled:opacity-50"
+                      onClick={() => setCode({text:pretty(node.config),error:""})}>Format JSON</button>}
+                    <textarea aria-label="Node configuration" aria-invalid={invalidStep}
+                      className={field + " min-h-72 font-mono text-xs leading-5 aria-invalid:border-destructive"}
+                      readOnly={readOnly} spellCheck={false} value={code.text}
+                      onChange={event => {
+                        const text = event.target.value;
+                        let config;
+                        try {
+                          config = JSON.parse(text);
+                          if (!config || typeof config !== "object" || Array.isArray(config)) throw Error();
+                        } catch {
+                          setCode({text,error:"Enter a valid JSON object to switch modes, save or run."});
+                          return;
+                        }
+                        setCode({text,error:""});
+                        setGraph({...graph,nodes:graph.nodes.map(n => n.id === node.id ? {...n,config} : n)});
+                      }}
+                    />
+                    {invalidStep ? (
+                      <div role="alert" className="text-sm text-destructive">
+                        {code.error}{" "}
+                        <button className="underline" type="button"
+                          onClick={() => setCode({text:pretty(node.config),error:""})}>Restore last valid JSON</button>
+                      </div>
+                    ) : !readOnly && <p className="text-xs text-muted-foreground">Changes update the editor. Save draft to keep them.</p>}
+                  </div>
+                ) : (
+                <fieldset disabled={readOnly} key={"fields:" + node.id} className="space-y-3">
                   <NodeFields
                     workflowEntry={draft.kind === "workflow"}
                     node={node}
@@ -1408,90 +1728,49 @@ export function WorkflowStudio({
                           n.id === node.id ? { ...n, config } : n,
                         ),
                       });
-                      setNodeJson(pretty(config));
                     }}
                   />
                 </fieldset>
-                <SubflowPanel
+                )}
+                {!invalidStep && <SubflowPanel
                   key={node.id}
                   node={node}
                   definitions={items}
                   onOpen={(target) => open(target, true)}
-                />
-                <details>
-                  <summary className="text-sm">Advanced step JSON</summary>
-                  <textarea
-                    className={field + " min-h-48 font-mono text-xs"}
-                    aria-label="Node configuration"
-                    value={nodeJson}
-                    readOnly={readOnly}
-                    onChange={(e) => setNodeJson(e.target.value)}
-                  />
-                  <button
-                    className={studioButton + " mt-2"}
-                    disabled={readOnly}
-                    onClick={() => {
-                      try {
-                        const config = JSON.parse(nodeJson);
-                        if (
-                          !config ||
-                          typeof config !== "object" ||
-                          Array.isArray(config)
-                        )
-                          throw Error();
-                        setGraph({
-                          ...graph,
-                          nodes: graph.nodes.map((n) =>
-                            n.id === node.id ? { ...n, config } : n,
-                          ),
-                        });
-                        setMessage(
-                          "Step settings applied. Save the draft to keep them.",
-                        );
-                      } catch {
-                        setMessage("Step configuration must be a JSON object.");
-                      }
-                    }}
-                  >
-                    Apply JSON
-                  </button>
-                </details>
+                />}
               </aside>
             )}
-            <details
-              className="absolute bottom-3 left-14 z-10 max-h-[70%] overflow-auto rounded-lg border bg-card p-3 shadow-lg"
-              style={{ width: "min(720px, calc(100% - 80px))" }}
-            >
-              <summary className="cursor-pointer text-sm font-medium">
-                Canvas tools
-              </summary>
-              <div className="mt-3">
-                {" "}
-                {!readOnly && (
-                  <WorkflowConnections graph={graph} onChange={setGraph} />
-                )}
-                <details className="mt-4 rounded-lg border p-3">
-                  <summary className="cursor-pointer text-sm text-muted-foreground">
-                    Edit graph JSON
-                  </summary>
-                  <GraphJsonEditor
-                    graph={graph}
-                    readOnly={readOnly}
-                    key={
-                      draft.kind +
-                      ":" +
-                      draft.code +
-                      ":" +
-                      draft.draft_version +
-                      ":" +
-                      readOnly
-                    }
-                    onApply={setGraph}
-                  />
-                </details>
-              </div>
-            </details>
+        </section>
+      )}
+      {tab === "code" && graph && parsed && (
+        <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            {parsed.error !== null ? (
+              <p role="alert" className="min-w-0 flex-1 break-words text-destructive">{parsed.error}</p>
+            ) : (
+              <p role="status" className="text-muted-foreground">
+                Valid graph JSON · {parsed.graph.nodes.length} steps · {parsed.graph.edges.length} connections
+              </p>
+            )}
+            {!readOnly && <div className="flex gap-2">
+              <button className={studioButton} disabled={!parsed.graph}
+                onClick={() => setGraphText(pretty(parsed.graph))}>Format JSON</button>
+              <button className={studioButton} disabled={graphText === null}
+                onClick={() => {
+                  if (unsaved && !confirm("Discard your code changes and restore the saved draft?")) return;
+                  setGraphText(null);
+                  setMessage("");
+                  setSaveError("");
+                  setActionError("");
+                  setPanel(null);
+                }}>Reset to saved</button>
+            </div>}
           </div>
+          <textarea aria-label="Graph JSON" readOnly={readOnly} spellCheck={false}
+            aria-invalid={!!parsed.error} wrap="off"
+            className="min-h-48 w-full flex-1 resize-none rounded-xl border bg-card p-4 font-mono text-sm leading-6 focus-visible:-outline-offset-2"
+            value={graphText ?? pretty(graph)}
+            onChange={event => setGraphText(event.target.value)} />
         </section>
       )}
       {tab === "editor" && draft.kind === "agent" && (
@@ -1673,54 +1952,36 @@ export function WorkflowStudio({
             <TenantSelection
               label="Execution tenant"
               value={runTenant ? [runTenant] : []}
-              onChange={(ids) => {
-                setRunTenant(ids[0] || "");
-                setRunsLoaded(false);
-                setRunRows([]);
-              }}
+              onChange={(ids) => setRunTenant(ids[0] || "")}
             />
           </div>
-          <button
-            className={studioButton}
-            disabled={busy || !runTenant || !draft.draft_version}
-            onClick={() =>
-              action(async () => {
-                const result = await workflowRequest<{ items: RunRow[] }>(
-                  "/tenants/" + encodeURIComponent(runTenant) + "/runs",
-                );
-                setRunRows(
-                  result.items.filter((row) =>
-                    row.definition_ref?.startsWith(
-                      draft.kind + ":" + draft.code + "@",
-                    ),
-                  ),
-                );
-                setRunsLoaded(true);
-              })
-            }
-          >
-            {busy ? "Loading…" : "Load executions"}
-          </button>
-          {runsLoaded && !runRows.length && (
-            <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-              No recorded executions for this definition in the returned recent
-              runs.
-            </p>
-          )}
-          {runRows.map((row) => (
-            <Link
-              className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 text-sm hover:border-primary"
-              key={row.run_id}
-              href={executionDebugHref(runTenant, row.run_id, true)}
-            >
-              <span className="flex-1 font-mono text-xs">{row.alert_id}</span>
-              <span>{row.state}</span>
-              <span className="text-muted-foreground">
-                {new Date(row.created_at).toLocaleString()}
-              </span>
-              <ChevronRight size={16} />
-            </Link>
-          ))}
+          {!draft.draft_version ? <p>Save the draft to view executions.</p>
+            : !runTenant ? <p>Select a tenant to view executions.</p>
+            : <HistoryList<RunRow> key={runTenant} label="executions"
+                path={"/tenants/" + encodeURIComponent(runTenant) + "/runs"}>
+              {rows => {
+                const runRows = rows.filter(row => row.definition_ref?.startsWith(draft.kind + ":" + draft.code + "@"));
+                return !runRows.length ? (
+                  <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+                    No recorded executions for this definition in the returned recent
+                    runs.
+                  </p>
+                ) : runRows.map((row) => (
+                  <Link
+                    className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 text-sm hover:border-primary"
+                    key={row.run_id}
+                    href={executionDebugHref(runTenant, row.run_id, true)}
+                  >
+                    <span className="flex-1 font-mono text-xs">{row.alert_id}</span>
+                    <span>{row.state}</span>
+                    <span className="text-muted-foreground">
+                      {new Date(row.created_at).toLocaleString()}
+                    </span>
+                    <ChevronRight size={16} />
+                  </Link>
+                ));
+              }}
+            </HistoryList>}
         </section>
       )}
       {tab === "versions" && (
@@ -1730,50 +1991,36 @@ export function WorkflowStudio({
             Publishing creates an immutable version. Historical runs continue
             using their original version.
           </p>
-          <button
-            className={studioButton}
-            disabled={busy || !draft.draft_version}
-            onClick={() =>
-              action(async () => {
-                const result = await workflowRequest<{ items: Definition[] }>(
-                  "/admin/workflow-definitions/" +
-                    draft.kind +
-                    "/" +
-                    draft.code +
-                    "/revisions",
-                );
-                setVersions(result.items);
-                setMessage(
-                  result.items.length ? "" : "No published versions yet.",
-                );
-              })
-            }
-          >
-            Load versions
-          </button>
-          {versions.map((row) => (
-            <div key={row.revision} className="flex items-center gap-2">
-            <button
-              className="flex w-full items-center justify-between rounded-lg border p-4 text-left text-sm"
-              onClick={() => {
-                if (
-                  unsaved &&
-                  !confirm("Discard unsaved changes to inspect this version?")
-                )
-                  return;
-                setDraft({ ...row, draft_version: row.revision! });
-                setAgentJson(pretty(row.configuration));
-                setReadOnly(true);
-                setTab("editor");
-              }}
-            >
-              Version {row.revision}
-              <span className="text-muted-foreground">Inspect read-only →</span>
-            </button>
-            <PackageActions items={items} kind={row.kind} source={row} revision={row.revision}
-              disabled={busy || unsaved || !!breadcrumbs.length} onCreated={created}/>
-            </div>
-          ))}
+          {!draft.draft_version ? <p>No published versions yet.</p> : (
+            <HistoryList<Definition> label="versions"
+              path={"/admin/workflow-definitions/" + draft.kind + "/" + encodeURIComponent(draft.code) + "/revisions"}>
+              {versions => !versions.length ? <p>No published versions yet.</p> : versions.map((row) => (
+                <div key={row.revision} className="flex items-center gap-2">
+                <button
+                  className="flex w-full items-center justify-between rounded-lg border p-4 text-left text-sm"
+                  onClick={() => {
+                    if (
+                      unsaved &&
+                      !confirm("Discard unsaved changes to inspect this version?")
+                    )
+                      return;
+                    setCode(null);
+                    setSelected(null);
+                    setDraft({ ...row, draft_version: row.revision! });
+                    setAgentJson(pretty(row.configuration));
+                    setReadOnly(true);
+                    setTab("editor");
+                  }}
+                >
+                  Version {row.revision}
+                  <span className="text-muted-foreground">Inspect read-only →</span>
+                </button>
+                <PackageActions items={items} kind={row.kind} source={row} revision={row.revision}
+                  disabled={busy || unsaved || !!breadcrumbs.length} onCreated={created}/>
+                </div>
+              ))}
+            </HistoryList>
+          )}
         </section>
       )}
       {readOnly && (

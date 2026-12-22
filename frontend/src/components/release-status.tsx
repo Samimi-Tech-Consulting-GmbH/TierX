@@ -2,6 +2,14 @@
 import type { LatestRelease } from "@/lib/types";
 import { useLatestRelease } from "@/lib/use-latest-release";
 
+export function developmentBuild(installed: string) {
+  if (installed !== "development") return null;
+  const match = process.env.NEXT_PUBLIC_TIERX_BUILD_DESCRIPTION?.match(
+    /^v?(\d+\.\d+\.\d+)-(\d+)-g[\da-f]+$/i,
+  );
+  return match ? { base: match[1], commits: match[2] } : null;
+}
+
 export function compareVersions(
   installed: string,
   latest: string,
@@ -29,9 +37,10 @@ export function ReleaseStatusBadge({
   loading?: boolean;
 }) {
   if (loading || release?.enabled === false) return null;
+  const dev = developmentBuild(installed);
   const comparison =
     release?.status === "AVAILABLE" && release.latest_version
-      ? compareVersions(installed, release.latest_version)
+      ? compareVersions(dev?.base ?? installed, release.latest_version)
       : null;
   if (comparison === null)
     return (
@@ -39,6 +48,8 @@ export function ReleaseStatusBadge({
         (Check unavailable)
       </span>
     );
+  // A development build can have a newer stable release without being one.
+  if (dev && comparison >= 0) return null;
   if (comparison > 0)
     return <span className="text-muted-foreground">(Development version)</span>;
   if (comparison === 0)

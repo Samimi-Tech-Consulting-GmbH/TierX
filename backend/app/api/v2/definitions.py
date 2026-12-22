@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from tierx_workflows.definitions import compile_bundle, validate_definition
-from tierx_workflows.graph import GraphError, NODE_TYPES, checksum
+from tierx_workflows.graph import GraphError, NODE_TYPES, checksum, validate_graph_shape
 
 from app.api.dependencies.auth import require_platform_admin
 from app.api.v2.definition_transfers import router as transfers_router
@@ -43,6 +43,7 @@ class Definition(BaseModel):
     enabled: bool = True
     configuration: dict
     expected_version: int = Field(default=0, ge=0)
+    allow_incomplete: bool = Field(default=False, exclude=True)
     thumbnail: str | None = Field(default=None, max_length=180_000)
 
     @field_validator("thumbnail")
@@ -80,11 +81,35 @@ def published(kind, code, revision=None):
     return row
 
 
+def with_publication_dates(db, rows):
+    # A newer revision may exist without having won activation. Match the exact
+    # active revision, including for definitions published before this field existed.
+    active = [{"kind": r["kind"], "code": r["code"], "revision": r["active_revision"]}
+              for r in rows if r.get("active_revision")]
+    if not active:
+        return rows
+    dates = {}
+    for rev in db.workflow_definition_revisions.find(
+        {"$or": active}, {"kind": 1, "code": 1, "revision": 1, "published_at": 1}
+    ):
+        published_at = rev.get("published_at")
+        if isinstance(published_at, datetime):
+            # PyMongo returns naive UTC datetimes by default.
+            dates[rev["kind"], rev["code"], rev["revision"]] = (
+                published_at if published_at.tzinfo else published_at.replace(tzinfo=timezone.utc)
+            )
+    for row in rows:
+        row["last_published_at"] = dates.get((row["kind"], row["code"], row.get("active_revision")))
+    return rows
+
+
 @router.get("")
 def listing(kind: Literal["workflow", "playbook", "agent"] | None = None):
     from tierx_workflows.templates import templates
     query = {"deleted_at": None, **({"kind": kind} if kind else {})}
-    return {"items": list(platform().workflow_definitions.find(query, {"_id": 0}).sort([("kind", 1), ("code", 1)])),
+    db = platform()
+    rows = list(db.workflow_definitions.find(query, {"_id": 0}).sort([("kind", 1), ("code", 1)]))
+    return {"items": with_publication_dates(db, rows),
             "node_types": sorted(NODE_TYPES), "templates": templates()}
 
 
@@ -108,19 +133,34 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
         raise HTTPException(422, "Invalid immutable definition code")
     if kind == "agent" and body.thumbnail is not None:
         raise HTTPException(422, "Only workflows and playbooks support thumbnails")
+    issues = []
     try:
-        config = validate_definition(kind, body.configuration)
+        if kind in {"workflow", "playbook"} and body.allow_incomplete:
+            config = body.configuration
+            validate_graph_shape(config, editor_draft=True)
+            # Keep the exact canvas, even when execution validation would add defaults or fail.
+            try:
+                validate_definition(kind, config)
+            except GraphError as exc:
+                issues.append(str(exc))
+            except (TypeError, ValueError, KeyError, AttributeError, IndexError, OverflowError):
+                issues.append("Check the settings of unfinished steps.")
+        else:
+            config = validate_definition(kind, body.configuration)
         for tenant_id in set(body.tenant_ids):
             db_for(tenant_id)
     except (GraphError, TypeError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
-    collection = platform().workflow_definitions
+    db = platform()
+    collection = db.workflow_definitions
     row = {**body.model_dump(exclude={"expected_version", "thumbnail"}), "configuration": config,
            "kind": kind, "code": code, "draft_version": body.expected_version + 1,
            "updated_at": now(), "updated_by": user.user_id}
     if kind != "agent":
         # Clear an older preview when saving without an image so it cannot misrepresent this draft.
         row["thumbnail"] = body.thumbnail
+        row["draft_issues"] = issues
+        row["unpublished_changes"] = True
     try:
         if body.expected_version == 0:
             collection.insert_one(deepcopy(row))
@@ -131,7 +171,8 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
                 raise HTTPException(409, "Definition changed; reload")
     except DuplicateKeyError as exc:
         raise HTTPException(409, "Definition already exists") from exc
-    return collection.find_one({"kind": kind, "code": code}, {"_id": 0})
+    saved = collection.find_one({"kind": kind, "code": code}, {"_id": 0})
+    return with_publication_dates(db, [saved])[0]
 
 
 @router.get("/{kind}/{code}/revisions")
@@ -141,11 +182,16 @@ def revisions(kind: str, code: str):
 
 
 @router.post("/{kind}/{code}/publish")
-def publish(kind: str, code: str, user=Depends(require_platform_admin)):
+def publish(kind: str, code: str, user=Depends(require_platform_admin),
+            expected_version: int | None = None):
     db = platform()
     draft = db.workflow_definitions.find_one({"kind": kind, "code": code, "deleted_at": None}, {"_id": 0})
     if not draft or not draft.get("enabled"):
         raise HTTPException(404, "Enabled definition not found")
+    if expected_version is not None and draft["draft_version"] != expected_version:
+        raise HTTPException(409, "Draft changed; reload and review before publishing")
+    if draft.get("draft_issues"):
+        raise HTTPException(422, draft["draft_issues"][0])
     if not isinstance(draft.get("tenant_ids"), list):
         raise HTTPException(422, "Invalid tenant access; save the draft again")
     if draft.get("import_id") and not draft["tenant_ids"]:
@@ -197,6 +243,7 @@ def publish(kind: str, code: str, user=Depends(require_platform_admin)):
     cfg = entry(row["configuration"]) if kind == "workflow" else {}
     activation = {
         "active_revision": revision,
+        "unpublished_changes": False,
         "schedule_enabled": cfg.get("trigger") == "schedule" and cfg.get("schedule_enabled", False),
     }
     if pending:

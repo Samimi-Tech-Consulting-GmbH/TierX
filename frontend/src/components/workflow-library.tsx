@@ -15,6 +15,19 @@ export const studioButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
 export const studioPrimary = `${studioButton} !border-primary !bg-primary !text-primary-foreground hover:!bg-primary/90`;
 
+export function PublicationTime({ at, version }: { at?: string | null; version?: number }) {
+  if (!version) return <>Never</>;
+  if (!at || !Number.isFinite(Date.parse(at))) return <>Unavailable</>;
+  const date = new Date(at);
+  return <time dateTime={at} title={date.toLocaleString(undefined, { timeZoneName: "short" })}>
+    {date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+  </time>;
+}
+
+function LibraryStatus({ status }: { status: string }) {
+  return <Badge variant={status === "Published" ? "success" : "secondary"}>{status}</Badge>;
+}
+
 export function ResourceLibrary({
   library,
   title,
@@ -40,6 +53,8 @@ export function ResourceLibrary({
     description: string;
     metadata: string;
     status: string;
+    version?: number;
+    publishedAt?: string | null;
     thumbnail?: string | null;
     onOpen: () => void;
     actions?: ReactNode;
@@ -120,6 +135,8 @@ export function ResourceLibrary({
               <TableRow>
                 <TableHead scope="col" className="px-4">Name</TableHead>
                 <TableHead scope="col" className="px-4">Status</TableHead>
+                <TableHead scope="col" className="hidden px-4 lg:table-cell">Version</TableHead>
+                <TableHead scope="col" className="hidden px-4 lg:table-cell">Last published</TableHead>
                 <TableHead scope="col" className="hidden px-4 md:table-cell">Details</TableHead>
                 {importAction && <TableHead scope="col" className="w-12">Actions</TableHead>}
               </TableRow>
@@ -142,8 +159,15 @@ export function ResourceLibrary({
                       </p>
                     )}
                     <p className="mb-1 text-xs text-muted-foreground [overflow-wrap:anywhere] md:hidden">{item.metadata}</p>
+                    <p className="text-xs text-muted-foreground lg:hidden">
+                      {item.version && `v${item.version} · `}Last published: <PublicationTime at={item.publishedAt} version={item.version} />
+                    </p>
                   </TableCell>
-                  <TableCell className="px-4"><Badge variant="secondary">{item.status}</Badge></TableCell>
+                  <TableCell className="px-4"><LibraryStatus status={item.status} /></TableCell>
+                  <TableCell className="hidden px-4 lg:table-cell">{item.version ? "v" + item.version : "—"}</TableCell>
+                  <TableCell className="hidden px-4 text-xs text-muted-foreground lg:table-cell">
+                    <PublicationTime at={item.publishedAt} version={item.version} />
+                  </TableCell>
                   <TableCell className="hidden max-w-56 whitespace-normal px-4 text-xs text-muted-foreground [overflow-wrap:anywhere] md:table-cell">
                     {item.metadata}
                   </TableCell>
@@ -179,9 +203,8 @@ export function ResourceLibrary({
                   <span className="rounded-lg bg-primary/10 p-2 text-primary">
                     <Workflow size={20} />
                   </span>
-                  <span className="ml-auto rounded-full bg-muted px-2.5 py-1 text-xs">
-                    {item.status}
-                  </span>
+                  <span className="ml-auto text-xs text-muted-foreground">{item.version && "v" + item.version}</span>
+                  <LibraryStatus status={item.status} />
                   <ArrowUpRight
                     size={16}
                     className="text-muted-foreground group-hover:text-primary"
@@ -193,6 +216,9 @@ export function ResourceLibrary({
                 </p>
                 <p className="mt-auto pt-5 text-xs text-muted-foreground">
                   {item.metadata}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Last published: <PublicationTime at={item.publishedAt} version={item.version} />
                 </p>
               </div>
             </button>

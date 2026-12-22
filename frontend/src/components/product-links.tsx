@@ -1,14 +1,12 @@
-import { Globe, LogOut } from "lucide-react";
+import { Globe } from "lucide-react";
 import { ReleaseStatus } from "./release-status";
 
 export function ProductLinks({
   version,
   sha,
-  onLogout,
 }: {
   version: string;
   sha: string;
-  onLogout?: () => void;
 }) {
   const normalizedVersion = version.replace(/^v/, "");
   const repository = (
@@ -23,7 +21,7 @@ export function ProductLinks({
 
   return (
     <div className="mt-1 px-1 text-muted-foreground">
-      <div className="flex min-w-0 items-center gap-1 whitespace-nowrap py-1 font-mono text-[11px]">
+      <div className="flex flex-wrap min-w-0 items-center gap-1 whitespace-nowrap py-1 font-mono text-[11px]">
         <a
           href={releaseUrl}
           target="_blank"
@@ -38,18 +36,9 @@ export function ProductLinks({
         </span>
       </div>
       <nav
-        aria-label="Product and session links"
-        className="flex items-center justify-between pt-1"
+        aria-label="Product links"
+        className="flex items-center justify-start pt-1"
       >
-        <button
-          type="button"
-          onClick={onLogout}
-          aria-label="Logout"
-          title="Logout"
-          className="flex size-11 items-center justify-center rounded-md text-on-danger-container hover:bg-muted focus-visible:outline focus-visible:outline-2"
-        >
-          <LogOut className="size-[18px]" aria-hidden="true" />
-        </button>
         <a
           href="https://tierx.tech"
           target="_blank"

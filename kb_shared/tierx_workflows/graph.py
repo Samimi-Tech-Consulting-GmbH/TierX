@@ -182,9 +182,8 @@ def decide(context, config):
     raise GraphError("Unsupported decision operator")
 
 
-def validate_graph(graph):
-    from copy import deepcopy
-    graph = deepcopy(graph)
+def validate_graph_shape(graph, *, editor_draft=False):
+    """Bound storage and check canvas data independently of execution rules."""
     if not isinstance(graph, dict) or set(graph) - {
         "format_version",
         "nodes",
@@ -195,8 +194,8 @@ def validate_graph(graph):
         raise GraphError("Unknown graph fields")
     if graph.get("format_version") not in {"1.0", "2.0"}:
         raise GraphError("Unsupported graph format")
-    modern = graph["format_version"] == "2.0"
-    from .triggers import creates, validate_options
+    if editor_draft and graph["format_version"] != "2.0":
+        raise GraphError("Shared definitions require graph format 2.0")
     capabilities = graph.get("input_capabilities", ["raw"])
     if not isinstance(capabilities, list) or any(
         item not in {"raw", "validation", "normalization", "fingerprint", "correlation"}
@@ -223,11 +222,11 @@ def validate_graph(graph):
     if len(canonical(graph)) > 1024 * 1024:
         raise GraphError("Graph exceeds 1 MiB")
     nodes, edges = graph.get("nodes"), graph.get("edges")
-    if not isinstance(nodes, list) or not 2 <= len(nodes) <= 100:
+    if not isinstance(nodes, list) or len(nodes) > 100 or (not editor_draft and len(nodes) < 2):
         raise GraphError("Expected 2–100 nodes")
     if not isinstance(edges, list) or len(edges) > 300:
         raise GraphError("Expected at most 300 edges")
-    by_id, adjacency, incoming = {}, defaultdict(list), defaultdict(list)
+    by_id = {}
     for node in nodes:
         if not isinstance(node, dict) or set(node) - {
             "id",
@@ -255,6 +254,31 @@ def validate_graph(graph):
         cfg = node.get("config", {})
         if not isinstance(cfg, dict) or set(cfg) - CONFIG[kind]:
             raise GraphError(f"Invalid configuration for {nid}")
+        if editor_draft and "config" not in node:
+            raise GraphError("Missing node configuration object")
+        by_id[nid] = node
+    for edge in edges:
+        if not isinstance(edge, dict) or set(edge) - {
+            "id", "source", "target", "sourceHandle", "targetHandle",
+        }:
+            raise GraphError("Invalid edge fields")
+        if editor_draft and not all(isinstance(edge.get(k), str) for k in ("id", "source", "target")):
+            raise GraphError("Invalid canvas connection")
+    return by_id
+
+
+def validate_graph(graph):
+    from copy import deepcopy
+    from .triggers import creates, validate_options
+
+    graph = deepcopy(graph)
+    by_id = validate_graph_shape(graph)
+    nodes, edges = graph["nodes"], graph["edges"]
+    modern = graph["format_version"] == "2.0"
+    capabilities = graph.get("input_capabilities", ["raw"])
+    adjacency, incoming = defaultdict(list), defaultdict(list)
+    for nid, node in by_id.items():
+        kind, cfg = node["type"], node.get("config", {})
         if kind == "python_tool" and not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", str(cfg.get("python_tool_code", ""))):
             raise GraphError("Published Python tool required")
         if graph.get("format_version") != "2.0" and (kind in MODERN_NODE_TYPES or any(
@@ -475,7 +499,6 @@ def validate_graph(graph):
                             check_refs(child)
 
             check_refs(cfg["output_schema"])
-        by_id[nid] = node
     entries = [n["id"] for n in nodes if n["type"] == "entry"]
     if len(entries) != 1:
         raise GraphError("Exactly one entry required")
@@ -483,14 +506,6 @@ def validate_graph(graph):
     tool_only = set()
     execution_targets = {edge.get("target") for edge in edges if isinstance(edge, dict) and edge.get("sourceHandle") != "tool"}
     for edge in edges:
-        if not isinstance(edge, dict) or set(edge) - {
-            "id",
-            "source",
-            "target",
-            "sourceHandle",
-            "targetHandle",
-        }:
-            raise GraphError("Invalid edge fields")
         src, dst, port = (
             edge.get("source"),
             edge.get("target"),
@@ -658,10 +673,13 @@ def validate_graph(graph):
                 != nid
             ):
                 raise GraphError("Unpaired join")
-        if any((nid, port) not in connections for port in required):
-            raise GraphError(f"Missing output for {nid}")
+        missing = sorted(port for port in required if (nid, port) not in connections)
+        if missing:
+            label = node.get("label") or kind.replace("_", " ").capitalize()
+            issue = f"Connect the {' and '.join(missing)} output of “{label}” to another step or an Output node."
+            raise GraphError(issue)
     if not any(n["type"] == "complete" for n in nodes):
-        raise GraphError("Completion node required")
+        raise GraphError("Add an Output node to finish the workflow.")
     return graph
 
 
