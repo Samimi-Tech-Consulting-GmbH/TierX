@@ -7,7 +7,7 @@ class LicenseInventoryTests(unittest.TestCase):
     def test_shared_runtime_dependency_is_included(self):
         items = python_components(ROOT / "kb_shared/pyproject.toml")
         item = next(value for value in items if value["name"] == "markdown-it-py")
-        self.assertEqual(item["version"], "3.0.0")
+        self.assertEqual(item["version"], "4.4.0")
         self.assertEqual(item["licenses"], [{"license": {"id": "MIT"}}])
 
     def test_scoped_npm_purl_retains_namespace_separator(self):
