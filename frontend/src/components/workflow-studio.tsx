@@ -625,6 +625,7 @@ export function WorkflowStudio({
   const editorRoot = useRef<HTMLElement>(null);
   const [creating, setCreating] = useState<Definition | null>(null);
   const [saveError, setSaveError] = useState("");
+  const [pendingTab, setPendingTab] = useState<StudioTab | null>(null);
   const [savedNotice, setSavedNotice] = useState<{ row: Definition; text: string } | null>(null);
   const [items, setItems] = useState<Definition[]>([]),
     [catalog, setCatalog] = useState<string[]>([]),
@@ -1114,6 +1115,22 @@ export function WorkflowStudio({
     { key: "history", label: "Executions" },
     { key: "versions", label: "Versions" },
   ];
+  const destination = tabs.find(t => t.key === pendingTab);
+  const switchBlocker = parsed?.error
+    ? "Fix the graph JSON before saving: " + parsed.error
+    : !draft.code || !draft.name.trim() ? "Enter a name and code in Settings before saving." : null;
+  function switchTab(next: StudioTab) {
+    if (tab === "code" || next === "code") {
+      setSelected(null);
+      setCode(null);
+      setGraphText(null);
+      setPalette(false);
+      setWide(false);
+      setMessage("");
+    }
+    setTab(next);
+    setCredential(null);
+  }
   return (
     <section
       ref={editorRoot}
@@ -1127,6 +1144,7 @@ export function WorkflowStudio({
           : "flex h-full min-h-0 flex-col gap-3 p-3"
       }
       onKeyDown={(event) => {
+        if (pendingTab) return;
         if (event.key === "Escape") {
           event.stopPropagation();
           if (panel) { setPanel(null); return; }
@@ -1334,26 +1352,45 @@ export function WorkflowStudio({
             aria-current={tab === t.key ? "page" : undefined}
             onClick={() => {
               if (tab === t.key) return;
-              if (tab === "code" || t.key === "code") {
-                if (unsaved) {
-                  setMessage("Save the draft before switching editors.");
-                  return;
-                }
-                setSelected(null);
-                setCode(null);
-                setGraphText(null);
-                setPalette(false);
-                setWide(false);
-                setMessage("");
+              if (unsaved && (tab === "code" || t.key === "code")) {
+                setPendingTab(t.key);
+                return;
               }
-              setTab(t.key);
-              setCredential(null);
+              switchTab(t.key);
             }}
           >
             {t.label}
           </button>
         ))}
       </nav>
+      {destination && (
+        <Dialog open onOpenChange={open => { if (!open && !busy) setPendingTab(null); }}>
+          <DialogContent className="z-[90] p-6 sm:max-w-md" showCloseButton={false}>
+            <DialogTitle>Save draft before switching?</DialogTitle>
+            <DialogDescription className="break-words">
+              {switchBlocker ?? `Save your changes to open ${destination.label}. This won’t publish the draft.`}
+            </DialogDescription>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button className={studioButton} disabled={busy} onClick={() => setPendingTab(null)}>
+                Keep editing
+              </button>
+              {!switchBlocker && (
+                <button className={studioPrimary} disabled={busy}
+                  onClick={() => action(async () => {
+                    try {
+                      await save();
+                      switchTab(destination.key);
+                    } finally {
+                      setPendingTab(null);
+                    }
+                  })}>
+                  <Save size={16} /> {busy ? "Saving…" : "Save and switch"}
+                </button>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       {tab === "settings" && (
         <section className="mx-auto w-full max-w-3xl min-h-0 flex-1 space-y-6 overflow-y-auto pb-6">
           <div className="rounded-xl border bg-card p-5">
