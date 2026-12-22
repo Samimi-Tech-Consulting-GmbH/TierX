@@ -74,7 +74,8 @@ export function AccountMenu({
     process.env.NEXT_PUBLIC_TIERX_RELEASE_SHA ??
     process.env.NEXT_PUBLIC_APP_RELEASE_SHA ??
     "development";
-  const dev = version.match(/^v?(\d+\.\d+\.\d+)-(\d+)-g[\da-f]+$/i);
+  const dev = version === "development" &&
+    process.env.NEXT_PUBLIC_TIERX_BUILD_DESCRIPTION?.match(/^v?(\d+\.\d+\.\d+)-(\d+)-g[\da-f]+$/i);
   const buildLabel = dev
     ? `v${dev[1]} · Dev +${dev[2]}`
     : version === "development"
@@ -108,7 +109,7 @@ export function AccountMenu({
         <span className="font-medium" title={sha}>
           TierX {buildLabel}
         </span>
-        {!dev && version !== "development" && (
+        {version !== "development" && (
           <ReleaseStatus installed={version} />
         )}
       </div>

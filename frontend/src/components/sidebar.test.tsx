@@ -49,7 +49,8 @@ describe("Execution navigation selection", () => {
     vi.unstubAllEnvs();
   });
   it("shows the development build above the closed account menu", () => {
-    vi.stubEnv("NEXT_PUBLIC_TIERX_RELEASE_VERSION", "v0.2.0-12-gabcdef1");
+    vi.stubEnv("NEXT_PUBLIC_TIERX_RELEASE_VERSION", "development");
+    vi.stubEnv("NEXT_PUBLIC_TIERX_BUILD_DESCRIPTION", "v0.2.0-12-gabcdef1");
     render(<Sidebar />);
     expect(screen.getByText("TierX v0.2.0 · Dev +12")).toBeVisible();
   });
