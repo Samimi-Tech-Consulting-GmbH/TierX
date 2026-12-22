@@ -53,6 +53,10 @@ describe("Execution navigation selection", () => {
     vi.stubEnv("NEXT_PUBLIC_TIERX_BUILD_DESCRIPTION", "v0.2.0-12-gabcdef1");
     render(<Sidebar />);
     expect(screen.getByText("TierX v0.2.0 · Dev +12")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Account: pilot/ }));
+    expect(screen.getByText("pilot@example.com").parentElement).toHaveTextContent(
+      "TierX v0.2.0 · Dev +12",
+    );
   });
   it("shows the running version and update link without opening the account menu", () => {
     vi.stubEnv("NEXT_PUBLIC_TIERX_RELEASE_VERSION", "v0.2.0");

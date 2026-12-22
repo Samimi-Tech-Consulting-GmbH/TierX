@@ -103,16 +103,17 @@ export function AccountMenu({
     onNavigate?.();
   }
 
+  const release = (
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+      <span className="font-medium" title={sha}>
+        TierX {buildLabel}
+      </span>
+      {version !== "development" && <ReleaseStatus installed={version} />}
+    </div>
+  );
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-2 text-xs text-muted-foreground">
-        <span className="font-medium" title={sha}>
-          TierX {buildLabel}
-        </span>
-        {version !== "development" && (
-          <ReleaseStatus installed={version} />
-        )}
-      </div>
+      <div inert={open} className="px-2 text-muted-foreground">{release}</div>
       <div
         ref={root}
         className="relative mt-2 border-t pt-2"
@@ -150,9 +151,10 @@ export function AccountMenu({
         </button>
         {open && (
           <div className="absolute bottom-full left-0 z-40 mb-1 max-h-[calc(100dvh-8rem)] w-[min(16.25rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-xl border bg-card p-1.5 shadow-lg">
-            <p className="sticky top-0 z-10 break-all border-b bg-card px-2 py-2 text-xs text-muted-foreground">
-              {user.email}
-            </p>
+            <div className="sticky top-0 z-10 border-b bg-card px-2 py-2">
+              {release}
+              <p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p>
+            </div>
             <h3 className={heading}>Account</h3>
             <Link
               className={row}
