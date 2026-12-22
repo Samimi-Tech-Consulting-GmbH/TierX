@@ -359,6 +359,7 @@ export function WorkflowCanvas({
   onInsert,
   onSelectEdge,
   fill = false,
+  paletteOpen = false,
   states = {},
 }: {
   graph: FlowGraph;
@@ -368,6 +369,7 @@ export function WorkflowCanvas({
   onInsert?: (id: string) => void;
   onSelectEdge?: () => void;
   fill?: boolean;
+  paletteOpen?: boolean;
   states?: Record<string, string>;
 }) {
   const { resolvedTheme } = useTheme();
@@ -503,7 +505,10 @@ export function WorkflowCanvas({
         }}
       >
         <Background />
-        <Controls className="!border-border !shadow-lg [&>button]:!border-border [&>button]:!bg-card [&>button]:!text-foreground [&_svg]:!fill-current" />
+        <Controls
+          position={paletteOpen ? "bottom-right" : "bottom-left"}
+          className="!border-border !shadow-lg [&>button]:!border-border [&>button]:!bg-card [&>button]:!text-foreground [&_svg]:!fill-current"
+        />
       </ReactFlow>
     </div>
   );
@@ -1536,15 +1541,13 @@ export function WorkflowStudio({
       )}
       {tab === "editor" && graph && (
         <section className="relative min-h-0 flex-1 overflow-hidden">
-            {!readOnly && (
+            {!readOnly && !palette && (
               <button
                 className={`${studioButton} absolute left-3 top-3 z-10 shadow-md`}
                 disabled={invalidStep}
-                aria-expanded={!!palette}
-                onClick={() => setPalette(!palette)}
+                onClick={() => setPalette(true)}
               >
-                {palette ? <X size={16} /> : <Plus size={16} />}
-                {palette ? "Hide steps" : "Add step"}
+                <Plus size={16} /> Add step
               </button>
             )}
             <button
@@ -1560,11 +1563,8 @@ export function WorkflowStudio({
               {wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
             {palette && !readOnly && !invalidStep && (
-              <aside
-                className="absolute bottom-3 left-3 top-16 z-20 w-[280px] max-w-[90%] overflow-auto rounded-xl shadow-2xl"
-                aria-label="Add steps"
-              >
                 <NodeGallery
+                  onClose={() => setPalette(false)}
                   inserting={typeof palette === "string"}
                   catalog={catalog.filter((type) =>
                     (type !== "jira_add_comment" || draft.kind === "workflow") &&
@@ -1597,11 +1597,11 @@ export function WorkflowStudio({
                     setPalette(false);
                   }}
                 />
-              </aside>
             )}
             <div className="absolute inset-0" inert={invalidStep}>
               <WorkflowCanvas
                 fill
+                paletteOpen={!!palette}
                 graph={graph}
                 selectedId={selected}
                 onSelectEdge={() => { setCode(null); setSelected(null); setPalette(false); }}

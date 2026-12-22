@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   ArchiveX,
   Search,
+  X,
   Plus,
   type LucideIcon,
 } from "lucide-react";
@@ -241,10 +242,12 @@ export const NODE_DESIGN: Record<string, Definition> = {
 export function NodeGallery({
   catalog,
   onAdd,
+  onClose,
   hasEntry,
   inserting = false,
 }: {
   inserting?: boolean;
+  onClose: () => void;
   catalog: string[];
   onAdd: (type: string) => void;
   hasEntry: boolean;
@@ -261,11 +264,21 @@ export function NodeGallery({
   });
   return (
     <aside
-      className="rounded-xl border border-border/70 bg-card"
+      className="absolute inset-y-3 left-3 z-20 flex w-[280px] max-w-[calc(100%-5rem)] flex-col overflow-y-auto rounded-xl border border-border/70 bg-card shadow-2xl"
       aria-label="Node gallery"
     >
-      <div className="border-b border-border/60 p-4">
-        <h2 className="text-sm font-semibold">{inserting ? "Insert a step" : "Add a step"}</h2>
+      <div className="shrink-0 border-b border-border/60 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{inserting ? "Insert a step" : "Add a step"}</h2>
+          <button
+            type="button"
+            aria-label="Close step picker"
+            className="-mr-2 grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
+        </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {inserting ? "Both sides reconnect automatically. For a decision, the true branch continues." : "Click a node, then connect its ports."}
         </p>
@@ -280,7 +293,7 @@ export function NodeGallery({
           />
         </label>
       </div>
-      <div className="max-h-[240px] overflow-y-auto p-2 md:max-h-[590px]">
+      <div className="min-h-24 flex-1 overflow-y-auto p-2">
         {[
           "Receive & prepare",
           "Gather context",

@@ -151,6 +151,7 @@ describe("Graph JSON import", () => {
     const add = vi.fn();
     render(
       <NodeGallery
+        onClose={vi.fn()}
         catalog={[
           "entry",
           "playbook_selector",
@@ -456,6 +457,10 @@ describe("Graph JSON import", () => {
     expect(document.body.style.overflow).not.toBe("hidden");
     fireEvent.click(screen.getByRole("button", { name: "Add step" }));
     expect(screen.getByLabelText("Node gallery")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add step" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close step picker" }));
+    expect(screen.queryByLabelText("Node gallery")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add step" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
       target: { value: "Changed triage" },
