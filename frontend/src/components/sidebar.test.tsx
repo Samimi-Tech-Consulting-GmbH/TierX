@@ -48,10 +48,17 @@ describe("Execution navigation selection", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
-  it("shows the running version and update link without opening About", () => {
+  it("shows the development build above the closed account menu", () => {
+    vi.stubEnv("NEXT_PUBLIC_TIERX_RELEASE_VERSION", "v0.2.0-12-gabcdef1");
+    render(<Sidebar />);
+    expect(screen.getByText("TierX v0.2.0 · Dev +12")).toBeVisible();
+  });
+  it("shows the running version and update link without opening the account menu", () => {
     vi.stubEnv("NEXT_PUBLIC_TIERX_RELEASE_VERSION", "v0.2.0");
     render(<Sidebar />);
-    fireEvent.click(screen.getByRole("button", { name: /Account: pilot/ }));
+    expect(
+      screen.getByRole("button", { name: /Account: pilot/ }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("TierX v0.2.0")).toBeVisible();
     expect(
       screen.getByRole("link", {
