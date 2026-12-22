@@ -640,7 +640,7 @@ export function WorkflowStudio({
   const [draft, setDraft] = useState<Definition | null>(null),
     [selected, setSelected] = useState<string | null>(null);
   const [agentJson, setAgentJson] = useState("{}"),
-    [nodeJson, setNodeJson] = useState("{}"),
+    [code, setCode] = useState<{text: string; error: string} | null>(null),
     [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true),
@@ -772,10 +772,11 @@ export function WorkflowStudio({
       invalidAgent = true;
     }
   }
+  const invalidStep = !!code?.error;
   const unsaved = Boolean(
     draft &&
     !readOnly &&
-    (!saved ||
+    (invalidStep || !saved ||
       invalidAgent ||
       comparable(draft, configuration) !== comparable(saved)),
   );
@@ -806,6 +807,7 @@ export function WorkflowStudio({
     setSavedNotice(null);
     setAgentJson(pretty(row.configuration));
     setSelected(null);
+    setCode(null);
     setCredential(null);
     setVersions([]);
     setReadOnly(false);
@@ -825,6 +827,7 @@ export function WorkflowStudio({
     )
       return;
     setDraft(null);
+    setCode(null);
     setBreadcrumbs([]);
     setWide(false);
     setCredential(null);
@@ -1092,7 +1095,8 @@ export function WorkflowStudio({
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
-          if (selected) setSelected(null);
+          if (invalidStep) return;
+          if (selected) { setSelected(null); setCode(null); }
           else if (palette) setPalette(false);
           else setWide(false);
         }
@@ -1143,11 +1147,11 @@ export function WorkflowStudio({
                     : "Draft"}
             </span>
             <div className="flex flex-wrap gap-2">
-              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft}/>}
+              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft} disabled={invalidStep}/>}
               <button
                 className={studioButton}
                 disabled={
-                  busy || readOnly || !unsaved || invalidAgent || !draft.code || !draft.name
+                  busy || readOnly || !unsaved || invalidStep || invalidAgent || !draft.code || !draft.name
                 }
                 onClick={() => action(async () => { await save(); })}
               >
@@ -1156,7 +1160,7 @@ export function WorkflowStudio({
               </button>
               <button
                 className={studioPrimary}
-                disabled={busy || readOnly || invalidAgent}
+                disabled={busy || readOnly || invalidStep || invalidAgent}
                 title={
                   unsaved
                     ? "Save changes and publish for new runs"
@@ -1296,6 +1300,7 @@ export function WorkflowStudio({
         {tabs.map((t) => (
           <button
             key={t.key}
+            disabled={invalidStep}
             className={
               "whitespace-nowrap border-b-2 px-4 py-3 text-sm " +
               (tab === t.key
@@ -1446,6 +1451,7 @@ export function WorkflowStudio({
               {!readOnly && (
                 <button
                   className={studioButton}
+                  disabled={invalidStep}
                   aria-expanded={!!palette}
                   onClick={() => setPalette(!palette)}
                 >
@@ -1470,7 +1476,7 @@ export function WorkflowStudio({
             </button>
           </div>
           <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl">
-            {palette && !readOnly && (
+            {palette && !readOnly && !invalidStep && (
               <aside
                 className="absolute inset-y-3 left-3 z-20 w-[280px] max-w-[90%] overflow-auto rounded-xl shadow-2xl"
                 aria-label="Add steps"
@@ -1504,23 +1510,23 @@ export function WorkflowStudio({
                       ],
                     });
                     setSelected(id);
-                    setNodeJson("{}");
+                    setCode(null);
                     setPalette(false);
                   }}
                 />
               </aside>
             )}
-            <div className="absolute inset-0">
+            <div className="absolute inset-0" inert={invalidStep}>
               <WorkflowCanvas
                 fill
                 graph={graph}
                 selectedId={selected}
-                onSelectEdge={() => { setSelected(null); setPalette(false); }}
-                onInsert={(id) => { setSelected(null); setPalette(id); }}
-                onChange={readOnly ? undefined : setGraph}
+                onSelectEdge={() => { setCode(null); setSelected(null); setPalette(false); }}
+                onInsert={(id) => { setCode(null); setSelected(null); setPalette(id); }}
+                onChange={readOnly || invalidStep ? undefined : setGraph}
                 onSelect={(n) => {
                   setSelected(n.id);
-                  setNodeJson(pretty(n.config));
+                  setCode(null);
                   setPalette(false);
                 }}
               />
@@ -1543,7 +1549,8 @@ export function WorkflowStudio({
                   <button
                     className={studioButton}
                     aria-label="Close step settings"
-                    onClick={() => setSelected(null)}
+                    disabled={invalidStep}
+                    onClick={() => { setSelected(null); setCode(null); }}
                   >
                     <X size={16} />
                   </button>
@@ -1567,6 +1574,52 @@ export function WorkflowStudio({
                       }
                     />
                   </label>
+                </fieldset>
+                <div role="group" aria-label="Step editor mode" className="flex rounded-lg bg-muted p-1">
+                  {["UI", "Code"].map(mode => (
+                    <button key={mode} type="button" aria-pressed={mode === (code ? "Code" : "UI")}
+                      disabled={invalidStep && mode === "UI"}
+                      className="flex-1 rounded-md py-1.5 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm disabled:opacity-50"
+                      onClick={() => setCode(mode === "UI" ? null : code ?? {text:pretty(node.config),error:""})}>
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+                {code ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>Step configuration · JSON</span>
+                      {!readOnly && <button type="button" disabled={invalidStep}
+                        className="text-primary disabled:opacity-50"
+                        onClick={() => setCode({text:pretty(node.config),error:""})}>Format JSON</button>}
+                    </div>
+                    <textarea aria-label="Node configuration" aria-invalid={invalidStep}
+                      className={field + " min-h-72 font-mono text-xs leading-5 aria-invalid:border-destructive"}
+                      readOnly={readOnly} spellCheck={false} value={code.text}
+                      onChange={event => {
+                        const text = event.target.value;
+                        let config;
+                        try {
+                          config = JSON.parse(text);
+                          if (!config || typeof config !== "object" || Array.isArray(config)) throw Error();
+                        } catch {
+                          setCode({text,error:"Enter a valid JSON object to switch modes, save or run."});
+                          return;
+                        }
+                        setCode({text,error:""});
+                        setGraph({...graph,nodes:graph.nodes.map(n => n.id === node.id ? {...n,config} : n)});
+                      }}
+                    />
+                    {invalidStep ? (
+                      <div role="alert" className="text-sm text-destructive">
+                        {code.error}{" "}
+                        <button className="underline" type="button"
+                          onClick={() => setCode({text:pretty(node.config),error:""})}>Restore last valid JSON</button>
+                      </div>
+                    ) : !readOnly && <p className="text-xs text-muted-foreground">Changes update the editor. Save draft to keep them.</p>}
+                  </div>
+                ) : (
+                <fieldset disabled={readOnly} key={"fields:" + node.id} className="space-y-3">
                   <NodeFields
                     workflowEntry={draft.kind === "workflow"}
                     node={node}
@@ -1585,57 +1638,19 @@ export function WorkflowStudio({
                           n.id === node.id ? { ...n, config } : n,
                         ),
                       });
-                      setNodeJson(pretty(config));
                     }}
                   />
                 </fieldset>
-                <SubflowPanel
+                )}
+                {!invalidStep && <SubflowPanel
                   key={node.id}
                   node={node}
                   definitions={items}
                   onOpen={(target) => open(target, true)}
-                />
-                <details>
-                  <summary className="text-sm">Advanced step JSON</summary>
-                  <textarea
-                    className={field + " min-h-48 font-mono text-xs"}
-                    aria-label="Node configuration"
-                    value={nodeJson}
-                    readOnly={readOnly}
-                    onChange={(e) => setNodeJson(e.target.value)}
-                  />
-                  <button
-                    className={studioButton + " mt-2"}
-                    disabled={readOnly}
-                    onClick={() => {
-                      try {
-                        const config = JSON.parse(nodeJson);
-                        if (
-                          !config ||
-                          typeof config !== "object" ||
-                          Array.isArray(config)
-                        )
-                          throw Error();
-                        setGraph({
-                          ...graph,
-                          nodes: graph.nodes.map((n) =>
-                            n.id === node.id ? { ...n, config } : n,
-                          ),
-                        });
-                        setMessage(
-                          "Step settings applied. Save the draft to keep them.",
-                        );
-                      } catch {
-                        setMessage("Step configuration must be a JSON object.");
-                      }
-                    }}
-                  >
-                    Apply JSON
-                  </button>
-                </details>
+                />}
               </aside>
             )}
-            <details
+            <details inert={invalidStep}
               className="absolute bottom-3 left-14 z-10 max-h-[70%] overflow-auto rounded-lg border bg-card p-3 shadow-lg"
               style={{ width: "min(720px, calc(100% - 80px))" }}
             >
@@ -1663,7 +1678,7 @@ export function WorkflowStudio({
                       ":" +
                       readOnly
                     }
-                    onApply={setGraph}
+                    onApply={value => { setCode(null); setGraph(value); }}
                   />
                 </details>
               </div>
@@ -1938,6 +1953,8 @@ export function WorkflowStudio({
                   !confirm("Discard unsaved changes to inspect this version?")
                 )
                   return;
+                setCode(null);
+                setSelected(null);
                 setDraft({ ...row, draft_version: row.revision! });
                 setAgentJson(pretty(row.configuration));
                 setReadOnly(true);

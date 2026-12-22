@@ -1,4 +1,5 @@
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -471,6 +472,33 @@ describe("Graph JSON import", () => {
     expect(await screen.findByText(/Published v1\./)).toBeVisible();
     const path = "/admin/workflow-definitions/workflow/my-flow";
     expect(writes).toEqual([path, path, path + "/publish?expected_version=2"]);
+  });
+  it("keeps step form and code in sync and blocks stale saves on invalid JSON", async () => {
+    auth.user = { role: "PLATFORM_ADMIN" };
+    const row = {kind: "workflow", code: "flow", name: "Original", description: "",
+      tenant_ids: ["one"], enabled: true, configuration: graph, draft_version: 1};
+    vi.spyOn(workflows, "workflowRequest").mockResolvedValue({
+      items: [row], node_types: [], templates: [],
+    });
+    render(<WorkflowStudio />);
+    fireEvent.click(await screen.findByRole("button", {name: /Original/}));
+    const canvas = vi.mocked(ReactFlow).mock.calls.at(-1)![0];
+    act(() => canvas.onNodeClick?.({} as never, canvas.nodes![0]));
+    const mode = (name:string) => screen.getByRole("button", {name});
+    fireEvent.change(screen.getByLabelText(/Entry trigger/), {target:{value:"manual"}});
+    fireEvent.click(mode("Code"));
+    const editor = screen.getByLabelText("Node configuration");
+    expect(JSON.parse((editor as HTMLTextAreaElement).value).trigger).toBe("manual");
+    fireEvent.change(editor, {target:{value:'{"trigger":"rest"}'}});
+    fireEvent.change(editor, {target:{value:"["}});
+    expect(mode("Save draft")).toBeDisabled();
+    expect(mode("Save & publish")).toBeDisabled();
+    expect(mode("Test run")).toBeDisabled();
+    expect(mode("UI")).toBeDisabled();
+    fireEvent.click(mode("Restore last valid JSON"));
+    fireEvent.click(mode("UI"));
+    expect(screen.getByLabelText(/Entry trigger/)).toHaveValue("rest");
+    expect(mode("Save draft")).toBeEnabled();
   });
   it("removes old success feedback and preserves changes on rejected Save draft", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };

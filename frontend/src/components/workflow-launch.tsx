@@ -27,10 +27,12 @@ type Draft = {
 };
 const field = "w-full rounded-md border bg-background p-2 text-sm";
 export function Launch({
+  disabled = false,
   draft,
   tenant,
   clusters = [],
 }: {
+  disabled?: boolean;
   draft?: Draft;
   tenant?: string;
   clusters?: string[];
@@ -147,7 +149,7 @@ export function Launch({
   if (readOnly) return null;
   return (
     <>
-      <Button variant="outline" type="button" onClick={show}>
+      <Button variant="outline" type="button" disabled={disabled} onClick={show}>
         <Play size={14} />
         {draft
           ? "Test run"
