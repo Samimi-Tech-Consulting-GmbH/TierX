@@ -419,7 +419,7 @@ export function WorkflowCanvas({
   }
   return (
     <div
-      className={`${fill ? "h-full min-h-0" : "h-[550px]"} min-w-0 rounded-xl border bg-muted/20`}
+      className={`${fill ? "h-full min-h-0" : "h-[550px]"} min-w-0 overflow-hidden rounded-xl border bg-muted/20`}
       aria-label="Workflow canvas"
     >
       <ReactFlow
@@ -1445,7 +1445,7 @@ export function WorkflowStudio({
         </section>
       )}
       {tab === "editor" && graph && (
-        <section className="relative min-h-0 flex-1 overflow-hidden rounded-xl">
+        <section className="relative min-h-0 flex-1 overflow-hidden">
             {!readOnly && (
               <button
                 className={`${studioButton} absolute left-3 top-3 z-10 shadow-md`}
