@@ -1,7 +1,7 @@
 include: [compose.common.yaml]
 services:
   ollama:
-    image: ollama/ollama:0.32.4@sha256:10c13eb515db310990527d36ca14a136da4bcc0fbf2bf3b15e9c1f111e9d3cd4
+    image: ollama/ollama:0.40.24@sha256:f9a92abdf334d4b28a0f4549ba42b155382ed8cfb154e9a88411daa61fad8c60
     restart: unless-stopped
     networks: [private, outbound]
     volumes: ["ollama_data:/root/.ollama"]
