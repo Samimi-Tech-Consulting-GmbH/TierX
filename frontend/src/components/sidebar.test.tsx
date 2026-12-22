@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./sidebar";
 const state = vi.hoisted(() => ({
   logout: vi.fn(),
@@ -33,7 +33,32 @@ vi.mock("@/lib/use-platform-health", () => ({
   usePlatformHealth: () => ({ health: { status: "HEALTHY" } }),
 }));
 vi.mock("@/components/product-links", () => ({ ProductLinks: () => null }));
+vi.mock("@/lib/use-latest-release", () => ({
+  useLatestRelease: () => ({
+    loading: false,
+    release: {
+      status: "AVAILABLE",
+      latest_version: "0.2.1",
+      release_url:
+        "https://github.com/Samimi-Tech-Consulting-GmbH/TierX/releases/tag/v0.2.1",
+    },
+  }),
+}));
 describe("Execution navigation selection", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  it("shows the running version and update link without opening About", () => {
+    vi.stubEnv("NEXT_PUBLIC_TIERX_RELEASE_VERSION", "v0.2.0");
+    render(<Sidebar />);
+    fireEvent.click(screen.getByRole("button", { name: /Account: pilot/ }));
+    expect(screen.getByText("TierX v0.2.0")).toBeVisible();
+    expect(
+      screen.getByRole("link", {
+        name: /Update available. Latest release v0.2.1/,
+      }),
+    ).toBeVisible();
+  });
   beforeEach(() => {
     state.role = "PLATFORM_ADMIN";
     state.path = "/dashboard/admin/debug/runs/one/run";

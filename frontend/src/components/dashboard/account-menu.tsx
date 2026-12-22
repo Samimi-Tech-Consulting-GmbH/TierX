@@ -18,6 +18,7 @@ import { TierXLogo } from "../tierx-logo";
 import { ThemeControl } from "./theme-control";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
 import { ProductLinks } from "../product-links";
+import { ReleaseStatus } from "../release-status";
 
 export function SidebarBrand() {
   return (
@@ -65,6 +66,14 @@ export function AccountMenu({
     };
   }, [open]);
   if (!user) return null;
+  const version =
+    process.env.NEXT_PUBLIC_TIERX_RELEASE_VERSION ??
+    process.env.NEXT_PUBLIC_APP_RELEASE_VERSION ??
+    "development";
+  const sha =
+    process.env.NEXT_PUBLIC_TIERX_RELEASE_SHA ??
+    process.env.NEXT_PUBLIC_APP_RELEASE_SHA ??
+    "development";
   const readOnly = isReadOnlyRole(user.role);
   const label = name || user.email?.split("@")[0] || "Account";
   const parts = label.split(/\s+/);
@@ -121,9 +130,18 @@ export function AccountMenu({
       </button>
       {open && (
         <div className="absolute bottom-full left-0 z-40 mb-1 max-h-[calc(100dvh-8rem)] w-[min(16.25rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-xl border bg-card p-1.5 shadow-lg">
-          <p className="break-all border-b px-2 py-2 text-xs text-muted-foreground">
-            {user.email}
-          </p>
+          <div className="sticky top-0 z-10 border-b bg-card px-2 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-semibold" title={sha}>
+                TierX{" "}
+                {version === "development"
+                  ? version
+                  : `v${version.replace(/^v/, "")}`}
+              </span>
+              <ReleaseStatus installed={version} />
+            </div>
+            <p className="mt-1 break-all text-muted-foreground">{user.email}</p>
+          </div>
           <h3 className={heading}>Account</h3>
           <Link className={row} href="/preferences#profile" onClick={navigate}>
             <UserRound size={16} />
@@ -186,18 +204,7 @@ export function AccountMenu({
       <Dialog open={about} onOpenChange={setAbout}>
         <DialogContent finalFocus={trigger}>
           <DialogTitle>About TierX</DialogTitle>
-          <ProductLinks
-            version={
-              process.env.NEXT_PUBLIC_TIERX_RELEASE_VERSION ??
-              process.env.NEXT_PUBLIC_APP_RELEASE_VERSION ??
-              "development"
-            }
-            sha={
-              process.env.NEXT_PUBLIC_TIERX_RELEASE_SHA ??
-              process.env.NEXT_PUBLIC_APP_RELEASE_SHA ??
-              "development"
-            }
-          />
+          <ProductLinks version={version} sha={sha} />
         </DialogContent>
       </Dialog>
     </div>
