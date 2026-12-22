@@ -61,9 +61,13 @@ def prepare(setup, monkeypatch, trigger=None):
 
 
 def test_editor_saves_each_stage_without_replacing_live_workflow(setup, monkeypatch):
-    client, _, _ = prepare(setup, monkeypatch)
+    client, mongo, _ = prepare(setup, monkeypatch)
     base = "/api/v2/admin/workflow-definitions"
     path = base + "/workflow/raw"
+    published = client.get(base).json()["items"][0]["last_published_at"]
+    assert published and published.endswith(("Z", "+00:00"))
+    mongo.tierx_platform.workflow_definition_revisions.insert_one(
+        {"kind": "workflow", "code": "raw", "revision": 2})
     nodes = [
         {"id": "entry", "type": "entry", "config": {"trigger": "manual", "create_alert": False}},
         {"id": "call", "type": "agent", "config": {}, "position": {"x": 321, "y": 45}},
@@ -78,6 +82,7 @@ def test_editor_saves_each_stage_without_replacing_live_workflow(setup, monkeypa
         saved = client.get(base).json()["items"][0]
         assert saved["configuration"] == graph and saved["draft_issues"]
         assert saved["unpublished_changes"] and saved["active_revision"] == 1
+        assert saved["last_published_at"] == result.json()["last_published_at"] == published
         assert client.post(path + "/publish").status_code == 422
         assert client.put(path, json=data).status_code == 409
     graph["nodes"] = nodes * 34

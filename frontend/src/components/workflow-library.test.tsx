@@ -34,7 +34,9 @@ describe("Workflow library experience", () => {
             name: "Endpoint investigator",
             description: "Check process evidence",
             metadata: "Local model",
-            status: "Published v2",
+            status: "Published",
+            version: 2,
+            publishedAt: "2026-03-10T12:30:00Z",
             onOpen: open,
           },
           {
@@ -49,6 +51,9 @@ describe("Workflow library experience", () => {
       />,
     );
     expect(screen.getByRole("table", { name: "Agents" })).toBeVisible();
+    expect(screen.getByText("Published")).toHaveClass("bg-success-container");
+    expect(screen.getByText("v2")).toBeInTheDocument();
+    expect(screen.getByText("Last published")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "Search agents" }), {
       target: { value: "process" },
     });

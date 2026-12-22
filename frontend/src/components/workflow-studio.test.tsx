@@ -375,6 +375,7 @@ describe("Graph JSON import", () => {
       configuration: graph,
       draft_version: 1,
       active_revision: 1,
+      last_published_at: "2026-03-10T12:30:00Z",
     };
     vi.spyOn(workflows, "workflowRequest").mockImplementation(
       async (path) =>
@@ -392,6 +393,9 @@ describe("Graph JSON import", () => {
     );
     expect(screen.queryByLabelText("Node gallery")).not.toBeInTheDocument();
     expect(screen.queryByText("Investigate endpoints")).not.toBeInTheDocument();
+    expect(screen.getByText("Published")).toHaveClass("bg-success-container");
+    expect(screen.getByText("v1")).toBeVisible();
+    expect(screen.getByText(/Last published:/).querySelector("time")).toHaveAttribute("datetime", definition.last_published_at);
     expect(screen.getByLabelText("Workflow canvas")).toHaveClass("h-full");
     fireEvent.click(screen.getByRole("button", { name: "Expand canvas" }));
     expect(

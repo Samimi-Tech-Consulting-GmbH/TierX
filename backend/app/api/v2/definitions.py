@@ -81,11 +81,35 @@ def published(kind, code, revision=None):
     return row
 
 
+def with_publication_dates(db, rows):
+    # A newer revision may exist without having won activation. Match the exact
+    # active revision, including for definitions published before this field existed.
+    active = [{"kind": r["kind"], "code": r["code"], "revision": r["active_revision"]}
+              for r in rows if r.get("active_revision")]
+    if not active:
+        return rows
+    dates = {}
+    for rev in db.workflow_definition_revisions.find(
+        {"$or": active}, {"kind": 1, "code": 1, "revision": 1, "published_at": 1}
+    ):
+        published_at = rev.get("published_at")
+        if isinstance(published_at, datetime):
+            # PyMongo returns naive UTC datetimes by default.
+            dates[rev["kind"], rev["code"], rev["revision"]] = (
+                published_at if published_at.tzinfo else published_at.replace(tzinfo=timezone.utc)
+            )
+    for row in rows:
+        row["last_published_at"] = dates.get((row["kind"], row["code"], row.get("active_revision")))
+    return rows
+
+
 @router.get("")
 def listing(kind: Literal["workflow", "playbook", "agent"] | None = None):
     from tierx_workflows.templates import templates
     query = {"deleted_at": None, **({"kind": kind} if kind else {})}
-    return {"items": list(platform().workflow_definitions.find(query, {"_id": 0}).sort([("kind", 1), ("code", 1)])),
+    db = platform()
+    rows = list(db.workflow_definitions.find(query, {"_id": 0}).sort([("kind", 1), ("code", 1)]))
+    return {"items": with_publication_dates(db, rows),
             "node_types": sorted(NODE_TYPES), "templates": templates()}
 
 
@@ -127,7 +151,8 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
             db_for(tenant_id)
     except (GraphError, TypeError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
-    collection = platform().workflow_definitions
+    db = platform()
+    collection = db.workflow_definitions
     row = {**body.model_dump(exclude={"expected_version", "thumbnail"}), "configuration": config,
            "kind": kind, "code": code, "draft_version": body.expected_version + 1,
            "updated_at": now(), "updated_by": user.user_id}
@@ -146,7 +171,8 @@ def save(kind: Literal["workflow", "playbook", "agent"], code: str, body: Defini
                 raise HTTPException(409, "Definition changed; reload")
     except DuplicateKeyError as exc:
         raise HTTPException(409, "Definition already exists") from exc
-    return collection.find_one({"kind": kind, "code": code}, {"_id": 0})
+    saved = collection.find_one({"kind": kind, "code": code}, {"_id": 0})
+    return with_publication_dates(db, [saved])[0]
 
 
 @router.get("/{kind}/{code}/revisions")

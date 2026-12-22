@@ -54,6 +54,7 @@ import { EditorChrome } from "@/components/dashboard/editor-chrome";
 import { WorkflowIssues, type IssuePanel } from "./workflow-issues";
 import {
   ResourceLibrary,
+  PublicationTime,
   EditorBack,
   TenantSelection,
   studioButton,
@@ -74,6 +75,8 @@ export interface Definition {
   draft_issues?: string[];
   unpublished_changes?: boolean;
   active_revision?: number;
+  last_published_at?: string | null;
+  published_at?: string;
   revision?: number;
   provenance?: { publish_order?: { kind: Kind; code: string }[] };
   thumbnail?: string | null;
@@ -953,8 +956,10 @@ export function WorkflowStudio({
             status: !row.enabled
               ? "Disabled"
               : row.active_revision
-                ? "Published v" + row.active_revision
+                ? "Published"
                 : "Draft",
+            version: row.active_revision,
+            publishedAt: row.last_published_at,
             onOpen: () => open(row),
             actions: <PackageActions items={items} kind={row.kind} source={row}
               revision={row.active_revision} onOpen={()=>open(row)} onCreated={created}
@@ -1058,6 +1063,11 @@ export function WorkflowStudio({
       : null;
   const warnings = !unsaved && !readOnly
     ? [...new Set(draft.draft_issues ?? [])].map(issue => describeDraftIssue(issue, graph)) : [];
+  const status = readOnly ? "Read-only"
+    : unsaved ? saveError ? "Not saved" : "Unsaved changes"
+    : draft.unpublished_changes || warnings.length ? "Unpublished draft"
+    : draft.active_revision ? "Published" : "Draft";
+  const version = readOnly ? draft.revision : draft.active_revision;
   const errors = [
     actionError !== saveError && actionError,
     parsed?.error, code?.error, invalidAgent && "Fix the agent JSON before saving.",
@@ -1126,20 +1136,23 @@ export function WorkflowStudio({
               onClick={back}
               label={"Back to " + copy.title.toLowerCase()}
             />
-            <div className="min-w-0 flex-1">
-              <h1
-                className="truncate text-base font-semibold sm:text-lg"
-                title={draft.name}
-              >
-                {draft.name || "New " + draft.kind}
-              </h1>
+            <div className="min-w-60 flex-1">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-base font-semibold sm:text-lg" title={draft.name}>
+                  {draft.name || "New " + draft.kind}
+                </h1>
+                {version && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums">v{version}</span>}
+              </div>
+              <p className="truncate text-xs text-muted-foreground">
+                {readOnly ? "Published" : "Last published"}: <PublicationTime version={version}
+                  at={readOnly ? draft.published_at : draft.last_published_at} />
+              </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className={"inline-flex w-36 justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs " + (saveError && unsaved ? "bg-destructive/10 text-destructive" : "bg-muted")}>
-                {readOnly ? "Read-only v" + draft.revision
-                  : unsaved ? saveError ? "Not saved" : "Unsaved changes"
-                  : draft.unpublished_changes || warnings.length ? "Unpublished draft"
-                  : draft.active_revision ? "Published v" + draft.active_revision : "Draft"}
+              <span className={"inline-flex w-36 justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs " +
+                (status === "Published" ? "bg-success-container text-on-success-container" :
+                  saveError && unsaved ? "bg-destructive/10 text-destructive" : "bg-muted")}>
+                {status}
               </span>
               <WorkflowIssues panel={panel} setPanel={setPanel} errors={errors} warnings={warnings}
                 saveError={unsaved ? saveError : ""}
