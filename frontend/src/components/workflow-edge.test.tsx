@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { insertStep } from "./workflow-edge";
+import { edgesAfterRemoval, insertStep } from "./workflow-edge";
 import type { FlowGraph } from "@/lib/workflows";
 
 const graph: FlowGraph = {
@@ -38,4 +38,32 @@ it("never splits a tool capability or a missing connection", () => {
     expect(
       insertStep(tool, id, { id: "new", type: "validation", config: {} }),
     ).toBe(tool);
+});
+
+it("reconnects a deleted linear step without disturbing other routes", () => {
+  const next = insertStep({...graph, edges: [
+    {id:"path", source:"a", target:"b", targetHandle:"in"},
+    ...graph.edges,
+  ]}, "path", {id:"middle", type:"validation", config:{}});
+  expect(edgesAfterRemoval(next, new Set(["a", "b"]))).toEqual([
+    ...graph.edges, {id:"path", source:"a", target:"b", targetHandle:"in"},
+  ]);
+});
+
+it("does not bypass branches, special routes, loops or multiple removals", () => {
+  const next = insertStep(graph, "link", {id:"middle", type:"validation", config:{}});
+  const remaining = new Set(["a", "b"]);
+  expect(edgesAfterRemoval(next, remaining)).toEqual([]);
+  const first = {...next.edges[0], sourceHandle:"success"};
+  const second = next.edges[1];
+  for (const edges of [
+    [first, second, {...second, id:"extra", sourceHandle:"error"}],
+    [first, {...second, target:"a"}],
+    [first, {...second, sourceHandle:"tool"}],
+    [first, {...second, sourceHandle:"error"}],
+  ]) expect(edgesAfterRemoval({...next, edges}, remaining)).toEqual([]);
+  const linear = {...next, edges:[first, second]};
+  expect(edgesAfterRemoval(linear, new Set(["b"]))).toEqual([]);
+  expect(edgesAfterRemoval({...linear, edges:[first, second, {id:"direct",source:"a",target:"b"}]}, remaining))
+    .toEqual([{id:"direct",source:"a",target:"b"}]);
 });

@@ -71,6 +71,34 @@ function EditableEdge(props: EdgeProps<Edge<Actions>>) {
 
 export const edgeTypes = { editable: EditableEdge };
 
+export function edgesAfterRemoval(graph: FlowGraph, remaining: Set<string>) {
+  const kept = graph.edges.filter(e => remaining.has(e.source) && remaining.has(e.target));
+  const removed = graph.nodes.filter(n => !remaining.has(n.id));
+  if (removed.length !== 1) return kept;
+  const [step] = removed;
+  if (["entry", "decision", "fork", "join", "catch", "complete", "dead_letter"].includes(step.type))
+    return kept;
+
+  const incoming = graph.edges.filter(e => e.target === step.id);
+  const outgoing = graph.edges.filter(e => e.source === step.id);
+  if (incoming.length !== 1 || outgoing.length !== 1) return kept;
+  const [before] = incoming, [after] = outgoing;
+  // Only bridge a plain success path, never turn a conditional route into an unconditional one.
+  if ([before, after].some(e => (e.sourceHandle ?? "success") !== "success" || e.targetHandle === "tools")
+      || !remaining.has(before.source) || !remaining.has(after.target)
+      || before.source === after.target
+      || kept.some(e => e.source === before.source && (e.sourceHandle ?? "success") === "success"))
+    return kept;
+
+  return [...kept, {
+    id: before.id,
+    source: before.source,
+    target: after.target,
+    ...(before.sourceHandle ? {sourceHandle: before.sourceHandle} : {}),
+    ...(after.targetHandle ? {targetHandle: after.targetHandle} : {}),
+  }];
+}
+
 export function insertStep(
   graph: FlowGraph,
   edgeId: string,

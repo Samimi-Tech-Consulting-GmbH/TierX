@@ -48,7 +48,7 @@ import {
   Save,
   Upload,
 } from "lucide-react";
-import { edgeTypes, insertStep } from "./workflow-edge";
+import { edgesAfterRemoval, edgeTypes, insertStep } from "./workflow-edge";
 import { captureWorkflowThumbnail } from "@/components/workflow-thumbnail";
 import { EditorChrome } from "@/components/dashboard/editor-chrome";
 import { WorkflowIssues, type IssuePanel } from "./workflow-issues";
@@ -456,9 +456,9 @@ export function WorkflowCanvas({
               ...n.data.definition,
               position: n.position,
             })),
-            edges: graph.edges.filter(
-              (e) => ids.has(e.source) && ids.has(e.target),
-            ),
+            edges: edits.some(edit => edit.type === "remove")
+              ? edgesAfterRemoval(graph, ids)
+              : graph.edges,
           });
         }}
         onEdgesChange={(changes) => {
