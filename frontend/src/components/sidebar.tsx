@@ -10,11 +10,11 @@ import {
   useSelectedTenant,
 } from "@/lib/selected-tenant";
 import { TenantSwitcher } from "@/components/dashboard/tenant-switcher";
-import { SidebarBrand, AccountMenu } from "./dashboard/account-menu";
 import {
-  SettingsMenu,
-  type SettingsMenuItem,
-} from "@/components/dashboard/settings-menu";
+  SidebarBrand,
+  AccountMenu,
+  type AccountSection,
+} from "./dashboard/account-menu";
 import { UserRole } from "@/lib/types";
 import {
   Bell,
@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-const GROUPS = ["Analyst", "Configuration", "Operations", "Settings"] as const;
+const GROUPS = ["Analyst", "Configuration", "Operations"] as const;
 type NavGroup = (typeof GROUPS)[number];
 
 interface NavItem {
@@ -120,48 +120,58 @@ const navItems: NavItem[] = [
   },
 ];
 
-function settingsMenuItems(
+function accountSections(
   role: UserRole | undefined,
   tenantId: string | null,
-): SettingsMenuItem[] {
+): AccountSection[] {
   if (role === UserRole.PLATFORM_ADMIN) {
     return [
-      tenantId && tenantId !== ALL_TENANTS
-        ? {
-            href: `/dashboard/admin/tenants/${tenantId}`,
-            label: "Tenant details",
+      {
+        title: "Administration",
+        items: [
+          tenantId && tenantId !== ALL_TENANTS
+            ? {
+                href: `/dashboard/admin/tenants/${tenantId}`,
+                label: "Tenant details",
+                icon: SlidersHorizontal,
+              }
+            : {
+                href: "/dashboard/admin/tenants",
+                label: "Tenants",
+                icon: Building2,
+              },
+          { href: "/users", label: "Users", icon: Users },
+          {
+            href: "/dashboard/admin/settings/platform",
+            label: "Platform settings",
             icon: SlidersHorizontal,
-          }
-        : {
-            href: "/dashboard/admin/tenants",
-            label: "Tenants management",
-            icon: Building2,
           },
-      { href: "/users", label: "Users", icon: Users },
-      {
-        href: "/dashboard/admin/settings/platform",
-        label: "Platform settings",
-        icon: SlidersHorizontal,
+        ],
       },
       {
-        href: "/dashboard/admin/settings/connectors",
-        label: "Tools & integrations",
-        icon: Plug,
-      },
-      {
-        href: "/dashboard/admin/settings/llm-profiles",
-        label: "Model profiles",
-        icon: SlidersHorizontal,
-      },
-      {
-        href: "/dashboard/admin/integrations/jira",
-        label: "Jira integration",
-        icon: Plug,
-      },
-      {
-        href: "/dashboard/admin/integrations/enrichment-actions",
-        label: "Enrichment actions",
-        icon: Plug,
+        title: "Tools & AI",
+        items: [
+          {
+            href: "/dashboard/admin/settings/connectors",
+            label: "Tools & integrations",
+            icon: Plug,
+          },
+          {
+            href: "/dashboard/admin/settings/llm-profiles",
+            label: "Model profiles",
+            icon: SlidersHorizontal,
+          },
+          {
+            href: "/dashboard/admin/integrations/jira",
+            label: "Jira integration",
+            icon: Plug,
+          },
+          {
+            href: "/dashboard/admin/integrations/enrichment-actions",
+            label: "Enrichment actions",
+            icon: Plug,
+          },
+        ],
       },
     ];
   }
@@ -169,11 +179,16 @@ function settingsMenuItems(
   if (role === UserRole.TENANT_ADMIN && tenantId) {
     return [
       {
-        href: `/dashboard/${tenantId}/settings`,
-        label: "Tenant settings",
-        icon: Settings,
+        title: "Administration",
+        items: [
+          {
+            href: `/dashboard/${tenantId}/settings`,
+            label: "Tenant settings",
+            icon: Settings,
+          },
+          { href: "/users", label: "Users", icon: Users },
+        ],
       },
-      { href: "/users", label: "Users", icon: Users },
     ];
   }
 
@@ -300,8 +315,6 @@ export function Sidebar({
       : []),
   ];
 
-  const settingsItems = settingsMenuItems(role, scopedTenantId);
-
   const groups = GROUPS.map((group) => ({
     group,
     items: items.filter((item) => item.group === group),
@@ -355,11 +368,10 @@ export function Sidebar({
 
       {/* Padding sits outside the rule so it stops short of the sidebar edges. */}
       <div className="shrink-0 px-4 pb-3">
-        <div className="border-t border-border pt-3">
-          <SettingsMenu items={settingsItems} onNavigate={onNavigate} />
-
-          <AccountMenu onNavigate={onNavigate} />
-        </div>
+        <AccountMenu
+          sections={accountSections(role, scopedTenantId)}
+          onNavigate={onNavigate}
+        />
       </div>
     </aside>
   );

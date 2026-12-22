@@ -61,12 +61,50 @@ describe("Execution navigation selection", () => {
     fireEvent.click(screen.getByText("Sign out"));
     expect(state.logout).toHaveBeenCalledOnce();
   });
-  it("shows product information in Settings for every role", () => {
+  it("shows flat administration and Tools & AI links and closes on navigation", () => {
+    const navigate = vi.fn();
+    render(<Sidebar onNavigate={navigate} />);
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Account: pilot/ }));
+    expect(screen.getByText("Administration")).toBeVisible();
+    expect(screen.getByText("Tools & AI")).toBeVisible();
+    expect(screen.getByText("Tenant details")).toHaveAttribute(
+      "href",
+      "/dashboard/admin/tenants/one",
+    );
+    const models = screen.getByRole("link", { name: "Model profiles" });
+    expect(models).toHaveAttribute(
+      "href",
+      "/dashboard/admin/settings/llm-profiles",
+    );
+    models.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(models);
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Sign out")).toBeNull();
+  });
+  it("limits tenant administrators to tenant settings and users", () => {
+    state.role = "TENANT_ADMIN";
+    render(<Sidebar />);
+    fireEvent.click(screen.getByRole("button", { name: /Account: pilot/ }));
+    expect(screen.getByText("Tenant settings")).toHaveAttribute(
+      "href",
+      "/dashboard/one/settings",
+    );
+    expect(screen.getByText("Users")).toBeVisible();
+    expect(screen.queryByText("Platform settings")).toBeNull();
+    expect(screen.queryByText("Tools & AI")).toBeNull();
+  });
+  it("keeps About available without empty admin sections for viewers", async () => {
     state.role = "TENANT_VIEWER";
     render(<Sidebar />);
-    fireEvent.click(screen.getByText("Settings"));
-    expect(screen.getByText("About TierX")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Account: pilot/ }));
+    expect(screen.queryByText("Administration")).toBeNull();
+    expect(screen.queryByText("Tools & AI")).toBeNull();
     expect(screen.queryByText("Users")).toBeNull();
+    fireEvent.click(screen.getByText("About TierX"));
+    expect(
+      await screen.findByRole("dialog", { name: "About TierX" }),
+    ).toBeVisible();
   });
   it("selects Debug, not Workflows, for an admin execution", () => {
     render(<Sidebar />);
