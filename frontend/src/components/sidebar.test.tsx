@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./sidebar";
 const state = vi.hoisted(() => ({
   logout: vi.fn(),
+  setTheme: vi.fn(),
   path: "/dashboard/admin/debug/runs/one/run",
   role: "PLATFORM_ADMIN",
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.path }));
+vi.mock("next-themes", () => ({
+  useTheme: () => ({ theme: "system", setTheme: state.setTheme }),
+}));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: {
@@ -44,6 +48,12 @@ describe("Execution navigation selection", () => {
       "/account/security",
     );
     expect(screen.getByRole("group", { name: "Color theme" })).toBeVisible();
+    expect(screen.getByTitle("System")).toHaveAttribute("aria-pressed", "true");
+    for (const title of ["Light", "Dark", "System"]) {
+      fireEvent.click(screen.getByTitle(title));
+      expect(state.setTheme).toHaveBeenLastCalledWith(title.toLowerCase());
+      expect(button).toHaveAttribute("aria-expanded", "true");
+    }
     fireEvent.keyDown(button, { key: "Escape" });
     expect(button).toHaveFocus();
     expect(screen.queryByText("Sign out")).toBeNull();

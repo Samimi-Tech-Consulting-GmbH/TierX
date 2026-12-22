@@ -7,7 +7,6 @@ import {
   LogOut,
   ShieldCheck,
   UserRound,
-  Palette,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useDisplayName } from "@/lib/display-preferences";
@@ -116,16 +115,15 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
               Security &amp; MFA
             </Link>
           )}
-          <Link
-            className={row}
-            href="/preferences#color-theme-heading"
-            onClick={navigate}
-          >
-            <Palette size={16} />
-            Appearance
-          </Link>
-          <div className="flex justify-center border-b pb-2">
-            <ThemeControl />
+          <div className="flex items-center justify-between gap-1 border-b pb-1 pr-1">
+            <Link
+              className="rounded-md py-2 pl-2 pr-1 text-sm hover:bg-muted"
+              href="/preferences#color-theme-heading"
+              onClick={navigate}
+            >
+              Appearance
+            </Link>
+            <ThemeControl compact />
           </div>
           <button
             type="button"
