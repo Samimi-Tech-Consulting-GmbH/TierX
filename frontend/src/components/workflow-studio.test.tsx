@@ -287,23 +287,32 @@ describe("Graph JSON import", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Ready" })).toBeInTheDocument();
   });
-  it("does not replace controlled nodes on measurement or selection events", () => {
+  it("retains measurements during dragging without writing them to the draft", () => {
     const change = vi.fn();
-    render(<WorkflowCanvas graph={graph} onChange={change} />);
+    const view = render(<WorkflowCanvas graph={graph} onChange={change} />);
     const props = vi.mocked(ReactFlow).mock.calls.at(-1)![0];
-    props.onNodesChange?.([
+    act(() => props.onNodesChange?.([
       {
         id: "entry",
         type: "dimensions",
         dimensions: { width: 180, height: 90 },
       },
-    ]);
+      { id: "done", type: "dimensions", dimensions: { width: 180, height: 100 } },
+    ]));
     props.onNodesChange?.([{ id: "entry", type: "select", selected: true }]);
     expect(change).not.toHaveBeenCalled();
-    props.onNodesChange?.([
-      { id: "entry", type: "position", position: { x: 50, y: 40 } },
-    ]);
-    expect(change.mock.calls[0][0].nodes[0].position).toEqual({ x: 50, y: 40 });
+    for (const x of [50, 55, 60]) {
+      vi.mocked(ReactFlow).mock.calls.at(-1)![0].onNodesChange?.([
+        { id: "entry", type: "position", position: { x, y: 40 }, dragging: true },
+      ]);
+      const updated = change.mock.calls.at(-1)![0];
+      expect(updated.nodes[0].position).toEqual({ x, y: 40 });
+      expect(updated.nodes[0]).not.toHaveProperty("measured");
+      view.rerender(<WorkflowCanvas graph={updated} onChange={change} />);
+      expect(vi.mocked(ReactFlow).mock.calls.at(-1)![0].nodes?.map(n => n.measured)).toEqual([
+        { width: 180, height: 90 }, { width: 180, height: 100 },
+      ]);
+    }
   });
   it("opens the dedicated playbook library instead of an empty workflow screen", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };

@@ -373,9 +373,13 @@ export function WorkflowCanvas({
   const { resolvedTheme } = useTheme();
   const [activeEdge, setActiveEdge] = useState<string | null>(null);
   const [hoverEdge, setHoverEdge] = useState<string | null>(null);
+  // React Flow hides unmeasured nodes and drops their handle bounds. Carry
+  // measurements across controlled position updates, never into draft JSON.
+  const [sizes, setSizes] = useState(() => new Map<string, StudioNode["measured"]>());
   const nodes: StudioNode[] = graph.nodes.map((definition, i) => ({
     id: definition.id,
     type: "studio",
+    measured: sizes.get(definition.id),
     data: {
       definition,
       state: states[definition.id],
@@ -446,6 +450,16 @@ export function WorkflowCanvas({
         onConnect={connect}
         onNodeClick={(_, selected) => { setActiveEdge(null); onSelect?.(selected.data.definition); }}
         onNodesChange={(changes) => {
+          if (changes.some(change => change.type === "dimensions" || change.type === "remove")) {
+            setSizes(previous => {
+              const next = new Map(previous);
+              for (const change of changes) {
+                if (change.type === "dimensions" && change.dimensions) next.set(change.id, change.dimensions);
+                if (change.type === "remove") next.delete(change.id);
+              }
+              return next;
+            });
+          }
           if (!onChange) return;
           const edits = changes.filter(
             (change) => change.type === "position" || change.type === "remove",
