@@ -43,7 +43,6 @@ import {
   Maximize2,
   Minimize2,
   ChevronRight,
-  TriangleAlert,
   Plus,
   X,
   Save,
@@ -53,6 +52,7 @@ import { edgeTypes, insertStep } from "./workflow-edge";
 import { WorkflowConnections } from "@/components/workflow-connections";
 import { captureWorkflowThumbnail } from "@/components/workflow-thumbnail";
 import { EditorChrome } from "@/components/dashboard/editor-chrome";
+import { WorkflowIssues, type IssuePanel } from "./workflow-issues";
 import {
   ResourceLibrary,
   EditorBack,
@@ -606,7 +606,8 @@ export function WorkflowStudio({
   const [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true),
     [wide, setWide] = useState(false);
-  const [dismissedIssue, setDismissedIssue] = useState<Definition | null>(null);
+  const [panel, setPanel] = useState<IssuePanel>(null);
+  const [actionError, setActionError] = useState("");
   const [palette, setPalette] = useState<boolean | string>(false),
     [showTemplates, setShowTemplates] = useState(false),
     [tab, setTab] = useState<StudioTab>("editor");
@@ -754,6 +755,16 @@ export function WorkflowStudio({
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [unsaved]);
+  const notice = draft && (message || (!unsaved && savedNotice?.row === draft && savedNotice.text));
+  const clearNotice = useCallback(() => {
+    setMessage("");
+    setSavedNotice(null);
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(clearNotice, 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice, clearNotice]);
   function open(row: Definition, nested = false) {
     if (!nested && unsaved && !confirm("Discard unsaved changes?")) return;
     if (nested && draft) {
@@ -768,7 +779,8 @@ export function WorkflowStudio({
         { ...structuredClone(draft), configuration: configuration! },
       ]);
     } else setBreadcrumbs([]);
-    setDismissedIssue(null);
+    setPanel(null);
+    setActionError("");
     setGraphText(null);
     setDraft(structuredClone(row));
     setSaveError("");
@@ -805,12 +817,18 @@ export function WorkflowStudio({
   }
   async function action(task: () => Promise<void>) {
     setBusy(true);
+    setActionError("");
+    setPanel(null);
     setSavedNotice(null);
     setMessage("");
     try {
       await task();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Request failed");
+      const error = e instanceof Error ? e.message : "Request failed";
+      if (draft) {
+        setActionError(error);
+        setPanel("open");
+      } else setMessage(error);
     } finally {
       setBusy(false);
     }
@@ -850,7 +868,7 @@ export function WorkflowStudio({
     setItems((rows) => [row, ...rows.filter((r) => r.kind !== row.kind || r.code !== row.code)]);
     return { row, thumbnail };
   }
-  async function save() {
+  async function save(publishing = false) {
     if (!draft) throw new Error("No draft selected");
     if (parsed?.error) throw new Error(parsed.error);
     const { row, thumbnail } = await persist(parsed ? { ...draft, configuration: configuration! } : draft).catch((error) => {
@@ -861,7 +879,11 @@ export function WorkflowStudio({
     setGraphText(null);
     setDraft(row);
     setAgentJson(pretty(row.configuration));
-    if (!row.draft_issues?.length)
+    if (row.draft_issues?.length) {
+      if (publishing || row.draft_issues.some(issue => !draft.draft_issues?.includes(issue)))
+        setPanel("preview");
+      else setSavedNotice({row, text: "Draft saved. Existing warnings remain."});
+    } else
       setSavedNotice({ row, text: "Draft saved. Publish to use your changes in new runs." +
         (draft.kind !== "agent" && !thumbnail ? " Preview unavailable." : "") });
     return row;
@@ -1035,7 +1057,12 @@ export function WorkflowStudio({
     draft.kind !== "agent" && isFlowGraph(draft.configuration)
       ? draft.configuration
       : null;
-  const issue = !unsaved && !readOnly && draft.draft_issues?.[0];
+  const warnings = !unsaved && !readOnly
+    ? [...new Set(draft.draft_issues ?? [])].map(issue => describeDraftIssue(issue, graph)) : [];
+  const errors = [
+    actionError !== saveError && actionError,
+    parsed?.error, code?.error, invalidAgent && "Fix the agent JSON before saving.",
+  ].filter((error): error is string => !!error);
   const node = graph?.nodes.find((n) => n.id === selected);
   const entryTrigger = graph?.nodes.find((n) => n.type === "entry")?.config.trigger;
   const needsSettings = !draft.tenant_ids.length || !draft.enabled || !draft.name.trim() || !draft.code;
@@ -1069,6 +1096,7 @@ export function WorkflowStudio({
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
+          if (panel) { setPanel(null); return; }
           if (invalidStep) return;
           if (selected) { setSelected(null); setCode(null); }
           else if (palette) setPalette(false);
@@ -1107,24 +1135,24 @@ export function WorkflowStudio({
                 {draft.name || "New " + draft.kind}
               </h1>
             </div>
-            {issue ? (
-              <button type="button" aria-expanded={dismissedIssue !== draft}
-                title="Toggle draft warning"
-                className="flex items-center gap-1.5 rounded-full bg-warning-container px-2.5 py-1 text-xs text-on-warning-container"
-                onClick={() => setDismissedIssue(dismissedIssue === draft ? null : draft)}>
-                <TriangleAlert size={14} /> Incomplete draft
-              </button>
-            ) : <span className={"rounded-full px-2.5 py-1 text-xs " + (saveError && unsaved ? "bg-destructive/10 text-destructive" : "bg-muted")}>
-              {readOnly
-                ? "Read-only v" + draft.revision
-                : unsaved
-                  ? saveError ? "Not saved" : "Unsaved changes"
-                  : draft.unpublished_changes
-                    ? "Unpublished draft"
-                  : draft.active_revision
-                    ? "Published v" + draft.active_revision
-                    : "Draft"}
-            </span>}
+            <div className="flex items-center gap-2">
+              <span className={"inline-flex w-36 justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs " + (saveError && unsaved ? "bg-destructive/10 text-destructive" : "bg-muted")}>
+                {readOnly ? "Read-only v" + draft.revision
+                  : unsaved ? saveError ? "Not saved" : "Unsaved changes"
+                  : draft.unpublished_changes || warnings.length ? "Unpublished draft"
+                  : draft.active_revision ? "Published v" + draft.active_revision : "Draft"}
+              </span>
+              <WorkflowIssues panel={panel} setPanel={setPanel} errors={errors} warnings={warnings}
+                saveError={unsaved ? saveError : ""}
+                download={graph && <button type="button" className="mt-2 block underline" onClick={() => {
+                  const url = URL.createObjectURL(new Blob([graphText ?? pretty(graph)], { type: "application/json" }));
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = draft.code + "-graph.json";
+                  link.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }}>Download graph JSON</button>} />
+            </div>
             <div className="flex flex-wrap gap-2">
               {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft} disabled={invalidStep || (!!parsed && unsaved)} describeError={error => describeDraftIssue(error, graph)}/>}
               <button
@@ -1146,8 +1174,8 @@ export function WorkflowStudio({
                     : "Activate an immutable version for new runs"
                 }
                 onClick={() => {
-                  if (issue) {
-                    setDismissedIssue(null);
+                  if (warnings.length) {
+                    setPanel("open");
                     return;
                   }
                   if (needsSettings) {
@@ -1165,7 +1193,7 @@ export function WorkflowStudio({
                   )
                     return;
                   action(async () => {
-                    const current = unsaved ? await save() : draft;
+                    const current = unsaved ? await save(true) : draft;
                     if (current.draft_issues?.length) return;
                     setSavedNotice(null);
                     const result = await workflowRequest<{ revision: number }>(
@@ -1247,39 +1275,10 @@ export function WorkflowStudio({
           </ol>
         </details>
       )}
-      {saveError && unsaved && (
-        <div role="alert" className="shrink-0 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
-          <strong>Draft not saved.</strong> {saveError} Your changes are still in this editor. Save again before leaving.
-          {graph && (
-            <button type="button" className="ml-2 underline" onClick={() => {
-              const url = URL.createObjectURL(new Blob([graphText ?? pretty(graph)], { type: "application/json" }));
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = draft.code + "-graph.json";
-              link.click();
-              setTimeout(() => URL.revokeObjectURL(url), 1000);
-            }}>Download graph JSON</button>
-          )}
-        </div>
-      )}
-      {issue && dismissedIssue !== draft && (
-        <div role="alert" className="flex shrink-0 items-start gap-3 rounded-lg border border-warning/40 bg-warning-container p-3 text-sm text-on-warning-container">
-          <TriangleAlert className="mt-0.5 shrink-0" size={17} />
-          <div className="min-w-0 flex-1 break-words">
-            <strong>Draft saved. Fix this before testing or publishing:</strong>{" "}
-            {describeDraftIssue(issue, graph)}
-          </div>
-          <button type="button" aria-label="Dismiss draft warning"
-            className="shrink-0 rounded-md p-1 hover:bg-background/30"
-            onClick={() => setDismissedIssue(draft)}><X size={16} /></button>
-        </div>
-      )}
-      {!unsaved && savedNotice?.row === draft && (
-        <p role="status" className="rounded-lg border bg-card p-3 text-sm">{savedNotice.text}</p>
-      )}
-      {message && !(unsaved && message === saveError) && (
-        <p role="status" className="rounded-lg border bg-card p-3 text-sm">
-          {message}
+      {notice && !panel && (
+        <p role="status" className="fixed right-4 top-20 z-[70] flex max-w-[min(26rem,90vw)] items-start gap-3 rounded-xl border bg-card p-3 text-sm shadow-lg">
+          {notice}
+          <button type="button" aria-label="Dismiss notification" onClick={clearNotice}><X size={16} /></button>
         </p>
       )}
       <nav
@@ -1666,6 +1665,8 @@ export function WorkflowStudio({
                   setGraphText(null);
                   setMessage("");
                   setSaveError("");
+                  setActionError("");
+                  setPanel(null);
                 }}>Reset to saved</button>
             </div>}
           </div>

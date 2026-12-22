@@ -524,20 +524,31 @@ describe("Graph JSON import", () => {
     fireEvent.click(screen.getByRole("button", {name: "Back to workflows"}));
     expect(screen.getByLabelText("Name")).toHaveValue("Second");
     request.mockResolvedValueOnce({...row, name: "Second", draft_version: 3,
-      draft_issues: ["Connect the success output."]});
+      draft_issues: ["Connect the success output.", "Missing entry."]});
     save();
-    expect(await screen.findByText(/Fix this before testing or publishing/)).toBeVisible();
-    fireEvent.click(screen.getByLabelText("Dismiss draft warning"));
-    expect(screen.queryByText(/Connect the success output/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", {name: "Incomplete draft"}));
-    expect(screen.getByText(/Connect the success output/)).toBeVisible();
-    fireEvent.click(screen.getByLabelText("Dismiss draft warning"));
+    expect(await screen.findByText(/Fix before testing or publishing/)).toBeVisible();
+    const counts = () => screen.getByRole("button", {name: "Workflow issues: 0 errors, 2 warnings"});
+    expect(counts()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Missing entry.")).toBeVisible();
+    const close = () => fireEvent.click(screen.getByLabelText("Close workflow issues"));
+    close();
+    await waitFor(() => expect(counts()).toHaveAttribute("aria-expanded", "false"));
+    fireEvent.click(counts());
+    expect(await screen.findByText(/Connect the success output/)).toBeVisible();
+    close();
     fireEvent.click(screen.getByRole("button", {name: "Publish"}));
-    expect(screen.getByText(/Connect the success output/)).toBeVisible();
+    expect(await screen.findByText(/Connect the success output/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", {name: "Back to workflows"}));
     fireEvent.click(screen.getByRole("button", {name: /Second/}));
-    expect(screen.getByText("Incomplete draft")).toBeVisible();
-    expect(screen.getByText(/Connect the success output/)).toBeVisible();
+    expect(screen.getByText("Unpublished draft")).toBeVisible();
+    expect(counts()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", {name:"Settings"}));
+    edit("Third");
+    request.mockResolvedValueOnce({...row, name:"Third", draft_version:4,
+      draft_issues:["Connect the success output.", "Missing entry."]});
+    save();
+    expect(await screen.findByText(/Existing warnings remain/)).toBeVisible();
+    expect(counts()).toHaveAttribute("aria-expanded", "false");
   });
   it("synchronizes the agent buffer after save so publication can proceed", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
