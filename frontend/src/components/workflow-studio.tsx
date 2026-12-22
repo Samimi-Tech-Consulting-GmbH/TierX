@@ -39,6 +39,8 @@ import {
 } from "@/components/workflow-node-kit";
 import {
   Workflow,
+  SlidersHorizontal,
+  CodeXml,
   Layers,
   Maximize2,
   Minimize2,
@@ -1660,24 +1662,27 @@ export function WorkflowStudio({
                     />
                   </label>
                 </fieldset>
-                <div role="group" aria-label="Step editor mode" className="flex rounded-lg bg-muted p-1">
-                  {["UI", "Code"].map(mode => (
-                    <button key={mode} type="button" aria-pressed={mode === (code ? "Code" : "UI")}
-                      disabled={invalidStep && mode === "UI"}
-                      className="flex-1 rounded-md py-1.5 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm disabled:opacity-50"
-                      onClick={() => setCode(mode === "UI" ? null : code ?? {text:pretty(node.config),error:""})}>
-                      {mode}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Configuration</h3>
+                  <div role="group" aria-label="Step editor mode" className="inline-flex shrink-0 rounded-lg bg-muted p-0.5">
+                    {[
+                      { label: "Form editor", icon: SlidersHorizontal, json: false },
+                      { label: "JSON editor", icon: CodeXml, json: true },
+                    ].map(({ label, icon: Icon, json }) => (
+                      <button key={label} type="button" title={label} aria-label={label}
+                        aria-pressed={json === !!code} disabled={invalidStep && !json}
+                        className="grid size-8 place-items-center rounded-md text-muted-foreground hover:text-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary disabled:opacity-50"
+                        onClick={() => setCode(json ? code ?? {text:pretty(node.config),error:""} : null)}>
+                        <Icon size={16} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 {code ? (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>Step configuration · JSON</span>
-                      {!readOnly && <button type="button" disabled={invalidStep}
-                        className="text-primary disabled:opacity-50"
-                        onClick={() => setCode({text:pretty(node.config),error:""})}>Format JSON</button>}
-                    </div>
+                    {!readOnly && <button type="button" disabled={invalidStep}
+                      className="block ml-auto text-xs text-primary disabled:opacity-50"
+                      onClick={() => setCode({text:pretty(node.config),error:""})}>Format JSON</button>}
                     <textarea aria-label="Node configuration" aria-invalid={invalidStep}
                       className={field + " min-h-72 font-mono text-xs leading-5 aria-invalid:border-destructive"}
                       readOnly={readOnly} spellCheck={false} value={code.text}

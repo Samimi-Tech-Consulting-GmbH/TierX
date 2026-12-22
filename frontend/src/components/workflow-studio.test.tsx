@@ -585,7 +585,11 @@ describe("Graph JSON import", () => {
     act(() => canvas.onNodeClick?.({} as never, canvas.nodes![0]));
     const mode = (name:string) => screen.getByRole("button", {name});
     fireEvent.change(screen.getByLabelText(/Entry trigger/), {target:{value:"manual"}});
-    fireEvent.click(mode("Code"));
+    expect(mode("Form editor")).toHaveAttribute("aria-pressed", "true");
+    expect(mode("Form editor")).toHaveAttribute("title", "Form editor");
+    expect(mode("JSON editor")).toHaveAttribute("title", "JSON editor");
+    fireEvent.click(mode("JSON editor"));
+    expect(mode("JSON editor")).toHaveAttribute("aria-pressed", "true");
     const editor = screen.getByLabelText("Node configuration");
     expect(JSON.parse((editor as HTMLTextAreaElement).value).trigger).toBe("manual");
     fireEvent.change(editor, {target:{value:'{"trigger":"rest"}'}});
@@ -593,9 +597,9 @@ describe("Graph JSON import", () => {
     expect(mode("Save draft")).toBeDisabled();
     expect(mode("Save & publish")).toBeDisabled();
     expect(mode("Test run")).toBeDisabled();
-    expect(mode("UI")).toBeDisabled();
+    expect(mode("Form editor")).toBeDisabled();
     fireEvent.click(mode("Restore last valid JSON"));
-    fireEvent.click(mode("UI"));
+    fireEvent.click(mode("Form editor"));
     expect(screen.getByLabelText(/Entry trigger/)).toHaveValue("rest");
     expect(mode("Save draft")).toBeEnabled();
   });
