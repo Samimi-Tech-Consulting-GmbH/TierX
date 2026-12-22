@@ -1001,7 +1001,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `tldts` | `7.6.10` | MIT | `frontend/package-lock.json` |
 | `tldts-core` | `7.6.10` | MIT | `frontend/package-lock.json` |
 | `to-regex-range` | `5.0.1` | MIT | `frontend/package-lock.json` |
-| `tokenizers` | `1.0.0` | Apache-2.0 | `kb_semantic/requirements.txt` |
+| `tokenizers` | `0.22.2` | Apache-2.0 | `kb_semantic/requirements.txt` |
 | `tough-cookie` | `6.1.1` | BSD-3-Clause | `frontend/package-lock.json` |
 | `tr46` | `7.0.0` | MIT | `frontend/package-lock.json` |
 | `ts-api-utils` | `2.5.0` | MIT | `frontend/package-lock.json` |
