@@ -31,7 +31,7 @@ Add step opens an overlay palette on demand. Selecting a node overlays its inspe
 without shrinking the canvas. Expand canvas uses the full viewport and retains
 the editor actions; Escape dismisses the inspector/palette before leaving expanded
 mode. Each node has a keyboard-focusable Inspect control. Code Editor shows
-the full graph JSON and a keyboard connection manager below it. Save draft
+the full graph JSON. Edit connections directly in the `edges` array. Save draft
 before switching between Flow Editor and Code Editor. Both use the graph
 returned by the last confirmed save. Invalid JSON, duplicate IDs and references
 to nonexistent steps block code saves; Reset to saved discards code edits

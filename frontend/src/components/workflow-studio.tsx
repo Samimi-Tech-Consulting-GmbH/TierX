@@ -49,7 +49,6 @@ import {
   Upload,
 } from "lucide-react";
 import { edgeTypes, insertStep } from "./workflow-edge";
-import { WorkflowConnections } from "@/components/workflow-connections";
 import { captureWorkflowThumbnail } from "@/components/workflow-thumbnail";
 import { EditorChrome } from "@/components/dashboard/editor-chrome";
 import { WorkflowIssues, type IssuePanel } from "./workflow-issues";
@@ -1675,9 +1674,6 @@ export function WorkflowStudio({
             className="min-h-48 w-full flex-1 resize-none rounded-xl border bg-card p-4 font-mono text-sm leading-6"
             value={graphText ?? pretty(graph)}
             onChange={event => setGraphText(event.target.value)} />
-          {!readOnly && parsed.graph && (
-            <WorkflowConnections graph={parsed.graph} onChange={value => setGraphText(pretty(value))} />
-          )}
         </section>
       )}
       {tab === "editor" && draft.kind === "agent" && (
