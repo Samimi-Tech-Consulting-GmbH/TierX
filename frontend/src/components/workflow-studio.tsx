@@ -1137,6 +1137,27 @@ export function WorkflowStudio({
     { key: "versions", label: "Versions" },
   ];
   const destination = tabs.find(t => t.key === pendingTab);
+  const publishOrder = !draft.active_revision && !readOnly ? draft.provenance?.publish_order : undefined;
+  const checklist = publishOrder?.length ? (
+    <section className="mt-3 border-t pt-3">
+      <h3 className="font-medium">Publication checklist</h3>
+      <p className="text-xs text-muted-foreground">Publish dependencies first, in this order.</p>
+      <ol className="mt-2 list-inside list-decimal space-y-1">
+        {publishOrder.map(({ kind, code }) => {
+          const row = items.find((r) => r.kind === kind && r.code === code);
+          return (
+            <li key={kind + ":" + code}>
+              <button className="break-all text-left text-primary disabled:text-muted-foreground"
+                disabled={!row || row === saved || busy || unsaved}
+                onClick={() => row && open(row, true)}>{kind}: {code}</button>
+              {" · "}{!row ? "Unavailable" : !row.enabled ? "Disabled" :
+                row.active_revision ? "Published v" + row.active_revision : "Draft"}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  ) : null;
   const switchBlocker = code?.error ? "Fix the step before saving: " + code.error
     : invalidAgent ? "Fix the agent JSON before saving."
     : parsed?.error
@@ -1225,6 +1246,7 @@ export function WorkflowStudio({
                 {status}
               </span>
               <WorkflowIssues panel={panel} setPanel={setPanel} errors={errors} warnings={warnings}
+                checklist={checklist}
                 saveError={unsaved ? saveError : ""}
                 download={graph && <button type="button" className="mt-2 block underline" onClick={() => {
                   const url = URL.createObjectURL(new Blob([graphText ?? pretty(graph)], { type: "application/json" }));
@@ -1338,25 +1360,6 @@ export function WorkflowStudio({
           )}
         </div>
       </EditorChrome>
-      {!draft.active_revision && !readOnly && draft.provenance?.publish_order && (
-        <details className="max-h-44 shrink-0 overflow-y-auto rounded-lg border bg-card p-3 text-sm">
-          <summary className="cursor-pointer font-medium">Publication checklist · dependencies first</summary>
-          <ol className="mt-2 list-inside list-decimal space-y-1">
-            {draft.provenance.publish_order.map(({ kind, code }) => {
-              const row = items.find((r) => r.kind === kind && r.code === code);
-              return (
-                <li key={kind + ":" + code}>
-                  <button className="text-primary disabled:text-muted-foreground"
-                    disabled={!row || row === saved || busy || unsaved}
-                    onClick={() => row && open(row, true)}>{kind}: {code}</button>
-                  {" · "}{!row ? "Unavailable" : !row.enabled ? "Disabled" :
-                    row.active_revision ? "Published v" + row.active_revision : "Draft"}
-                </li>
-              );
-            })}
-          </ol>
-        </details>
-      )}
       {notice && !panel && (
         <p role="status" className="fixed right-4 top-20 z-[70] flex max-w-[min(26rem,90vw)] items-start gap-3 rounded-xl border bg-card p-3 text-sm shadow-lg">
           {notice}

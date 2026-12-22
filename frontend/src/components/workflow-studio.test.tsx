@@ -419,6 +419,23 @@ describe("Graph JSON import", () => {
     expect(await screen.findByText("Test alert")).toBeVisible();
     expect(runs).toBe(3);
   });
+  it("keeps the publication checklist inside the dismissible issues popover", async () => {
+    auth.user = { role: "PLATFORM_ADMIN" };
+    const row = {kind: "workflow", code: "demo", name: "Imported demo", description: "",
+      enabled: true, tenant_ids: ["one"], draft_version: 1, configuration: graph,
+      provenance: {publish_order: [{kind: "workflow", code: "demo"}]}};
+    vi.spyOn(workflows, "workflowRequest").mockImplementation(async path =>
+      (path === "/admin/workflow-definitions" ? {items:[row], node_types:[], templates:[]} : {items:[]}) as never);
+    render(<WorkflowStudio />);
+    fireEvent.click(await screen.findByRole("button", {name:/Imported demo/}));
+    expect(screen.queryByText("Publication checklist")).not.toBeInTheDocument();
+    const trigger = screen.getByRole("button", {name:/0 errors, 0 warnings, publication checklist/});
+    fireEvent.click(trigger);
+    expect(await screen.findByText("Publication checklist")).toBeVisible();
+    expect(screen.getByRole("button", {name:"workflow: demo"})).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Close workflow issues"));
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+  });
   it("opens a canvas without a permanent palette and protects unsaved changes", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
     const definition = {

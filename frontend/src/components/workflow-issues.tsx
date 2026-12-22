@@ -1,12 +1,13 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { CircleAlert, TriangleAlert, X } from "lucide-react";
+import { CircleAlert, ListChecks, TriangleAlert, X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 export type IssuePanel = "preview" | "open" | null;
 
-export function WorkflowIssues({ panel, setPanel, errors, warnings, saveError, download }: {
+export function WorkflowIssues({ panel, setPanel, errors, warnings, saveError, download, checklist }: {
+  checklist?: ReactNode;
   panel: IssuePanel;
   setPanel: (panel: IssuePanel) => void;
   errors: string[];
@@ -29,7 +30,7 @@ export function WorkflowIssues({ panel, setPanel, errors, warnings, saveError, d
         onFocus={event => {
           if (event.currentTarget.matches(":focus-visible")) setPanel("open");
         }}
-        aria-label={"Workflow issues: " + label}
+        aria-label={"Workflow issues: " + label + (checklist ? ", publication checklist" : "")}
         className="inline-flex h-9 items-center gap-3 rounded-lg border bg-card px-2.5 text-xs font-medium tabular-nums hover:bg-muted">
         <span className={"inline-flex items-center gap-1 " + (count ? "text-destructive" : "text-muted-foreground")}>
           <CircleAlert size={15} />{count}
@@ -37,6 +38,7 @@ export function WorkflowIssues({ panel, setPanel, errors, warnings, saveError, d
         <span className={"inline-flex items-center gap-1 " + (warnings.length ? "text-on-warning-container" : "text-muted-foreground")}>
           <TriangleAlert size={15} />{warnings.length}
         </span>
+        {checklist && <ListChecks size={16} aria-hidden="true" />}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner sideOffset={8} className="z-[80]">
@@ -48,7 +50,7 @@ export function WorkflowIssues({ panel, setPanel, errors, warnings, saveError, d
               <Popover.Close aria-label="Close workflow issues" className="rounded-md p-1 hover:bg-muted"><X size={16} /></Popover.Close>
             </div>
             <p className="mb-2 text-xs text-muted-foreground">{label}</p>
-            {!count && !warnings.length && <p>No issues reported.</p>}
+            {!count && !warnings.length && !checklist && <p>No issues reported.</p>}
             {saveError && <div role="alert" className="rounded-lg bg-destructive/10 p-3 break-words">
               <strong>Draft not saved.</strong> {saveError} Your changes are still in this editor. Save again before leaving.
               {download}
@@ -63,6 +65,7 @@ export function WorkflowIssues({ panel, setPanel, errors, warnings, saveError, d
                 <span className="min-w-0 break-words">{warning}</span>
               </p>)}
             </div>}
+            {checklist}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
