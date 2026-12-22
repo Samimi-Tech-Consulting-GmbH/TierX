@@ -620,9 +620,9 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `encoding-sniffer` | `0.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `enhanced-resolve` | `5.27.0` | MIT | `frontend/package-lock.json` |
 | `entities` | `4.5.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
-| `entities` | `6.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `entities` | `7.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `entities` | `9.0.0` | BSD-2-Clause | `frontend/package-lock.json` |
+| `entities` | `9.0.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `error-ex` | `1.3.4` | MIT | `integrations/jira-forge/package-lock.json` |
 | `es-abstract` | `1.24.2` | MIT | `frontend/package-lock.json` |
 | `es-abstract-get` | `1.0.0` | MIT | `frontend/package-lock.json` |
@@ -868,8 +868,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `parent-module` | `1.0.1` | MIT | `frontend/package-lock.json` |
 | `parent-module` | `1.0.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `parse-json` | `5.2.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `parse5` | `7.3.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `parse5` | `8.1.1` | MIT | `frontend/package-lock.json` |
+| `parse5` | `8.1.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `parse5-htmlparser2-tree-adapter` | `7.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `parse5-parser-stream` | `7.1.2` | MIT | `integrations/jira-forge/package-lock.json` |
 | `parse5-parser-stream` | `8.1.1` | MIT | `frontend/package-lock.json` |
