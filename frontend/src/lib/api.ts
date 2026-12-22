@@ -1100,7 +1100,7 @@ export async function getDebugTrace(
 }
 
 export async function getPlatformHealth(): Promise<PlatformHealth> {
-  return request<PlatformHealth>("/api/v1/health");
+  return request<PlatformHealth>("/api/v1/health", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
 }
 
 export { ApiError };

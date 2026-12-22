@@ -823,6 +823,7 @@ export const VALID_TRANSITIONS: Record<TenantStatus, TenantStatus[]> = {
 };
 
 export interface PlatformHealth {
+  knowledge_base_processing_enabled?: boolean;
   status: "HEALTHY" | "UNHEALTHY";
   components: Record<string, string>;
   llm_analysis_enabled: boolean;

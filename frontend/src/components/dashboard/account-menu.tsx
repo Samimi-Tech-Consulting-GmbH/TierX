@@ -12,39 +12,15 @@ import {
 import { useAuth } from "@/lib/auth";
 import { useDisplayName } from "@/lib/display-preferences";
 import { isReadOnlyRole } from "@/lib/read-only";
-import { usePlatformHealth } from "@/lib/use-platform-health";
+import { HealthPopover } from "./system-status-card";
 import { TierXLogo } from "../tierx-logo";
 import { ThemeControl } from "./theme-control";
 
 export function SidebarBrand() {
-  const { health, loading, failed } = usePlatformHealth();
-  const status = loading
-    ? "Checking"
-    : failed
-      ? "Unknown"
-      : (health?.status ?? "Unknown");
   return (
     <div className="mb-5 flex items-center justify-between gap-2">
       <TierXLogo className="h-7 w-auto" />
-      <span
-        role="status"
-        title="Platform health"
-        className={
-          "flex items-center gap-1.5 rounded-full px-2 py-1 text-xs " +
-          (status === "HEALTHY" || loading
-            ? "text-muted-foreground"
-            : "bg-warning-container text-on-warning-container")
-        }
-      >
-        <span className="sr-only">Platform health: </span>
-        <span
-          className={
-            "size-2 rounded-full " +
-            (status === "HEALTHY" ? "bg-emerald-500" : "bg-current")
-          }
-        />
-        <span className="capitalize">{status.toLowerCase()}</span>
-      </span>
+      <HealthPopover />
     </div>
   );
 }

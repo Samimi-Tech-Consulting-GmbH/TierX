@@ -8,6 +8,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 
@@ -19,6 +20,8 @@ const POLL_INTERVAL_MS = 30_000;
 interface PlatformHealthState {
   health: PlatformHealth | null;
   loading: boolean;
+  checking: boolean;
+  checkedAt: Date | null;
   failed: boolean;
   reload: () => Promise<void>;
 }
@@ -27,17 +30,25 @@ const PlatformHealthContext = createContext<PlatformHealthState | null>(null);
 
 export function PlatformHealthProvider({ children }: { children: ReactNode }) {
   const [health, setHealth] = useState<PlatformHealth | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [checking, setChecking] = useState(false);
+  const pending = useRef(false);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setChecking(true);
     try {
       setHealth(await getPlatformHealth());
       setFailed(false);
     } catch {
+      setHealth(null);
       setFailed(true);
     } finally {
-      setLoading(false);
+      setCheckedAt(new Date());
+      setChecking(false);
+      pending.current = false;
     }
   }, []);
 
@@ -48,8 +59,15 @@ export function PlatformHealthProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const value = useMemo(
-    () => ({ health, loading, failed, reload: load }),
-    [health, loading, failed, load],
+    () => ({
+      health,
+      loading: !checkedAt,
+      checking,
+      checkedAt,
+      failed,
+      reload: load,
+    }),
+    [health, checking, checkedAt, failed, load],
   );
 
   return createElement(PlatformHealthContext.Provider, { value }, children);
@@ -58,7 +76,9 @@ export function PlatformHealthProvider({ children }: { children: ReactNode }) {
 export function usePlatformHealth() {
   const value = useContext(PlatformHealthContext);
   if (!value) {
-    throw new Error("usePlatformHealth must be used inside PlatformHealthProvider");
+    throw new Error(
+      "usePlatformHealth must be used inside PlatformHealthProvider",
+    );
   }
   return value;
 }
