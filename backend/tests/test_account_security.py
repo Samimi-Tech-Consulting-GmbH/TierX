@@ -71,7 +71,7 @@ def enroll(name):
     doc = setup.json()
     assert doc["qr"].startswith("data:image/svg+xml;base64,")
     secret = doc["manual_key"]
-    code = pyotp.TOTP(secret).now()
+    code = pyotp.TOTP(secret).at(sec.time.time())
     assert (
         post("mfa/enable", headers, challenge=doc["challenge"], code=code).status_code
         == 200
@@ -81,15 +81,20 @@ def enroll(name):
     return secret
 
 
-def test_enroll_replay_disable_and_revoke():
+def test_enroll_replay_disable_and_revoke(monkeypatch):
+    # Freeze the server clock in the last second of a 30-second step.
+    clock = [sec.time.time() // 30 * 30 + 29]
+    monkeypatch.setattr(sec, "time", type("Clock", (), {"time": lambda: clock[0]}))
     other = bearer(login("other"))
     secret = enroll("root")
     pending = login().json()
     assert "access_token" not in pending and pending["step"] == "mfa"
-    args = {"challenge": pending["challenge"], "code": pyotp.TOTP(secret).now()}
+    # The enrolment code sent again in the same step is a replay.
+    args = {"challenge": pending["challenge"], "code": pyotp.TOTP(secret).at(clock[0])}
     assert post("verify", **args).status_code == 401
-    # Simulate the following time step.
-    get_db().users.update_one({"user_id": "root"}, {"$inc": {"mfa_step": -1}})
+    # The next step accepts a new code.
+    clock[0] += 1
+    args["code"] = pyotp.TOTP(secret).at(clock[0])
     headers = bearer(post("verify", **args))
     assert post("verify", **args).status_code == 401
     assert me(headers) == 200
