@@ -28,11 +28,13 @@ type Draft = {
 const field = "w-full rounded-md border bg-background p-2 text-sm";
 export function Launch({
   disabled = false,
+  describeError,
   draft,
   tenant,
   clusters = [],
 }: {
   disabled?: boolean;
+  describeError?: (error: string) => string;
   draft?: Draft;
   tenant?: string;
   clusters?: string[];
@@ -141,7 +143,8 @@ export function Launch({
       setTrace(result.trace_url);
       if (draft) window.open(result.trace_url, "_blank", "noopener,noreferrer");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Run failed");
+      const message = e instanceof Error ? e.message : "Run failed";
+      setError(describeError ? describeError(message) : message);
     } finally {
       setBusy(false);
     }

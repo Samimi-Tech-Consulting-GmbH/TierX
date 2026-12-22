@@ -14,6 +14,7 @@ import {
   SubflowPanel,
   subflowReferences,
   isFlowGraph,
+  describeDraftIssue,
 } from "./workflow-studio";
 import { NodeGallery, NodeFields } from "./workflow-node-kit";
 import { ReactFlow } from "@xyflow/react";
@@ -39,6 +40,19 @@ const graph: FlowGraph = {
   ],
   edges: [],
 };
+it("explains a missing prerequisite using canvas labels and the affected connection", () => {
+  const draft: FlowGraph = {
+    ...graph,
+    nodes: [...graph.nodes, { id: "fingerprint-123", type: "fingerprint", config: {} }],
+    edges: [{ id: "a", source: "entry", target: "fingerprint-123" }],
+  };
+  const issue = "Missing required upstream stage for fingerprint-123";
+  expect(describeDraftIssue(issue, draft)).toContain("Click + on the line from “Alert entry” to “Deduplicate” and choose Normalize.");
+  draft.nodes[2].label = "Find repeats";
+  draft.edges.push({ id: "b", source: "other", target: "fingerprint-123" });
+  expect(describeDraftIssue(issue, draft)).toContain("Add Normalize on every path leading to “Find repeats”");
+  expect(describeDraftIssue("Unreachable nodes", draft)).toBe("Unreachable nodes");
+});
 it("draws the complete Jira fixture on the workflow canvas", () => {
   const example = JSON.parse(readFileSync(resolve(process.cwd(), "../examples/jira-workflow/multi-playbook.json"), "utf8"));
   const graph = example.workflow.configuration as FlowGraph;
@@ -533,6 +547,13 @@ describe("Graph JSON import", () => {
       draft_issues: ["Connect the success output."]});
     save();
     expect(await screen.findByText(/Fix this before testing or publishing/)).toBeVisible();
+    fireEvent.click(screen.getByLabelText("Dismiss draft warning"));
+    expect(screen.queryByText(/Connect the success output/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name: "Incomplete draft"}));
+    expect(screen.getByText(/Connect the success output/)).toBeVisible();
+    fireEvent.click(screen.getByLabelText("Dismiss draft warning"));
+    fireEvent.click(screen.getByRole("button", {name: "Publish"}));
+    expect(screen.getByText(/Connect the success output/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", {name: "Back to workflows"}));
     fireEvent.click(screen.getByRole("button", {name: /Second/}));
     expect(screen.getByText("Incomplete draft")).toBeVisible();

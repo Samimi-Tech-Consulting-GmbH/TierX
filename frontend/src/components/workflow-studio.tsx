@@ -42,6 +42,7 @@ import {
   Maximize2,
   Minimize2,
   ChevronRight,
+  TriangleAlert,
   Plus,
   X,
   Save,
@@ -579,6 +580,28 @@ export function isFlowGraph(value: unknown): value is FlowGraph {
     )
   );
 }
+// Existing saved drafts and live validation both return the internal step ID.
+export function describeDraftIssue(issue: string, graph: FlowGraph | null) {
+  const match = /^Missing required upstream stage for (.+)$/.exec(issue);
+  if (!match || !graph) return issue;
+  const step = graph.nodes.find(n => n.id === match[1]);
+  if (!step) return "A step is missing required input. Check the connections before testing again.";
+  const name = step.label?.trim() || NODE_DESIGN[step.type]?.title || "This step";
+  if (graph.format_version !== "2.0") return `Check the steps before “${name}”. A required input is missing.`;
+  if (["validation", "normalization", "persist_analysis"].includes(step.type)) {
+    return `“${name}” needs an alert. Add Create alert before it or set the entry’s Run mode to Create alert.`;
+  }
+  const input = graph.edges.filter(edge => edge.target === step.id && edge.sourceHandle !== "tool");
+  const source = input.length === 1 && graph.nodes.find(n => n.id === input[0].source);
+  const from = source && (source.label?.trim() || NODE_DESIGN[source.type]?.title);
+  const reason = step.type === "fingerprint"
+    ? `“${name}” needs normalized fields to identify repeated alerts.`
+    : `“${name}” needs normalized alert fields.`;
+  return reason + (from && source && source.type !== "normalization"
+    ? ` Click + on the line from “${from}” to “${name}” and choose Normalize.`
+    : ` Add Normalize on every path leading to “${name}”.`);
+}
+
 const libraryCopy = {
   workflow: {
     title: "Workflows",
@@ -645,6 +668,7 @@ export function WorkflowStudio({
   const [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true),
     [wide, setWide] = useState(false);
+  const [dismissedIssue, setDismissedIssue] = useState<Definition | null>(null);
   const [palette, setPalette] = useState<boolean | string>(false),
     [showTemplates, setShowTemplates] = useState(false),
     [tab, setTab] = useState<StudioTab>("editor");
@@ -802,6 +826,7 @@ export function WorkflowStudio({
         { ...structuredClone(draft), configuration: configuration! },
       ]);
     } else setBreadcrumbs([]);
+    setDismissedIssue(null);
     setDraft(structuredClone(row));
     setSaveError("");
     setSavedNotice(null);
@@ -1063,6 +1088,7 @@ export function WorkflowStudio({
     draft.kind !== "agent" && isFlowGraph(draft.configuration)
       ? draft.configuration
       : null;
+  const issue = !unsaved && !readOnly && draft.draft_issues?.[0];
   const node = graph?.nodes.find((n) => n.id === selected);
   const entryTrigger = graph?.nodes.find((n) => n.type === "entry")?.config.trigger;
   const needsSettings = !draft.tenant_ids.length || !draft.enabled || !draft.name.trim() || !draft.code;
@@ -1133,21 +1159,26 @@ export function WorkflowStudio({
                 {draft.name || "New " + draft.kind}
               </h1>
             </div>
-            <span className={"rounded-full px-2.5 py-1 text-xs " + (saveError && unsaved ? "bg-destructive/10 text-destructive" : "bg-muted")}>
+            {issue ? (
+              <button type="button" aria-expanded={dismissedIssue !== draft}
+                title="Toggle draft warning"
+                className="flex items-center gap-1.5 rounded-full bg-warning-container px-2.5 py-1 text-xs text-on-warning-container"
+                onClick={() => setDismissedIssue(dismissedIssue === draft ? null : draft)}>
+                <TriangleAlert size={14} /> Incomplete draft
+              </button>
+            ) : <span className={"rounded-full px-2.5 py-1 text-xs " + (saveError && unsaved ? "bg-destructive/10 text-destructive" : "bg-muted")}>
               {readOnly
                 ? "Read-only v" + draft.revision
                 : unsaved
                   ? saveError ? "Not saved" : "Unsaved changes"
-                  : draft.draft_issues?.length
-                    ? "Incomplete draft"
                   : draft.unpublished_changes
                     ? "Unpublished draft"
                   : draft.active_revision
                     ? "Published v" + draft.active_revision
                     : "Draft"}
-            </span>
+            </span>}
             <div className="flex flex-wrap gap-2">
-              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft} disabled={invalidStep}/>}
+              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft} disabled={invalidStep} describeError={error => describeDraftIssue(error, graph)}/>}
               <button
                 className={studioButton}
                 disabled={
@@ -1167,6 +1198,10 @@ export function WorkflowStudio({
                     : "Activate an immutable version for new runs"
                 }
                 onClick={() => {
+                  if (issue) {
+                    setDismissedIssue(null);
+                    return;
+                  }
                   if (needsSettings) {
                     setTab("settings");
                     setMessage(!draft.tenant_ids.length ? "Add a tenant before publishing."
@@ -1279,12 +1314,18 @@ export function WorkflowStudio({
           )}
         </div>
       )}
-      {!unsaved && !readOnly && draft.draft_issues?.length ? (
-        <div role="status" className="shrink-0 rounded-lg border bg-card p-3 text-sm">
-          <strong>Draft saved. Fix this before testing or publishing:</strong>{" "}
-          {draft.draft_issues[0]}
+      {issue && dismissedIssue !== draft && (
+        <div role="alert" className="flex shrink-0 items-start gap-3 rounded-lg border border-warning/40 bg-warning-container p-3 text-sm text-on-warning-container">
+          <TriangleAlert className="mt-0.5 shrink-0" size={17} />
+          <div className="min-w-0 flex-1 break-words">
+            <strong>Draft saved. Fix this before testing or publishing:</strong>{" "}
+            {describeDraftIssue(issue, graph)}
+          </div>
+          <button type="button" aria-label="Dismiss draft warning"
+            className="shrink-0 rounded-md p-1 hover:bg-background/30"
+            onClick={() => setDismissedIssue(draft)}><X size={16} /></button>
         </div>
-      ) : null}
+      )}
       {!unsaved && savedNotice?.row === draft && (
         <p role="status" className="rounded-lg border bg-card p-3 text-sm">{savedNotice.text}</p>
       )}
