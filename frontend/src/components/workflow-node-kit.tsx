@@ -242,7 +242,9 @@ export function NodeGallery({
   catalog,
   onAdd,
   hasEntry,
+  inserting = false,
 }: {
+  inserting?: boolean;
   catalog: string[];
   onAdd: (type: string) => void;
   hasEntry: boolean;
@@ -263,9 +265,9 @@ export function NodeGallery({
       aria-label="Node gallery"
     >
       <div className="border-b border-border/60 p-4">
-        <h2 className="text-sm font-semibold">Add a step</h2>
+        <h2 className="text-sm font-semibold">{inserting ? "Insert a step" : "Add a step"}</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Click a node, then connect its ports.
+          {inserting ? "Both sides reconnect automatically. For a decision, the true branch continues." : "Click a node, then connect its ports."}
         </p>
         <label className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-background px-2.5">
           <Search size={14} className="text-muted-foreground" />

@@ -47,6 +47,7 @@ import {
   Save,
   Upload,
 } from "lucide-react";
+import { edgeTypes, insertStep } from "./workflow-edge";
 import { WorkflowConnections } from "@/components/workflow-connections";
 import { captureWorkflowThumbnail } from "@/components/workflow-thumbnail";
 import { EditorChrome } from "@/components/dashboard/editor-chrome";
@@ -415,6 +416,8 @@ export function WorkflowCanvas({
   onChange,
   onSelect,
   selectedId,
+  onInsert,
+  onSelectEdge,
   fill = false,
   states = {},
 }: {
@@ -422,10 +425,14 @@ export function WorkflowCanvas({
   onChange?: (value: FlowGraph) => void;
   onSelect?: (node: FlowNode) => void;
   selectedId?: string | null;
+  onInsert?: (id: string) => void;
+  onSelectEdge?: () => void;
   fill?: boolean;
   states?: Record<string, string>;
 }) {
   const { resolvedTheme } = useTheme();
+  const [activeEdge, setActiveEdge] = useState<string | null>(null);
+  const [hoverEdge, setHoverEdge] = useState<string | null>(null);
   const nodes: StudioNode[] = graph.nodes.map((definition, i) => ({
     id: definition.id,
     type: "studio",
@@ -439,6 +446,19 @@ export function WorkflowCanvas({
   }));
   const edges: Edge[] = graph.edges.map((edge) => ({
     ...edge,
+    ...(onChange ? {
+      type: "editable",
+      selected: !selectedId && activeEdge === edge.id,
+      data: {
+        show: graph.edges.length === 1 || hoverEdge === edge.id,
+        insert: onInsert && edge.sourceHandle !== "tool" && edge.targetHandle !== "tools"
+          ? () => { setActiveEdge(null); onInsert(edge.id); } : undefined,
+        remove: () => {
+          setActiveEdge(null);
+          onChange({...graph, edges: graph.edges.filter(e => e.id !== edge.id)});
+        },
+      },
+    } : {}),
     style:
       edge.sourceHandle === "tool"
         ? { strokeDasharray: "5 4", stroke: "var(--tx-context)" }
@@ -470,12 +490,21 @@ export function WorkflowCanvas({
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        deleteKeyCode={onChange ? ["Backspace", "Delete"] : null}
+        onEdgeMouseEnter={(_, edge) => setHoverEdge(edge.id)}
+        onEdgeMouseLeave={() => setHoverEdge(null)}
+        onPaneClick={() => setActiveEdge(null)}
+        onEdgeClick={onChange ? (_, edge) => {
+          onSelectEdge?.();
+          setActiveEdge(edge.id);
+        } : undefined}
         fitView
         nodesDraggable={Boolean(onChange)}
         nodesConnectable={Boolean(onChange)}
         edgesReconnectable={Boolean(onChange)}
         onConnect={connect}
-        onNodeClick={(_, selected) => onSelect?.(selected.data.definition)}
+        onNodeClick={(_, selected) => { setActiveEdge(null); onSelect?.(selected.data.definition); }}
         onNodesChange={(changes) => {
           if (!onChange) return;
           const edits = changes.filter(
@@ -496,6 +525,15 @@ export function WorkflowCanvas({
           });
         }}
         onEdgesChange={(changes) => {
+          if (!onChange) return;
+          for (const change of changes) {
+            if (change.type === "select" && change.selected) {
+              setActiveEdge(change.id);
+              onSelectEdge?.();
+            } else if (change.type === "remove" || change.type === "select") {
+              setActiveEdge(current => current === change.id ? null : current);
+            }
+          }
           const edits = changes.filter((change) => change.type !== "select");
           if (!edits.length) return;
           onChange?.({
@@ -607,7 +645,7 @@ export function WorkflowStudio({
   const [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true),
     [wide, setWide] = useState(false);
-  const [palette, setPalette] = useState(false),
+  const [palette, setPalette] = useState<boolean | string>(false),
     [showTemplates, setShowTemplates] = useState(false),
     [tab, setTab] = useState<StudioTab>("editor");
   const [profiles, setProfiles] = useState<ModelProfileOption[]>([]),
@@ -1408,7 +1446,7 @@ export function WorkflowStudio({
               {!readOnly && (
                 <button
                   className={studioButton}
-                  aria-expanded={palette}
+                  aria-expanded={!!palette}
                   onClick={() => setPalette(!palette)}
                 >
                   <Plus size={16} />
@@ -1416,7 +1454,7 @@ export function WorkflowStudio({
                 </button>
               )}
               <span className="text-xs text-muted-foreground">
-                {graph.nodes.length} steps · select a node to configure it
+                {graph.nodes.length} {graph.nodes.length === 1 ? "step" : "steps"} · select a node to configure it{!readOnly && " or a line to edit its connection"}
               </span>
             </div>
             <button
@@ -1438,11 +1476,22 @@ export function WorkflowStudio({
                 aria-label="Add steps"
               >
                 <NodeGallery
-                  catalog={catalog.filter((type) => type !== "jira_add_comment" || draft.kind === "workflow")}
+                  inserting={typeof palette === "string"}
+                  catalog={catalog.filter((type) =>
+                    (type !== "jira_add_comment" || draft.kind === "workflow") &&
+                    (typeof palette !== "string" || !["entry","complete","dead_letter","fork","join"].includes(type)))}
                   hasEntry={graph.nodes.some((n) => n.type === "entry")}
                   onAdd={(type) => {
                     const id = type + "-" + crypto.randomUUID().slice(0, 8);
-                    setGraph({
+                    if (typeof palette === "string") {
+                      const next = insertStep(graph, palette, {id, type, config:{}});
+                      if (next === graph) {
+                        setPalette(false);
+                        setMessage("Connection changed. Select a line and try again.");
+                        return;
+                      }
+                      setGraph(next);
+                    } else setGraph({
                       ...graph,
                       nodes: [
                         ...graph.nodes,
@@ -1466,6 +1515,8 @@ export function WorkflowStudio({
                 fill
                 graph={graph}
                 selectedId={selected}
+                onSelectEdge={() => { setSelected(null); setPalette(false); }}
+                onInsert={(id) => { setSelected(null); setPalette(id); }}
                 onChange={readOnly ? undefined : setGraph}
                 onSelect={(n) => {
                   setSelected(n.id);
