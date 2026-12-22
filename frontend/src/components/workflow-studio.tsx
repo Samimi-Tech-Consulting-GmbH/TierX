@@ -1486,40 +1486,33 @@ export function WorkflowStudio({
         </section>
       )}
       {tab === "editor" && graph && (
-        <section className="flex min-h-0 flex-1 flex-col gap-3">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {!readOnly && (
-                <button
-                  className={studioButton}
-                  disabled={invalidStep}
-                  aria-expanded={!!palette}
-                  onClick={() => setPalette(!palette)}
-                >
-                  <Plus size={16} />
-                  {palette ? "Hide steps" : "Add step"}
-                </button>
-              )}
-              <span className="text-xs text-muted-foreground">
-                {graph.nodes.length} {graph.nodes.length === 1 ? "step" : "steps"} · select a node to configure it{!readOnly && " or a line to edit its connection"}
-              </span>
-            </div>
+        <section className="relative min-h-0 flex-1 overflow-hidden rounded-xl">
+            {!readOnly && (
+              <button
+                className={`${studioButton} absolute left-3 top-3 z-10 shadow-md`}
+                disabled={invalidStep}
+                aria-expanded={!!palette}
+                onClick={() => setPalette(!palette)}
+              >
+                {palette ? <X size={16} /> : <Plus size={16} />}
+                {palette ? "Hide steps" : "Add step"}
+              </button>
+            )}
             <button
               data-collapse-canvas={wide ? true : undefined}
-              className={studioButton}
+              className={`${studioButton} absolute right-3 top-3 z-10 size-10 shadow-md`}
+              aria-label={wide ? "Close expanded canvas" : "Expand canvas"}
+              title={wide ? "Close expanded canvas" : "Expand canvas"}
               onClick={() => {
                 setPalette(false);
                 setWide(!wide);
               }}
             >
               {wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-              <span>{wide ? "Close expanded canvas" : "Expand canvas"}</span>
             </button>
-          </div>
-          <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl">
             {palette && !readOnly && !invalidStep && (
               <aside
-                className="absolute inset-y-3 left-3 z-20 w-[280px] max-w-[90%] overflow-auto rounded-xl shadow-2xl"
+                className="absolute bottom-3 left-3 top-16 z-20 w-[280px] max-w-[90%] overflow-auto rounded-xl shadow-2xl"
                 aria-label="Add steps"
               >
                 <NodeGallery
@@ -1575,7 +1568,7 @@ export function WorkflowStudio({
             {node && (
               <aside
                 aria-label="Step settings"
-                className="absolute inset-y-3 right-3 z-20 space-y-4 overflow-auto rounded-xl border bg-card p-4 shadow-2xl"
+                className="absolute bottom-3 right-3 top-16 z-20 space-y-4 overflow-auto rounded-xl border bg-card p-4 shadow-2xl"
                 style={{ width: "min(380px, calc(100% - 24px))" }}
               >
                 <div className="flex items-center justify-between">
@@ -1692,14 +1685,18 @@ export function WorkflowStudio({
               </aside>
             )}
             <details inert={invalidStep}
-              className="absolute bottom-3 left-14 z-10 max-h-[70%] overflow-auto rounded-lg border bg-card p-3 shadow-lg"
-              style={{ width: "min(720px, calc(100% - 80px))" }}
+              className="absolute bottom-3 left-14 z-10 max-h-[70%] max-w-[calc(100%-80px)] overflow-auto rounded-lg border bg-card p-3 shadow-lg open:w-[720px]"
             >
               <summary className="cursor-pointer text-sm font-medium">
                 Canvas tools
+                <span className="ml-2 text-xs text-muted-foreground">
+                  {graph.nodes.length} {graph.nodes.length === 1 ? "step" : "steps"}
+                </span>
               </summary>
               <div className="mt-3">
-                {" "}
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Select a node to configure it{!readOnly && " or a line to edit its connection"}.
+                </p>
                 {!readOnly && (
                   <WorkflowConnections graph={graph} onChange={setGraph} />
                 )}
@@ -1724,7 +1721,6 @@ export function WorkflowStudio({
                 </details>
               </div>
             </details>
-          </div>
         </section>
       )}
       {tab === "editor" && draft.kind === "agent" && (
