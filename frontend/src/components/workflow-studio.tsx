@@ -1137,9 +1137,16 @@ export function WorkflowStudio({
     { key: "versions", label: "Versions" },
   ];
   const destination = tabs.find(t => t.key === pendingTab);
-  const switchBlocker = parsed?.error
+  const switchBlocker = code?.error ? "Fix the step before saving: " + code.error
+    : invalidAgent ? "Fix the agent JSON before saving."
+    : parsed?.error
     ? "Fix the graph JSON before saving: " + parsed.error
     : !draft.code || !draft.name.trim() ? "Enter a name and code in Settings before saving." : null;
+  function requestTab(next: StudioTab) {
+    if (next === tab || busy) return;
+    if (unsaved) setPendingTab(next);
+    else switchTab(next);
+  }
   function switchTab(next: StudioTab) {
     if (tab === "code" || next === "code") {
       setSelected(null);
@@ -1254,7 +1261,7 @@ export function WorkflowStudio({
                     return;
                   }
                   if (needsSettings) {
-                    setTab("settings");
+                    requestTab("settings");
                     setMessage(!draft.tenant_ids.length ? "Add a tenant before publishing."
                       : !draft.enabled ? "Enable this definition before publishing."
                       : "Enter a name and code before publishing.");
@@ -1363,7 +1370,6 @@ export function WorkflowStudio({
         {tabs.map((t) => (
           <button
             key={t.key}
-            disabled={invalidStep}
             className={
               "whitespace-nowrap border-b-2 px-4 py-3 text-sm " +
               (tab === t.key
@@ -1371,14 +1377,7 @@ export function WorkflowStudio({
                 : "border-transparent text-muted-foreground hover:text-foreground")
             }
             aria-current={tab === t.key ? "page" : undefined}
-            onClick={() => {
-              if (tab === t.key) return;
-              if (unsaved && (tab === "code" || t.key === "code")) {
-                setPendingTab(t.key);
-                return;
-              }
-              switchTab(t.key);
-            }}
+            onClick={() => requestTab(t.key)}
           >
             {t.label}
           </button>

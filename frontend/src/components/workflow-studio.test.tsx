@@ -373,12 +373,19 @@ describe("Graph JSON import", () => {
     expect(vi.mocked(ReactFlow).mock.calls.at(-1)![0].nodes).toHaveLength(1);
     fireEvent.click(button("Settings"));
     fireEvent.change(screen.getByLabelText("Name"), {target:{value:"Edited"}});
-    fireEvent.click(button("Code Editor"));
-    expect(screen.getByRole("dialog", {name:"Save draft before switching?"})).toBeVisible();
-    expect(screen.getByText(/Save your changes to open Code Editor/)).toBeVisible();
-    fireEvent.click(button("Keep editing"));
-    expect(screen.queryByLabelText("Graph JSON")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Name")).toHaveValue("Edited");
+    fireEvent.click(button("Settings"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    for (const target of ["Flow Editor", "Code Editor", "Ingestion", "Executions", "Versions"]) {
+      fireEvent.click(button(target));
+      expect(screen.getByRole("dialog", {name:"Save draft before switching?"})).toBeVisible();
+      expect(screen.getByText(`Save your changes to open ${target}. This won’t publish the draft.`)).toBeVisible();
+      fireEvent.click(button("Keep editing"));
+      expect(screen.getByLabelText("Name")).toHaveValue("Edited");
+    }
+    request.mockResolvedValueOnce({...row, name:"Edited", configuration:updated, draft_version:3});
+    fireEvent.click(button("Ingestion"));
+    fireEvent.click(button("Save and switch"));
+    expect(await screen.findByText("Connect an alert source")).toBeVisible();
   });
   it("loads executions and versions on entry and cancels stale requests", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
@@ -672,6 +679,11 @@ describe("Graph JSON import", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: /Endpoint specialist/ }),
     );
+    fireEvent.change(screen.getByLabelText("Agent configuration"), {target: {value: "{"}});
+    fireEvent.click(screen.getByRole("button", {name:"Settings"}));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Fix the agent JSON before saving.");
+    expect(screen.queryByText("Save and switch")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Keep editing"}));
     fireEvent.change(screen.getByLabelText("Agent configuration"), {
       target: {
         value: JSON.stringify({
