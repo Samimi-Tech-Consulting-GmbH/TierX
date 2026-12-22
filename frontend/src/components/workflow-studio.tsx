@@ -1684,7 +1684,7 @@ export function WorkflowStudio({
           </div>
           <textarea aria-label="Graph JSON" readOnly={readOnly} spellCheck={false}
             aria-invalid={!!parsed.error} wrap="off"
-            className="min-h-48 w-full flex-1 resize-none rounded-xl border bg-card p-4 font-mono text-sm leading-6"
+            className="min-h-48 w-full flex-1 resize-none rounded-xl border bg-card p-4 font-mono text-sm leading-6 focus-visible:-outline-offset-2"
             value={graphText ?? pretty(graph)}
             onChange={event => setGraphText(event.target.value)} />
         </section>
