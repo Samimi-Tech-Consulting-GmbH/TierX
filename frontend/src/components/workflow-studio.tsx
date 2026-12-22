@@ -586,6 +586,36 @@ type RunRow = {
   definition_ref?: string;
 };
 
+function HistoryList<T>({ path, label, children }: {
+  path: string;
+  label: string;
+  children: (items: T[]) => React.ReactNode;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ items: T[] } | { error: string } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    workflowRequest<{ items: T[] }>(path, "GET", undefined, signal)
+      .then(({ items }) => { if (!signal.aborted) setResult({ items }); })
+      .catch(error => {
+        if (!signal.aborted) setResult({ error: error instanceof Error ? error.message : "Request failed" });
+      });
+    return () => controller.abort();
+  }, [path, attempt]);
+  return (
+    <>
+      <button className={studioButton} disabled={!result}
+        onClick={() => { setResult(null); setAttempt(value => value + 1); }}>
+        {!result ? "Loading " : "error" in result ? "Retry " : "Refresh "}{label}
+      </button>
+      {result && ("error" in result
+        ? <p role="alert" className="text-sm text-destructive">{result.error}</p>
+        : children(result.items))}
+    </>
+  );
+}
+
 export function WorkflowStudio({
   initialKind = "workflow",
 }: {
@@ -619,8 +649,7 @@ export function WorkflowStudio({
     { code: string; name: string }[]
   >([]);
   const [jiraDirect, setJiraDirect] = useState<JiraDirectConnection[]>([]);
-  const [versions, setVersions] = useState<Definition[]>([]),
-    [readOnly, setReadOnly] = useState(false),
+  const [readOnly, setReadOnly] = useState(false),
     [breadcrumbs, setBreadcrumbs] = useState<Definition[]>([]);
   const [entryTenant, setEntryTenant] = useState(""),
     [jiraConnections, setJiraConnections] = useState("");
@@ -629,9 +658,7 @@ export function WorkflowStudio({
     path: string;
     jira_path: string;
   } | null>(null);
-  const [runTenant, setRunTenant] = useState(""),
-    [runRows, setRunRows] = useState<RunRow[]>([]),
-    [runsLoaded, setRunsLoaded] = useState(false);
+  const [runTenant, setRunTenant] = useState("");
   useEffect(() => {
     if (!wide) return;
     const previous = document.activeElement;
@@ -791,7 +818,6 @@ export function WorkflowStudio({
     setSelected(null);
     setCode(null);
     setCredential(null);
-    setVersions([]);
     setReadOnly(false);
     setWide(false);
     setPalette(false);
@@ -799,8 +825,6 @@ export function WorkflowStudio({
     setMessage("");
     setEntryTenant(row.tenant_ids[0] || "");
     setRunTenant(row.tenant_ids[0] || "");
-    setRunRows([]);
-    setRunsLoaded(false);
   }
   function back() {
     if (
@@ -1868,54 +1892,36 @@ export function WorkflowStudio({
             <TenantSelection
               label="Execution tenant"
               value={runTenant ? [runTenant] : []}
-              onChange={(ids) => {
-                setRunTenant(ids[0] || "");
-                setRunsLoaded(false);
-                setRunRows([]);
-              }}
+              onChange={(ids) => setRunTenant(ids[0] || "")}
             />
           </div>
-          <button
-            className={studioButton}
-            disabled={busy || !runTenant || !draft.draft_version}
-            onClick={() =>
-              action(async () => {
-                const result = await workflowRequest<{ items: RunRow[] }>(
-                  "/tenants/" + encodeURIComponent(runTenant) + "/runs",
-                );
-                setRunRows(
-                  result.items.filter((row) =>
-                    row.definition_ref?.startsWith(
-                      draft.kind + ":" + draft.code + "@",
-                    ),
-                  ),
-                );
-                setRunsLoaded(true);
-              })
-            }
-          >
-            {busy ? "Loading…" : "Load executions"}
-          </button>
-          {runsLoaded && !runRows.length && (
-            <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-              No recorded executions for this definition in the returned recent
-              runs.
-            </p>
-          )}
-          {runRows.map((row) => (
-            <Link
-              className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 text-sm hover:border-primary"
-              key={row.run_id}
-              href={executionDebugHref(runTenant, row.run_id, true)}
-            >
-              <span className="flex-1 font-mono text-xs">{row.alert_id}</span>
-              <span>{row.state}</span>
-              <span className="text-muted-foreground">
-                {new Date(row.created_at).toLocaleString()}
-              </span>
-              <ChevronRight size={16} />
-            </Link>
-          ))}
+          {!draft.draft_version ? <p>Save the draft to view executions.</p>
+            : !runTenant ? <p>Select a tenant to view executions.</p>
+            : <HistoryList<RunRow> key={runTenant} label="executions"
+                path={"/tenants/" + encodeURIComponent(runTenant) + "/runs"}>
+              {rows => {
+                const runRows = rows.filter(row => row.definition_ref?.startsWith(draft.kind + ":" + draft.code + "@"));
+                return !runRows.length ? (
+                  <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+                    No recorded executions for this definition in the returned recent
+                    runs.
+                  </p>
+                ) : runRows.map((row) => (
+                  <Link
+                    className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 text-sm hover:border-primary"
+                    key={row.run_id}
+                    href={executionDebugHref(runTenant, row.run_id, true)}
+                  >
+                    <span className="flex-1 font-mono text-xs">{row.alert_id}</span>
+                    <span>{row.state}</span>
+                    <span className="text-muted-foreground">
+                      {new Date(row.created_at).toLocaleString()}
+                    </span>
+                    <ChevronRight size={16} />
+                  </Link>
+                ));
+              }}
+            </HistoryList>}
         </section>
       )}
       {tab === "versions" && (
@@ -1925,52 +1931,36 @@ export function WorkflowStudio({
             Publishing creates an immutable version. Historical runs continue
             using their original version.
           </p>
-          <button
-            className={studioButton}
-            disabled={busy || !draft.draft_version}
-            onClick={() =>
-              action(async () => {
-                const result = await workflowRequest<{ items: Definition[] }>(
-                  "/admin/workflow-definitions/" +
-                    draft.kind +
-                    "/" +
-                    draft.code +
-                    "/revisions",
-                );
-                setVersions(result.items);
-                setMessage(
-                  result.items.length ? "" : "No published versions yet.",
-                );
-              })
-            }
-          >
-            Load versions
-          </button>
-          {versions.map((row) => (
-            <div key={row.revision} className="flex items-center gap-2">
-            <button
-              className="flex w-full items-center justify-between rounded-lg border p-4 text-left text-sm"
-              onClick={() => {
-                if (
-                  unsaved &&
-                  !confirm("Discard unsaved changes to inspect this version?")
-                )
-                  return;
-                setCode(null);
-                setSelected(null);
-                setDraft({ ...row, draft_version: row.revision! });
-                setAgentJson(pretty(row.configuration));
-                setReadOnly(true);
-                setTab("editor");
-              }}
-            >
-              Version {row.revision}
-              <span className="text-muted-foreground">Inspect read-only →</span>
-            </button>
-            <PackageActions items={items} kind={row.kind} source={row} revision={row.revision}
-              disabled={busy || unsaved || !!breadcrumbs.length} onCreated={created}/>
-            </div>
-          ))}
+          {!draft.draft_version ? <p>No published versions yet.</p> : (
+            <HistoryList<Definition> label="versions"
+              path={"/admin/workflow-definitions/" + draft.kind + "/" + encodeURIComponent(draft.code) + "/revisions"}>
+              {versions => !versions.length ? <p>No published versions yet.</p> : versions.map((row) => (
+                <div key={row.revision} className="flex items-center gap-2">
+                <button
+                  className="flex w-full items-center justify-between rounded-lg border p-4 text-left text-sm"
+                  onClick={() => {
+                    if (
+                      unsaved &&
+                      !confirm("Discard unsaved changes to inspect this version?")
+                    )
+                      return;
+                    setCode(null);
+                    setSelected(null);
+                    setDraft({ ...row, draft_version: row.revision! });
+                    setAgentJson(pretty(row.configuration));
+                    setReadOnly(true);
+                    setTab("editor");
+                  }}
+                >
+                  Version {row.revision}
+                  <span className="text-muted-foreground">Inspect read-only →</span>
+                </button>
+                <PackageActions items={items} kind={row.kind} source={row} revision={row.revision}
+                  disabled={busy || unsaved || !!breadcrumbs.length} onCreated={created}/>
+                </div>
+              ))}
+            </HistoryList>
+          )}
         </section>
       )}
       {readOnly && (

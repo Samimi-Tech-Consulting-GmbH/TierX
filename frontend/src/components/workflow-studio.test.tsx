@@ -363,6 +363,38 @@ describe("Graph JSON import", () => {
     expect(screen.queryByLabelText("Graph JSON")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("Edited");
   });
+  it("loads executions and versions on entry and cancels stale requests", async () => {
+    auth.user = { role: "PLATFORM_ADMIN" };
+    const row = {kind: "workflow", code: "demo", name: "Demo", description: "",
+      enabled: true, tenant_ids: ["one"], draft_version: 1, configuration: graph};
+    let runs = 0;
+    let pending: AbortSignal | undefined;
+    vi.spyOn(workflows, "workflowRequest").mockImplementation(async (path, method, body, signal) => {
+      if (path === "/tenants/one/runs") {
+        if (++runs === 1) {
+          pending = signal;
+          return new Promise<never>(() => {});
+        }
+        return {items: [{definition_ref:"workflow:demo@1", run_id:"run", alert_id:"Test alert",
+          state:"DONE", created_at:"2026-03-10T12:30:00Z"}]} as never;
+      }
+      if (path.endsWith("/demo/revisions")) return {items:[{...row, revision:3}]} as never;
+      return (path === "/admin/workflow-definitions" ? {items:[row], node_types:[], templates:[]} : {items:[]}) as never;
+    });
+    render(<WorkflowStudio />);
+    const click = (name:string) => fireEvent.click(screen.getByRole("button", {name}));
+    fireEvent.click(await screen.findByRole("button", {name:/Demo/}));
+    click("Executions");
+    expect(screen.getByText("Loading executions")).toBeDisabled();
+    click("Versions");
+    expect(pending?.aborted).toBe(true);
+    expect(await screen.findByText(/Version 3/)).toBeVisible();
+    click("Executions");
+    expect(await screen.findByText("Test alert")).toBeVisible();
+    click("Refresh executions");
+    expect(await screen.findByText("Test alert")).toBeVisible();
+    expect(runs).toBe(3);
+  });
   it("opens a canvas without a permanent palette and protects unsaved changes", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
     const definition = {
