@@ -64,7 +64,7 @@ services:
     logging: *default-logging
 
   mongodb:
-    image: mongo:7.0.50
+    image: mongo:9.0.9
     container_name: tierx_mongodb
     restart: always
     environment:
