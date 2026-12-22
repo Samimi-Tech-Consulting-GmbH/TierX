@@ -3,7 +3,8 @@ import {Launch} from "@/components/workflow-launch";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { parseGraphJson } from "@/lib/workflow-graph-json";
 import Link from "next/link";
 import { executionDebugHref } from "@/lib/execution-navigation";
 import type { ModelProfileOption } from "@/lib/workflow-model-profiles";
@@ -347,70 +348,6 @@ export function SubflowPanel({
   );
 }
 
-export function GraphJsonEditor({
-  graph,
-  readOnly,
-  onApply,
-}: {
-  graph: FlowGraph;
-  readOnly: boolean;
-  onApply: (value: FlowGraph) => void;
-}) {
-  const serialized = pretty(graph);
-  const [base, setBase] = useState(serialized),
-    [text, setText] = useState(serialized),
-    [error, setError] = useState("");
-  if (base !== serialized && text === base) {
-    setBase(serialized);
-    setText(serialized);
-  }
-  const stale = base !== serialized;
-  return (
-    <details>
-      <summary>Whole graph JSON / import</summary>
-      <textarea
-        className="min-h-64 w-full rounded border bg-background p-2 font-mono text-sm"
-        aria-label="Graph JSON"
-        value={text}
-        readOnly={readOnly}
-        onChange={(event) => setText(event.target.value)}
-      />
-      {stale && (
-        <p role="alert">
-          The graph changed while editing JSON. Reload the current graph before
-          applying an import.
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <button
-        disabled={readOnly || stale}
-        onClick={() => {
-          try {
-            const value = JSON.parse(text);
-            if (!isFlowGraph(value)) throw new Error("Invalid graph");
-            onApply(value);
-            setBase(pretty(value));
-            setText(pretty(value));
-            setError("");
-          } catch {
-            setError("Invalid graph JSON; current graph was preserved.");
-          }
-        }}
-      >
-        Apply JSON import
-      </button>{" "}
-      <button
-        onClick={() => {
-          setBase(serialized);
-          setText(serialized);
-          setError("");
-        }}
-      >
-        Reload current graph
-      </button>
-    </details>
-  );
-}
 
 export function WorkflowCanvas({
   graph,
@@ -619,7 +556,7 @@ const libraryCopy = {
       "Specialist investigators with a model, instructions, approved tools, and clear limits.",
   },
 };
-type StudioTab = "editor" | "settings" | "entry" | "history" | "versions";
+type StudioTab = "editor" | "code" | "settings" | "entry" | "history" | "versions";
 
 function upstreamFieldPaths(graph: FlowGraph, nodeId: string): string[] {
   const upstream = new Set<string>();
@@ -663,6 +600,7 @@ export function WorkflowStudio({
   const [draft, setDraft] = useState<Definition | null>(null),
     [selected, setSelected] = useState<string | null>(null);
   const [agentJson, setAgentJson] = useState("{}"),
+    [graphText, setGraphText] = useState<string | null>(null),
     [code, setCode] = useState<{text: string; error: string} | null>(null),
     [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false),
@@ -796,11 +734,15 @@ export function WorkflowStudio({
       invalidAgent = true;
     }
   }
+  const parsed = useMemo(() => tab === "code"
+    ? parseGraphJson(graphText ?? pretty(draft?.configuration), NODE_DESIGN)
+    : null, [tab, graphText, draft?.configuration]);
+  if (parsed?.graph) configuration = parsed.graph as unknown as Record<string, unknown>;
   const invalidStep = !!code?.error;
   const unsaved = Boolean(
     draft &&
     !readOnly &&
-    (invalidStep || !saved ||
+    (invalidStep || (graphText !== null && !!parsed?.error) || !saved ||
       invalidAgent ||
       comparable(draft, configuration) !== comparable(saved)),
   );
@@ -827,6 +769,7 @@ export function WorkflowStudio({
       ]);
     } else setBreadcrumbs([]);
     setDismissedIssue(null);
+    setGraphText(null);
     setDraft(structuredClone(row));
     setSaveError("");
     setSavedNotice(null);
@@ -852,6 +795,8 @@ export function WorkflowStudio({
     )
       return;
     setDraft(null);
+    setGraphText(null);
+    setTab("editor");
     setCode(null);
     setBreadcrumbs([]);
     setWide(false);
@@ -907,11 +852,13 @@ export function WorkflowStudio({
   }
   async function save() {
     if (!draft) throw new Error("No draft selected");
-    const { row, thumbnail } = await persist(draft).catch((error) => {
+    if (parsed?.error) throw new Error(parsed.error);
+    const { row, thumbnail } = await persist(parsed ? { ...draft, configuration: configuration! } : draft).catch((error) => {
       setSaveError(error instanceof Error ? error.message : "The server did not confirm the save.");
       throw error;
     });
     setSaveError("");
+    setGraphText(null);
     setDraft(row);
     setAgentJson(pretty(row.configuration));
     if (!row.draft_issues?.length)
@@ -1098,7 +1045,8 @@ export function WorkflowStudio({
       configuration: value as unknown as Record<string, unknown>,
     });
   const tabs: { key: StudioTab; label: string }[] = [
-    { key: "editor", label: draft.kind === "agent" ? "Agent setup" : "Editor" },
+    { key: "editor", label: draft.kind === "agent" ? "Agent setup" : "Flow Editor" },
+    ...(graph ? [{ key: "code" as const, label: "Code Editor" }] : []),
     { key: "settings", label: "Settings" },
     ...(draft.kind === "workflow"
       && entryTrigger!=="manual" && entryTrigger!=="schedule" ? [{ key: "entry" as const, label: "Ingestion" }]
@@ -1178,11 +1126,11 @@ export function WorkflowStudio({
                     : "Draft"}
             </span>}
             <div className="flex flex-wrap gap-2">
-              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft} disabled={invalidStep} describeError={error => describeDraftIssue(error, graph)}/>}
+              {!readOnly&&draft.kind==="workflow"&&<Launch key={draft.code} draft={draft} disabled={invalidStep || (!!parsed && unsaved)} describeError={error => describeDraftIssue(error, graph)}/>}
               <button
                 className={studioButton}
                 disabled={
-                  busy || readOnly || !unsaved || invalidStep || invalidAgent || !draft.code || !draft.name
+                  busy || readOnly || !unsaved || invalidStep || invalidAgent || !!parsed?.error || !draft.code || !draft.name
                 }
                 onClick={() => action(async () => { await save(); })}
               >
@@ -1191,7 +1139,7 @@ export function WorkflowStudio({
               </button>
               <button
                 className={studioPrimary}
-                disabled={busy || readOnly || invalidStep || invalidAgent}
+                disabled={busy || readOnly || invalidStep || invalidAgent || (!!parsed && unsaved)}
                 title={
                   unsaved
                     ? "Save changes and publish for new runs"
@@ -1304,7 +1252,7 @@ export function WorkflowStudio({
           <strong>Draft not saved.</strong> {saveError} Your changes are still in this editor. Save again before leaving.
           {graph && (
             <button type="button" className="ml-2 underline" onClick={() => {
-              const url = URL.createObjectURL(new Blob([pretty(graph)], { type: "application/json" }));
+              const url = URL.createObjectURL(new Blob([graphText ?? pretty(graph)], { type: "application/json" }));
               const link = document.createElement("a");
               link.href = url;
               link.download = draft.code + "-graph.json";
@@ -1350,6 +1298,19 @@ export function WorkflowStudio({
             }
             aria-current={tab === t.key ? "page" : undefined}
             onClick={() => {
+              if (tab === t.key) return;
+              if (tab === "code" || t.key === "code") {
+                if (unsaved) {
+                  setMessage("Save the draft before switching editors.");
+                  return;
+                }
+                setSelected(null);
+                setCode(null);
+                setGraphText(null);
+                setPalette(false);
+                setWide(false);
+                setMessage("");
+              }
               setTab(t.key);
               setCredential(null);
             }}
@@ -1684,43 +1645,38 @@ export function WorkflowStudio({
                 />}
               </aside>
             )}
-            <details inert={invalidStep}
-              className="absolute bottom-3 left-14 z-10 max-h-[70%] max-w-[calc(100%-80px)] overflow-auto rounded-lg border bg-card p-3 shadow-lg open:w-[720px]"
-            >
-              <summary className="cursor-pointer text-sm font-medium">
-                Canvas tools
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {graph.nodes.length} {graph.nodes.length === 1 ? "step" : "steps"}
-                </span>
-              </summary>
-              <div className="mt-3">
-                <p className="mb-3 text-xs text-muted-foreground">
-                  Select a node to configure it{!readOnly && " or a line to edit its connection"}.
-                </p>
-                {!readOnly && (
-                  <WorkflowConnections graph={graph} onChange={setGraph} />
-                )}
-                <details className="mt-4 rounded-lg border p-3">
-                  <summary className="cursor-pointer text-sm text-muted-foreground">
-                    Edit graph JSON
-                  </summary>
-                  <GraphJsonEditor
-                    graph={graph}
-                    readOnly={readOnly}
-                    key={
-                      draft.kind +
-                      ":" +
-                      draft.code +
-                      ":" +
-                      draft.draft_version +
-                      ":" +
-                      readOnly
-                    }
-                    onApply={value => { setCode(null); setGraph(value); }}
-                  />
-                </details>
-              </div>
-            </details>
+        </section>
+      )}
+      {tab === "code" && graph && parsed && (
+        <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            {parsed.error !== null ? (
+              <p role="alert" className="min-w-0 flex-1 break-words text-destructive">{parsed.error}</p>
+            ) : (
+              <p role="status" className="text-muted-foreground">
+                Valid graph JSON · {parsed.graph.nodes.length} steps · {parsed.graph.edges.length} connections
+              </p>
+            )}
+            {!readOnly && <div className="flex gap-2">
+              <button className={studioButton} disabled={!parsed.graph}
+                onClick={() => setGraphText(pretty(parsed.graph))}>Format JSON</button>
+              <button className={studioButton} disabled={graphText === null}
+                onClick={() => {
+                  if (unsaved && !confirm("Discard your code changes and restore the saved draft?")) return;
+                  setGraphText(null);
+                  setMessage("");
+                  setSaveError("");
+                }}>Reset to saved</button>
+            </div>}
+          </div>
+          <textarea aria-label="Graph JSON" readOnly={readOnly} spellCheck={false}
+            aria-invalid={!!parsed.error} wrap="off"
+            className="min-h-48 w-full flex-1 resize-none rounded-xl border bg-card p-4 font-mono text-sm leading-6"
+            value={graphText ?? pretty(graph)}
+            onChange={event => setGraphText(event.target.value)} />
+          {!readOnly && parsed.graph && (
+            <WorkflowConnections graph={parsed.graph} onChange={value => setGraphText(pretty(value))} />
+          )}
         </section>
       )}
       {tab === "editor" && draft.kind === "agent" && (

@@ -19,8 +19,8 @@ Save draft also stores unfinished workflows and playbooks, including disconnecte
 steps and missing settings. The editor shows what needs fixing before Test run
 or Publish. Saving does not activate the graph, but tenant access and enabled
 settings take effect on save. If a save fails, keep the editor open and retry
-or download the graph JSON before leaving. Restore that graph using Canvas
-tools → Whole graph JSON / import. The download excludes library settings and
+or download the graph JSON before leaving. Restore that graph by pasting it
+into Code Editor and saving the draft. The download excludes library settings and
 may contain sensitive values from the canvas.
 
 Back, title, draft status, Save and Publish occupy the dashboard top bar while
@@ -30,10 +30,12 @@ ordinary dashboard pages, not in the editor toolbar.
 Add step opens an overlay palette on demand. Selecting a node overlays its inspector
 without shrinking the canvas. Expand canvas uses the full viewport and retains
 the editor actions; Escape dismisses the inspector/palette before leaving expanded
-mode. Canvas tools contains the collapsed connection and import controls;
-each node also has a keyboard-focusable Inspect control. The connection manager
-offers a keyboard alternative to dragging edges. Advanced graph/agent JSON is
-collapsed, and invalid imports preserve the graph. Unsaved changes are guarded
+mode. Each node has a keyboard-focusable Inspect control. Code Editor shows
+the full graph JSON and a keyboard connection manager below it. Save draft
+before switching between Flow Editor and Code Editor. Both use the graph
+returned by the last confirmed save. Invalid JSON, duplicate IDs and references
+to nonexistent steps block code saves; Reset to saved discards code edits
+after confirmation. Disconnected steps can still be saved. Unsaved changes are guarded
 when returning to the library or leaving the page. Tenant grants use a searched,
 paged name selector rather than a comma-separated UUID field.
 

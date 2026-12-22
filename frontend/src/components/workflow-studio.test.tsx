@@ -8,7 +8,6 @@ import {
 } from "@testing-library/react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
-  GraphJsonEditor,
   WorkflowStudio,
   WorkflowCanvas,
   SubflowPanel,
@@ -326,62 +325,43 @@ describe("Graph JSON import", () => {
     request.mockRestore();
     auth.user = null;
   });
-  it("never imports on blur and rejects an outdated edit buffer", () => {
-    const apply = vi.fn();
-    const view = render(
-      <GraphJsonEditor graph={graph} readOnly={false} onApply={apply} />,
-    );
-    const editor = screen.getByLabelText("Graph JSON");
-    fireEvent.change(editor, {
-      target: {
-        value: JSON.stringify({
-          ...graph,
-          edges: [{ id: "x", source: "entry", target: "done" }],
-        }),
-      },
-    });
-    fireEvent.blur(editor);
-    expect(apply).not.toHaveBeenCalled();
-    view.rerender(
-      <GraphJsonEditor
-        graph={{
-          ...graph,
-          nodes: [
-            ...graph.nodes,
-            { id: "new", type: "validation", config: {} },
-          ],
-        }}
-        readOnly={false}
-        onApply={apply}
-      />,
-    );
-    expect(
-      screen.getByRole("button", { name: "Apply JSON import" }),
-    ).toBeDisabled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Reload current graph" }),
-    );
-    expect(
-      (screen.getByLabelText("Graph JSON") as HTMLTextAreaElement).value,
-    ).toContain('"new"');
-  });
-  it("rejects syntactically valid JSON that is not a graph", () => {
-    expect(isFlowGraph(null)).toBe(false);
-    expect(
-      isFlowGraph({
-        ...graph,
-        nodes: [{ id: "x", type: "entry", config: null }],
-      }),
-    ).toBe(false);
-    expect(isFlowGraph({ ...graph, edges: [null] })).toBe(false);
-    const apply = vi.fn();
-    render(<GraphJsonEditor graph={graph} readOnly={false} onApply={apply} />);
-    fireEvent.change(screen.getByLabelText("Graph JSON"), {
-      target: { value: "null" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Apply JSON import" }));
-    expect(apply).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("preserved");
+  it("requires a confirmed save to switch editors and retains rejected code", async () => {
+    auth.user = { role: "PLATFORM_ADMIN" };
+    const row = {kind: "workflow", code: "demo", name: "Demo", description: "",
+      enabled: true, tenant_ids: ["one"], draft_version: 1, configuration: graph};
+    const request = vi.spyOn(workflows, "workflowRequest").mockImplementation(async path =>
+      (path === "/admin/workflow-definitions" ? {items:[row], node_types:[], templates:[]} : {items:[]}) as never);
+    render(<WorkflowStudio />);
+    const button = (name: string) => screen.getByRole("button", {name});
+    const edit = (value: string) => fireEvent.change(screen.getByLabelText("Graph JSON"), {target:{value}});
+    fireEvent.click(await screen.findByRole("button", {name:/Demo/}));
+    fireEvent.click(button("Code Editor"));
+    expect(screen.getByLabelText("Graph JSON")).toHaveValue(JSON.stringify(graph, null, 2));
+    edit("{");
+    expect(button("Save draft")).toBeDisabled();
+    expect(button("Test run")).toBeDisabled();
+    fireEvent.click(button("Flow Editor"));
+    expect(screen.getByLabelText("Graph JSON")).toHaveValue("{");
+    const updated = {...graph, nodes:[graph.nodes[0]]};
+    edit(JSON.stringify(updated));
+    fireEvent.click(button("Flow Editor"));
+    expect(screen.getByLabelText("Graph JSON")).toBeVisible();
+    request.mockRejectedValueOnce(new Error("Conflict"));
+    fireEvent.click(button("Save draft"));
+    expect(await screen.findByText("Draft not saved.")).toBeVisible();
+    expect(screen.getByLabelText("Graph JSON")).toHaveValue(JSON.stringify(updated));
+    request.mockResolvedValueOnce({...row,configuration:updated,draft_version:2});
+    fireEvent.click(button("Save draft"));
+    await screen.findByText(/Draft saved/);
+    expect(request).toHaveBeenLastCalledWith("/admin/workflow-definitions/workflow/demo", "PUT",
+      expect.objectContaining({configuration: updated, expected_version:1, allow_incomplete:true}));
+    fireEvent.click(button("Flow Editor"));
+    expect(vi.mocked(ReactFlow).mock.calls.at(-1)![0].nodes).toHaveLength(1);
+    fireEvent.click(button("Settings"));
+    fireEvent.change(screen.getByLabelText("Name"), {target:{value:"Edited"}});
+    fireEvent.click(button("Code Editor"));
+    expect(screen.queryByLabelText("Graph JSON")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Edited");
   });
   it("opens a canvas without a permanent palette and protects unsaved changes", async () => {
     auth.user = { role: "PLATFORM_ADMIN" };
