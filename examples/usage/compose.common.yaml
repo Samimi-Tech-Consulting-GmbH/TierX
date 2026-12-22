@@ -77,7 +77,7 @@ services:
     image: ghcr.io/samimi-tech-consulting-gmbh/tierx-backend:${TIERX_RELEASE}
     command: [python, kb_processor.py]
   mongodb:
-    image: mongo:7.0.50
+    image: mongo:9.0.9
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${TIERX_MONGO_ROOT_USER}
