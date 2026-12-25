@@ -1,9 +1,9 @@
 mem0ai==2.2.1
 ollama==0.6.5
-qdrant-client==1.20.1
+qdrant-client==1.21.0
 pymongo==4.20.3
-fastapi==0.168.3
+fastapi==0.168.4
 uvicorn==0.58.0
-tokenizers==0.22.2
+tokenizers==1.0.0
 httpx==0.29.0
 -e ../kb_shared
