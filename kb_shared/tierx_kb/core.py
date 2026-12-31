@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import itertools
 import json
 import math
 import re
@@ -429,10 +430,18 @@ def build_text_query(text: str) -> dict[str, Any]:
     return _query([("query", text[:4096])])
 
 
+# Alert content is attacker-influenced. These bounds keep one alert from
+# turning retrieval into minutes of CPU on the worker that ranks its chunks.
+MAX_VALUES_PER_ALERT_FIELD = 32
+MAX_FUZZY_QUERY_TERMS = 32
+FUZZY_THRESHOLD = 0.85
+
+
 def build_alert_query(alert_type: str, payload: dict[str, Any]) -> dict[str, Any]:
     values = [("alert_type", alert_type)]
     for field in ALERT_FIELDS:
-        for value in _scalar_values(_resolve(payload, field)):
+        scalars = _scalar_values(_resolve(payload, field))
+        for value in itertools.islice(scalars, MAX_VALUES_PER_ALERT_FIELD):
             values.append((field, value[:1024]))
     return _query(values)
 
@@ -490,6 +499,7 @@ def rank_chunks(
     expanded_terms = set(query.get("expanded_terms") or [])
     if not query_terms and not query.get("ips"):
         return []
+    fuzzy_terms = sorted(query_terms)[:MAX_FUZZY_QUERY_TERMS]
     document_frequency = Counter()
     for chunk in chunks:
         document_frequency.update(set(chunk.get("normalized_terms") or []))
@@ -573,10 +583,21 @@ def rank_chunks(
 
         fuzzy = 0.0
         if base > 0 or bm25 > 0:
-            for query_term in query_terms:
+            for query_term in fuzzy_terms:
+                matcher = SequenceMatcher(None, query_term)
                 for term in terms:
-                    ratio = SequenceMatcher(None, query_term, term).ratio()
-                    if ratio >= 0.85 and query_term != term:
+                    # ratio() is quadratic; the two cheap upper bounds reject
+                    # nearly every pair without running it.
+                    if query_term == term:
+                        continue
+                    matcher.set_seq2(term)
+                    if (
+                        matcher.real_quick_ratio() < FUZZY_THRESHOLD
+                        or matcher.quick_ratio() < FUZZY_THRESHOLD
+                    ):
+                        continue
+                    ratio = matcher.ratio()
+                    if ratio >= FUZZY_THRESHOLD:
                         fuzzy = max(fuzzy, ratio)
             if fuzzy:
                 reasons.append({"method": "FUZZY_TERM", "ratio": round(fuzzy, 4)})
