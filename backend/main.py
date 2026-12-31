@@ -17,6 +17,7 @@ from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure
 
 from app.db.mongodb import DatabaseManager
+from app.core.body_limit import BodyLimitMiddleware
 from tierx_runtime import installed, effective, heartbeat
 from app.services.platform_configuration_service import PlatformConfigurationService
 from app.api.v1.platform_configuration import router as platform_configuration_router
@@ -210,6 +211,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+# Added last so it runs first: oversized bodies are refused before any parsing.
+app.add_middleware(BodyLimitMiddleware)
 
 
 @app.exception_handler(RequestValidationError)
@@ -325,7 +328,26 @@ KNOWLEDGE_BASE_RETRIEVAL_ENABLED = os.getenv(
 ).lower() in {"1", "true", "yes", "on"}
 
 
+HEALTH_CACHE_SECONDS = float(os.getenv("HEALTH_CACHE_SECONDS", "5"))
+_health_cache = {"at": 0.0, "value": None}
+_health_lock = asyncio.Lock()
+
+
 @app.get("/api/v1/health")
+async def cached_health_check():
+    """Serve the unauthenticated health route from a short-lived cache.
+
+    Each probe opens a database connection and calls the model server, so a
+    flood of anonymous requests must not translate into a flood of probes.
+    """
+    async with _health_lock:
+        age = asyncio.get_running_loop().time() - _health_cache["at"]
+        if _health_cache["value"] is None or not 0 <= age < HEALTH_CACHE_SECONDS:
+            _health_cache["value"] = await health_check()
+            _health_cache["at"] = asyncio.get_running_loop().time()
+        return _health_cache["value"]
+
+
 async def health_check():
     if getattr(app.state, "configuration_ready", False):
         if not getattr(app.state, "installation_completed", False):
@@ -334,6 +356,7 @@ async def health_check():
     components = {}
     overall_status = "HEALTHY"
 
+    client = None
     try:
         client = MongoClient(MONGO_URL, serverSelectionTimeoutMS=2000)
         client.admin.command("ping")
@@ -364,6 +387,11 @@ async def health_check():
     except Exception:
         components["mongodb"] = "red"
         overall_status = "UNHEALTHY"
+    finally:
+        # A probe client that is never closed leaks its pool and monitor threads.
+        close = getattr(client, "close", None)
+        if close:
+            close()
 
     try:
         async with httpx.AsyncClient(timeout=2.0) as httpx_client:
