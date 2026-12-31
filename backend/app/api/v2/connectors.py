@@ -122,6 +122,12 @@ async def save(code: str, body: Connector, user=Depends(require_platform_admin))
                 .hex(),
             }
     elif old and old.get("credentials"):
+        # A stored credential belongs to the destination it was entered for.
+        # Changing the URL must never send it to a different endpoint.
+        if old.get("url") != row["url"]:
+            raise HTTPException(
+                422, "Re-enter the connector credential when the URL changes"
+            )
         row["credentials"] = old["credentials"]
     try:
         if old:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from typing import Any
@@ -92,7 +93,12 @@ class KnowledgeBaseRetriever:
             .sort([("document_id", 1), ("chunk_index", 1)])
             .to_list(length=settings.knowledge_base_max_candidates)
         )
-        ranked = rank_chunks(chunks, query, top_k=len(chunks) if retrieval_mode == "hybrid" else top_k)
+        # Ranking is CPU-bound; keep it off the event loop that drives every
+        # tenant's workflow jobs, heartbeats and leases.
+        ranked = await asyncio.to_thread(
+            rank_chunks, chunks, query,
+            top_k=len(chunks) if retrieval_mode == "hybrid" else top_k,
+        )
         semantic = {"semantic_status": "NOT_REQUESTED", "degraded": False}
         if retrieval_mode == "hybrid":
             semantic = await search_semantic_async(tenant_id, query)

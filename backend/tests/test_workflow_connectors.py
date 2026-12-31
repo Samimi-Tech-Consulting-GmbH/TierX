@@ -43,6 +43,40 @@ def test_connector_permissions_encryption_and_revision(setup, monkeypatch):
     assert client.put("/api/v2/admin/connectors/assets", json=body).status_code == 409
 
 
+def test_stored_credential_is_never_sent_to_a_changed_url(setup, monkeypatch):
+    client, mongo, user = setup
+    user.role = "PLATFORM_ADMIN"
+    client.app.include_router(connectors.router, prefix="/api/v2")
+    monkeypatch.setattr(
+        connectors,
+        "destination",
+        AsyncMock(return_value=("https://example.com", None, None)),
+    )
+    body = {
+        "kind": "rest",
+        "name": "Synthetic assets",
+        "url": "https://example.com/context",
+        "tenant_ids": ["one"],
+        "credential": "synthetic-test-credential",
+    }
+    path = "/api/v2/admin/connectors/assets"
+    assert client.put(path, json=body).status_code == 200
+    del body["credential"]
+    # Unchanged destination: the write-only credential is retained.
+    assert client.put(path, json={**body, "name": "Renamed", "expected_revision": 1}).status_code == 200
+    assert connectors.decrypt(mongo.tierx_platform.v2_connectors.find_one({})) == "synthetic-test-credential"
+    moved = {**body, "url": "https://other.example/collect", "expected_revision": 2}
+    assert client.put(path, json=moved).status_code == 422
+    stored = mongo.tierx_platform.v2_connectors.find_one({})
+    assert stored["url"] == "https://example.com/context" and stored["revision"] == 2
+    # Supplying a credential for the new destination, or clearing it, is allowed.
+    assert client.put(path, json={**moved, "credential": "replacement-credential"}).status_code == 200
+    assert connectors.decrypt(mongo.tierx_platform.v2_connectors.find_one({})) == "replacement-credential"
+    cleared = {**body, "url": "https://third.example/x", "credential": "", "expected_revision": 3}
+    assert client.put(path, json=cleared).status_code == 200
+    assert "credentials" not in mongo.tierx_platform.v2_connectors.find_one({})
+
+
 def test_entry_token_scope_rotation_and_raw_timestamp(setup, monkeypatch):
     from app.api.v2 import definitions, entrypoints
     from app.api.v2 import workflows

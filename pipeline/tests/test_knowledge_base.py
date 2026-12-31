@@ -121,3 +121,51 @@ def test_indicator_extraction_requires_explicit_port_context_and_finds_domains()
     )
     assert indicators["domains"] == ["corp.example.com", "security.example.com"]
     assert indicators["ports"] == ["443"]
+
+
+def test_alert_list_values_are_bounded_per_field():
+    from tierx_kb.core import MAX_VALUES_PER_ALERT_FIELD
+
+    payload = {"process.command_line": [f"token{i:05d}" for i in range(5000)]}
+    query = build_alert_query("endpoint", payload)
+    values = [v for v in query["field_values"] if v["field"] == "process.command_line"]
+    assert len(values) == MAX_VALUES_PER_ALERT_FIELD
+
+
+def test_fuzzy_scoring_matches_exhaustive_comparison():
+    from difflib import SequenceMatcher
+
+    words = ["powershell", "powershel", "powersehll", "mimikatz", "mimikats", "lsass",
+             "lsas", "rundll32", "rundll23", "regsvr32", "certutil", "certutl", "bitsadmin"]
+    chunks = [{"chunk_id": str(i), "document_id": "d", "normalized_terms": words[i:i + 6],
+               "term_frequencies": {}, "term_count": 6, "normalized_text": " ".join(words[i:i + 6])}
+              for i in range(len(words) - 5)]
+    query = build_text_query("powershell mimikatz lsass rundll32 certutil")
+    expected = {}
+    for chunk in chunks:
+        best = max((SequenceMatcher(None, q, t).ratio() for q in query["terms"]
+                    for t in chunk["normalized_terms"] if q != t), default=0)
+        if best >= 0.85:
+            expected[chunk["chunk_id"]] = round(best, 4)
+    ranked = rank_chunks(chunks, query, top_k=20)
+    actual = {item["chunk_id"]: reason["ratio"] for item in ranked
+              for reason in item["matched_by"] if reason["method"] == "FUZZY_TERM"}
+    assert actual and actual == {key: expected[key] for key in actual}
+    assert {item["chunk_id"] for item in ranked} & expected.keys() == actual.keys()
+
+
+def test_hostile_alert_cannot_stall_ranking():
+    import time
+
+    payload = {"process.command_line": [
+        " ".join(f"zq{line:02d}{i:02d}xxxxxxxx" for i in range(60)) for line in range(500)]}
+    query = build_alert_query("endpoint", payload)
+    assert len(query["terms"]) >= 400
+    terms = [f"zq{i:04d}xxxxxxxy" for i in range(200)]
+    chunks = [{"chunk_id": str(i), "document_id": "d", "normalized_terms": terms + ["zq0000xxxxxxxx", "endpoint"],
+               "term_frequencies": {}, "term_count": 201, "normalized_text": ""}
+              for i in range(100)]
+    started = time.perf_counter()
+    rank_chunks(chunks, query, top_k=5)
+    # Unbounded, this is 8 million quadratic comparisons and takes minutes.
+    assert time.perf_counter() - started < 20

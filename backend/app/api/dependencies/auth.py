@@ -5,6 +5,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt as pyjwt
 
 from app.core.security import decode_access_token
+from app.models.tenant import Tenant
 from app.models.user import User
 from starlette.concurrency import run_in_threadpool
 from app.schemas.user import AuthenticatedUser, UserRole
@@ -41,6 +42,9 @@ VIEWER_READ_PATHS = tuple(
 )
 
 
+LOCKED_TENANT_STATUSES = {"SUSPENDED", "DELETED"}
+
+
 def viewer_may_request(method: str, path: str) -> bool:
     return method == "GET" and any(p.fullmatch(path) for p in VIEWER_READ_PATHS)
 
@@ -54,6 +58,15 @@ def session_user(payload):
         or ("sv" not in payload and user.mfa_enabled)
     ):
         raise HTTPException(401, "Session expired")
+    if user.tenant_id:
+        # Suspending or deleting a tenant locks its users out of every route.
+        # Platform administrators carry no tenant and keep access to manage it.
+        tenant = Tenant.objects(tenant_id=user.tenant_id).only("status").first()
+        if not tenant or tenant.status in LOCKED_TENANT_STATUSES:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tenant access is suspended.",
+            )
     return user
 
 

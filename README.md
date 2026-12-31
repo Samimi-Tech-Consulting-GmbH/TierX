@@ -253,7 +253,7 @@ take precedence over the unprefixed ones
 | `OLLAMA_MODEL_DIGEST` | pinned `phi3` digest | Installation preflight and analysis reject a model whose digest differs |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | API base URL used by the browser |
 | `CORS_ORIGINS` | `http://localhost:3000` | Origins allowed to call the API |
-| `PYTHON_ENV` | `development` | Set a non-development value outside local use |
+| `PYTHON_ENV` | `development` | Set a non-development value outside local use. The backend then refuses to start if `JWT_SECRET_KEY`, `PLATFORM_ADMIN_PASSWORD`, the MongoDB password or `WEBHOOK_SECRET_ENCRYPTION_KEY` still holds a sample value from `.env.example`, or if `JWT_SECRET_KEY` is shorter than 32 bytes |
 
 Generate the encryption key with:
 
@@ -315,7 +315,8 @@ live source mounts and auto-reload. Local endpoints:
 - MongoDB: `localhost:27017`
 
 `make up-prod` is not a production-ready network configuration; customer
-installations should use the released images.
+installations should use the released images. It sets `PYTHON_ENV=production`,
+so replace the sample secrets in `.env` first or the backend will not start.
 
 ### Repository layout
 

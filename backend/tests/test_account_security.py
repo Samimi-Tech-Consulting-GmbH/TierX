@@ -12,6 +12,7 @@ from mongoengine.connection import get_db
 from main import app
 from app.services import account_security as sec
 from app.services.user_service import UserService
+from app.models.tenant import Tenant
 from app.models.user import User
 from app.cli import manage_users
 
@@ -29,6 +30,9 @@ def database(monkeypatch):
         base64.urlsafe_b64encode(os.urandom(32)).decode(),
     )
     sec.ensure_indexes()
+    # Sessions of tenant users require their tenant to exist and be unlocked.
+    Tenant(tenant_id="tenant", name="tenant", display_name="Tenant",
+           db_name="tenant_db", status="ACTIVE").save()
     hashed = UserService.hash_password(password)
     for name, role in [
         ("root", "PLATFORM_ADMIN"),
@@ -243,3 +247,20 @@ def test_mfa_budget_shared():
         assert post("verify", challenge=challenge, code="invalid").status_code == (
             429 if n == 5 else 401
         )
+
+
+@pytest.mark.parametrize("state,code", [
+    ("ACTIVE", 200), ("ONBOARDING", 200), ("SUSPENDED", 403), ("DELETED", 403),
+])
+def test_tenant_status_locks_out_tenant_sessions(state, code):
+    tenant, admin = bearer(login("ta")), bearer(login())
+    Tenant.objects(tenant_id="tenant").update_one(set__status=state)
+    assert client.get("/api/v1/auth/me", headers=tenant).status_code == code
+    # Platform administrators are not bound to a tenant and keep access.
+    assert client.get("/api/v1/auth/me", headers=admin).status_code == 200
+
+
+def test_session_of_user_without_tenant_record_is_refused():
+    tenant = bearer(login("ta"))
+    Tenant.objects(tenant_id="tenant").delete()
+    assert client.get("/api/v1/auth/me", headers=tenant).status_code == 403
