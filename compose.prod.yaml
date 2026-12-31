@@ -3,6 +3,10 @@
 services:
   backend:
     # No ports exposed out of docker network, no source-code mounts
+    # The backend refuses to start here with the sample secrets from
+    # .env.example; replace them in .env before running `make up-prod`.
+    environment:
+      - PYTHON_ENV=production
     deploy:
       resources:
         limits:
