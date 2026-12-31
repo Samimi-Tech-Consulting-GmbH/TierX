@@ -329,8 +329,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `@img/sharp-win32-arm64` | `0.35.6` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
 | `@img/sharp-win32-ia32` | `0.35.6` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
 | `@img/sharp-win32-x64` | `0.35.6` | Apache-2.0 AND LGPL-3.0-or-later | `frontend/package-lock.json` |
-| `@isaacs/nonrecursive-glob-match` | `1.1.0` | BlueOak-1.0.0 | `frontend/package-lock.json` |
-| `@isaacs/nonrecursive-glob-match` | `1.1.0` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `@isaacs/nonrecursive-glob-match` | `1.1.14` | BlueOak-1.0.0 | `frontend/package-lock.json` |
+| `@isaacs/nonrecursive-glob-match` | `1.1.14` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `@jridgewell/gen-mapping` | `0.3.13` | MIT | `frontend/package-lock.json` |
 | `@jridgewell/gen-mapping` | `0.3.13` | MIT | `integrations/jira-forge/package-lock.json` |
 | `@jridgewell/remapping` | `2.3.5` | MIT | `frontend/package-lock.json` |
@@ -517,6 +517,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `bcrypt` | `Not resolved` | Apache-2.0 | `backend/requirements.txt` |
 | `bind-event-listener` | `3.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `boolbase` | `1.0.0` | ISC | `integrations/jira-forge/package-lock.json` |
+| `boolbase` | `2.0.0` | ISC | `integrations/jira-forge/package-lock.json` |
+| `boolbase` | `2.0.0` | ISC | `integrations/jira-forge/package-lock.json` |
 | `bowser-ultralight` | `1.0.6` | MIT | `integrations/jira-forge/package-lock.json` |
 | `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
 | `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
@@ -524,8 +526,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
 | `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
 | `brace-expansion` | `1.1.22` | MIT | `frontend/package-lock.json` |
-| `brace-expansion` | `5.1.0` | MIT | `frontend/package-lock.json` |
-| `brace-expansion` | `5.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
+| `brace-expansion` | `5.1.6` | MIT | `frontend/package-lock.json` |
+| `brace-expansion` | `5.1.6` | MIT | `integrations/jira-forge/package-lock.json` |
 | `braces` | `3.0.3` | MIT | `frontend/package-lock.json` |
 | `browserslist` | `4.29.6` | MIT | `frontend/package-lock.json` |
 | `call-bind` | `1.0.9` | MIT | `frontend/package-lock.json` |
@@ -555,7 +557,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `cryptography` | `Not resolved` | Apache-2.0 OR BSD-3-Clause | `pipeline/requirements.txt` |
 | `css-box-model` | `1.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `css-color-names` | `0.0.4` | MIT | `integrations/jira-forge/package-lock.json` |
-| `css-select` | `5.2.2` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `css-select` | `7.0.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `css-what` | `8.1.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `css.escape` | `1.5.1` | MIT | `frontend/package-lock.json` |
 | `csstype` | `3.2.4` | MIT | `frontend/package-lock.json` |
@@ -594,9 +596,12 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `dom-serializer` | `3.2.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `domelementtype` | `2.3.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `domelementtype` | `3.0.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `domelementtype` | `3.0.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `domelementtype` | `3.0.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `domhandler` | `5.0.3` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `domhandler` | `6.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
-| `domutils` | `3.2.2` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `domhandler` | `6.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `domhandler` | `6.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `domutils` | `4.1.2` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `dunder-proto` | `1.0.1` | MIT | `frontend/package-lock.json` |
 | `electron-to-chromium` | `1.5.494` | ISC | `frontend/package-lock.json` |
@@ -605,7 +610,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `encoding-sniffer` | `0.2.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `enhanced-resolve` | `5.27.0` | MIT | `frontend/package-lock.json` |
 | `entities` | `4.5.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
-| `entities` | `7.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `entities` | `8.1.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `entities` | `9.0.0` | BSD-2-Clause | `frontend/package-lock.json` |
 | `entities` | `9.0.0` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
@@ -682,7 +686,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `get-proto` | `1.0.1` | MIT | `frontend/package-lock.json` |
 | `get-symbol-description` | `1.1.0` | MIT | `frontend/package-lock.json` |
 | `get-tsconfig` | `4.14.3` | MIT | `frontend/package-lock.json` |
-| `glob` | `14.0.7` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `glob` | `15.0.20` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `glob-parent` | `5.1.2` | ISC | `frontend/package-lock.json` |
 | `glob-parent` | `6.0.2` | ISC | `frontend/package-lock.json` |
 | `globals` | `14.0.0` | MIT | `frontend/package-lock.json` |
@@ -704,7 +708,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `hermes-parser` | `0.25.1` | MIT | `frontend/package-lock.json` |
 | `hoist-non-react-statics` | `3.3.2` | BSD-3-Clause | `integrations/jira-forge/package-lock.json` |
 | `html-encoding-sniffer` | `7.0.0` | MIT | `frontend/package-lock.json` |
-| `htmlparser2` | `10.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `htmlparser2` | `12.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `httpx` | `Not resolved` | BSD-3-Clause | `backend/requirements.txt` |
 | `httpx` | `Not resolved` | BSD-3-Clause | `pipeline/requirements.txt` |
@@ -759,7 +762,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `jiti` | `2.7.0` | MIT | `frontend/package-lock.json` |
 | `js-tokens` | `4.0.0` | MIT | `frontend/package-lock.json` |
 | `js-tokens` | `4.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `js-yaml` | `4.3.2` | MIT | `frontend/package-lock.json` |
+| `js-yaml` | `4.3.3` | MIT | `frontend/package-lock.json` |
 | `jsdom` | `31.3.0` | MIT | `frontend/package-lock.json` |
 | `jsesc` | `3.1.0` | MIT | `frontend/package-lock.json` |
 | `jsesc` | `3.1.0` | MIT | `integrations/jira-forge/package-lock.json` |
@@ -795,7 +798,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `lodash.merge` | `4.6.2` | MIT | `frontend/package-lock.json` |
 | `loose-envify` | `1.4.0` | MIT | `frontend/package-lock.json` |
 | `loose-envify` | `1.4.0` | MIT | `integrations/jira-forge/package-lock.json` |
-| `lru-cache` | `11.5.3` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `lru-cache` | `11.6.4` | BlueOak-1.0.0 | `frontend/package-lock.json` |
 | `lru-cache` | `5.1.1` | ISC | `frontend/package-lock.json` |
 | `lucide-react` | `1.95.0` | ISC | `frontend/package-lock.json` |
@@ -812,8 +814,8 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `mime-db` | `1.52.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `mime-types` | `2.1.35` | MIT | `integrations/jira-forge/package-lock.json` |
 | `min-indent` | `1.0.1` | MIT | `frontend/package-lock.json` |
-| `minimatch` | `11.0.11` | BlueOak-1.0.0 | `frontend/package-lock.json` |
-| `minimatch` | `11.0.11` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `minimatch` | `11.0.31` | BlueOak-1.0.0 | `frontend/package-lock.json` |
+| `minimatch` | `11.0.31` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
 | `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
 | `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
@@ -821,7 +823,6 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
 | `minimatch` | `3.1.5` | ISC | `frontend/package-lock.json` |
 | `minimist` | `1.2.8` | MIT | `frontend/package-lock.json` |
-| `minipass` | `7.1.3` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `mongoengine` | `Not resolved` | MIT | `backend/requirements.txt` |
 | `motor` | `Not resolved` | Apache-2.0 | `ingestion-proxy/requirements.txt` |
 | `motor` | `Not resolved` | Apache-2.0 | `pipeline/requirements.txt` |
@@ -835,7 +836,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `next-themes` | `0.4.6` | MIT | `frontend/package-lock.json` |
 | `node-exports-info` | `1.6.2` | MIT | `frontend/package-lock.json` |
 | `node-releases` | `2.0.65` | MIT | `frontend/package-lock.json` |
-| `nth-check` | `2.1.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
+| `nth-check` | `3.0.1` | BSD-2-Clause | `integrations/jira-forge/package-lock.json` |
 | `object-assign` | `4.1.1` | MIT | `frontend/package-lock.json` |
 | `object-assign` | `4.1.1` | MIT | `integrations/jira-forge/package-lock.json` |
 | `object-inspect` | `1.14.0` | MIT | `frontend/package-lock.json` |
@@ -864,7 +865,7 @@ TierX's AGPL license does not replace dependency licenses. npm licenses are take
 | `path-key` | `3.1.1` | MIT | `frontend/package-lock.json` |
 | `path-parse` | `1.0.7` | MIT | `frontend/package-lock.json` |
 | `path-parse` | `1.0.7` | MIT | `integrations/jira-forge/package-lock.json` |
-| `path-scurry` | `3.0.0` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
+| `path-scurry` | `4.1.8` | BlueOak-1.0.0 | `integrations/jira-forge/package-lock.json` |
 | `path-type` | `4.0.0` | MIT | `integrations/jira-forge/package-lock.json` |
 | `picocolors` | `1.1.1` | ISC | `frontend/package-lock.json` |
 | `picocolors` | `1.1.1` | ISC | `integrations/jira-forge/package-lock.json` |
